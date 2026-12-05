@@ -857,6 +857,7 @@ dependencies = [
  "async-trait",
  "chrono",
  "invoice-core",
+ "reqwest",
  "serde",
  "serde_json",
  "thiserror",
@@ -884,11 +885,15 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "async-trait",
+ "chrono",
  "invoice-core",
+ "invoice-ingest",
  "reqwest",
  "serde",
  "serde_json",
+ "thiserror",
  "tokio",
+ "uuid",
 ]
 
 [[package]]

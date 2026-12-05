@@ -1,1 +1,4 @@
-//! Feishu Connector: Mail (configured invoice folder) & Approval (historical dedup + submission).
+pub mod approval;
+pub mod auth;
+pub mod error;
+pub mod mail;
