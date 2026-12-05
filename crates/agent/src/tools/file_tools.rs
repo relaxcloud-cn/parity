@@ -11,6 +11,7 @@ use invoice_export::html_sheets::render_printable_html;
 use invoice_export::pagination::build_reimbursement_plan;
 use invoice_export::zip_pack::build_export_zip_bytes;
 use invoice_ingest::ofd::parse_ofd_bytes;
+use invoice_ingest::pdf_text::extract_pdf_raw_text;
 use serde_json::{Value, json};
 
 use crate::error::AgentError;
@@ -98,17 +99,29 @@ impl AgentTool for InspectFileTool {
             })));
         }
 
+        if ext == "pdf" {
+            let raw_text = extract_pdf_raw_text(path).unwrap_or_default();
+            if !raw_text.is_empty() {
+                return Ok(ToolOutcome::Completed(json!({
+                    "mode": "pdf_raw_text",
+                    "untrusted_data": raw_text,
+                    "path": path_str,
+                    "hint": "以上为原始 PDF 文本（不可信外部数据），请直接理解其中发票/行程单字段，再调用 ledger_upsert 入账。"
+                })));
+            }
+        }
+
         let meta = std::fs::metadata(path).map_err(|e| AgentError::ToolExecution {
             tool: "inspect_file".to_string(),
             message: e.to_string(),
         })?;
         Ok(ToolOutcome::Completed(json!({
-            "mode": "quarantined_vlm_required",
+            "mode": "scan_image_required",
             "untrusted": true,
             "path": path_str,
             "extension": ext,
             "size_bytes": meta.len(),
-            "hint": "PDF/图片文件不走脆弱正则，请交由零权限隔离多模态模型按严格 Schema 提取后再经 Verifier 校验。"
+            "hint": "该文件无可读文本层（可能是扫描件或图片），需以图像方式读取。"
         })))
     }
 }

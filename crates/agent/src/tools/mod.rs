@@ -1,5 +1,6 @@
 pub mod action_tools;
 pub mod file_tools;
+pub mod ingest_tools;
 pub mod ledger_tools;
 pub mod mail_tools;
 
@@ -12,6 +13,7 @@ use invoice_core::model::{AppConfig, ApprovalProvider, InvoiceSource};
 use crate::tool::ToolRegistry;
 use action_tools::{ApprovalSubmitTool, ShowCardTool};
 use file_tools::{InspectFileTool, RenderPrintPacketTool};
+use ingest_tools::{FetchUrlTool, LedgerUpsertTool};
 use ledger_tools::{DedupCheckTool, LedgerQueryTool, MemorySaveTool};
 use mail_tools::{MailReadTool, MailSearchTool};
 
@@ -25,9 +27,17 @@ pub fn register_builtin_tools(
     approval_provider: Option<Arc<dyn ApprovalProvider>>,
 ) {
     registry.register(Arc::new(LedgerQueryTool::new(Arc::clone(&ledger))));
+    registry.register(Arc::new(LedgerUpsertTool::new(
+        Arc::clone(&ledger),
+        config.clone(),
+    )));
     registry.register(Arc::new(DedupCheckTool::new(Arc::clone(&ledger))));
     registry.register(Arc::new(MemorySaveTool::new(Arc::clone(&ledger))));
     registry.register(Arc::new(InspectFileTool::new(config.clone())));
+    registry.register(Arc::new(FetchUrlTool::new(
+        config.allowed_download_domains.clone(),
+        PathBuf::from("data/attachments"),
+    )));
     registry.register(Arc::new(RenderPrintPacketTool::new(
         Arc::clone(&ledger),
         config.clone(),
