@@ -70,6 +70,37 @@ export async function fetchUsageOverview(): Promise<UsageOverviewPayload | null>
   }
 }
 
+export async function steerActiveTurn(
+  message: string,
+  mode: "steer" | "follow_up" = "steer",
+): Promise<boolean> {
+  if (!httpBackendConnected) return false;
+  try {
+    const res = await fetch("/api/turn/steer", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message, mode }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function abortActiveTurn(reason?: string): Promise<boolean> {
+  if (!httpBackendConnected) return false;
+  try {
+    const res = await fetch("/api/turn/abort", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reason }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
 function dispatchSseFrame(frame: string, onEvent: (event: AgUiEvent) => void): void {
   const dataLines: string[] = [];
   for (const rawLine of frame.split(/\r?\n/)) {

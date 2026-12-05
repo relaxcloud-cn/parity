@@ -1,4 +1,5 @@
-import { FolderInput, RefreshCw, ShieldCheck } from "lucide-react";
+import { FolderInput, Loader2, RefreshCw, ShieldCheck } from "lucide-react";
+import { useRef, useState } from "react";
 import { isTauriRuntime } from "../lib/agentBridge";
 import { useWorkbenchStore } from "../lib/useWorkbenchStore";
 import type { NavSection } from "../types/agui";
@@ -12,8 +13,20 @@ const SECTION_TITLE: Record<NavSection, string> = {
   settings: "偏好设置",
 };
 
+async function uploadLocalFile(file: File): Promise<string | null> {
+  const resp = await fetch(`/api/uploads?filename=${encodeURIComponent(file.name)}`, {
+    method: "POST",
+    body: await file.arrayBuffer(),
+  });
+  if (!resp.ok) return null;
+  const data = (await resp.json()) as { path?: string };
+  return data.path ?? null;
+}
+
 export function TopBar() {
   const { activeNav, setActiveNav, startPrompt, desktopStatus } = useWorkbenchStore();
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [uploading, setUploading] = useState(false);
   const isTauri = isTauriRuntime();
   const runtimeLabel = isTauri ? "桌面端" : desktopStatus ? "服务已连接" : "演示模式";
   const allReady = Boolean(desktopStatus?.hasFeishuMail && desktopStatus?.hasLlm);
@@ -21,6 +34,24 @@ export function TopBar() {
   const runInWorkbench = (prompt: string) => {
     setActiveNav("workbench");
     void startPrompt(prompt);
+  };
+
+  const handleFilesSelected = async (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    setUploading(true);
+    try {
+      const results = await Promise.all(Array.from(files).map(uploadLocalFile));
+      const uploadedPaths = results.filter((p): p is string => Boolean(p));
+      if (uploadedPaths.length > 0) {
+        const list = uploadedPaths.map((p) => `- ${p}`).join("\n");
+        runInWorkbench(
+          `请逐个解析刚刚上传的本地票据/收据文件并完成核验与防重入账（若是海外收据请按国外报销免国内税号处理）：\n${list}`,
+        );
+      }
+    } finally {
+      setUploading(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
   };
 
   return (
@@ -60,13 +91,26 @@ export function TopBar() {
           )}
         </button>
 
+        <input
+          ref={fileInputRef}
+          type="file"
+          multiple
+          accept=".pdf,.ofd,.png,.jpg,.jpeg,.webp,.xml"
+          onChange={(e) => void handleFilesSelected(e.target.files)}
+          className="hidden"
+        />
         <button
           type="button"
-          onClick={() => runInWorkbench("核验并归类本地导入的发票文件")}
-          className="apple-ease inline-flex items-center gap-1.5 rounded-full border border-black/[0.08] bg-white px-3.5 py-1.5 text-[12px] font-medium text-[#1d1d1f] hover:bg-[#f5f5f7] active:scale-[0.98]"
+          disabled={uploading}
+          onClick={() => fileInputRef.current?.click()}
+          className="apple-ease inline-flex items-center gap-1.5 rounded-full border border-black/[0.08] bg-white px-3.5 py-1.5 text-[12px] font-medium text-[#1d1d1f] hover:bg-[#f5f5f7] active:scale-[0.98] disabled:opacity-50"
         >
-          <FolderInput className="h-3.5 w-3.5 text-[#6e6e73]" />
-          导入本地票据
+          {uploading ? (
+            <Loader2 className="h-3.5 w-3.5 animate-spin text-[#0071e3]" />
+          ) : (
+            <FolderInput className="h-3.5 w-3.5 text-[#6e6e73]" />
+          )}
+          {uploading ? "上传中…" : "导入本地票据"}
         </button>
 
         <button

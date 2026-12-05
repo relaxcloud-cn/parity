@@ -178,7 +178,7 @@ pub async fn get_usage_overview(State(state): State<ServerState>) -> Json<UsageO
         |_| (Vec::new(), Vec::new()),
         |g| {
             (
-                g.aggregate_daily_usage(120).unwrap_or_default(),
+                g.aggregate_daily_usage(370).unwrap_or_default(),
                 g.list_recent_usage_runs(30).unwrap_or_default(),
             )
         },

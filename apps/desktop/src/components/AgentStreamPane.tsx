@@ -1,7 +1,9 @@
-import { Activity, ArrowUp, Check, Copy, Loader2, Plus, Sparkles } from "lucide-react";
+import { Check, Copy, Loader2, Plus, Sparkles } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import type { SlashLocalAction } from "../lib/slashCommands";
 import { useWorkbenchStore } from "../lib/useWorkbenchStore";
 import { CardRenderer } from "./CardRenderer";
+import { ChatComposer } from "./ChatComposer";
 import { MarkdownContent } from "./MarkdownContent";
 
 const QUICK_PROMPTS = [
@@ -39,12 +41,13 @@ export function AgentStreamPane() {
     liveTurnTokens,
     setActiveNav,
     startPrompt,
+    steerTurn,
+    abortTurn,
     handleCardAction,
     selectInvoice,
     createNewSession,
     switchSession,
   } = useWorkbenchStore();
-  const [input, setInput] = useState("");
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
 
@@ -59,11 +62,14 @@ export function AgentStreamPane() {
     bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [timeline.length, lastTextLen, running]);
 
-  const submit = async () => {
-    const text = input.trim();
-    if (!text || running) return;
-    setInput("");
-    await startPrompt(text);
+  const handleLocalAction = (action: SlashLocalAction) => {
+    if (action === "new_session") {
+      void createNewSession();
+    } else if (action === "open_print") {
+      setActiveNav("print");
+    } else if (action === "open_settings") {
+      setActiveNav("settings");
+    }
   };
 
   const copyReply = async (id: string, text: string) => {
@@ -226,58 +232,16 @@ export function AgentStreamPane() {
         <div ref={bottomRef} />
       </div>
 
-      <div className="border-t border-black/[0.05] bg-white/90 px-4 py-2.5">
-        <div className="mb-1.5 flex items-center justify-between px-1 text-[11px] text-[#86868b]">
-          <span className="inline-flex items-center gap-1.5">
-            {running ? (
-              <>
-                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#0071e3]" />
-                <span className="text-[#0071e3]">实时运行中</span>
-              </>
-            ) : (
-              <span>核验就绪</span>
-            )}
-          </span>
-          <button
-            type="button"
-            onClick={() => setActiveNav("usage")}
-            title={`输入 ${sessionUsage.prompt_tokens.toLocaleString()} · 输出 ${sessionUsage.completion_tokens.toLocaleString()} · 合计 ${sessionUsage.total_tokens.toLocaleString()} tokens`}
-            className="apple-ease apple-num inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 hover:bg-black/[0.04] hover:text-[#1d1d1f]"
-          >
-            <Activity className="h-3 w-3 text-[#86868b]" />
-            {running && liveTurnTokens > 0 ? (
-              <span>本次 ~{liveTurnTokens.toLocaleString()} tokens</span>
-            ) : (
-              <span>
-                本批次{" "}
-                {sessionUsage.total_tokens >= 1000
-                  ? `${(sessionUsage.total_tokens / 1000).toFixed(1)}k`
-                  : sessionUsage.total_tokens}{" "}
-                tokens
-              </span>
-            )}
-          </button>
-        </div>
-        <div className="apple-ease flex items-center gap-2 rounded-full border border-black/[0.09] bg-[#f5f5f7]/80 py-1.5 pr-1.5 pl-4 focus-within:border-[#0071e3]/50 focus-within:bg-white focus-within:shadow-[0_0_0_3px_rgba(0,113,227,0.12)]">
-          <input
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") void submit();
-            }}
-            placeholder="输入核验指令，例如：核验本月企业邮箱发票并归类…"
-            className="flex-1 bg-transparent text-[12.5px] text-[#1d1d1f] outline-none placeholder:text-[#86868b]"
-          />
-          <button
-            type="button"
-            disabled={running || input.trim().length === 0}
-            onClick={() => void submit()}
-            className="apple-ease flex h-8 w-8 items-center justify-center rounded-full bg-[#0071e3] text-white hover:bg-[#0077ed] active:scale-[0.94] disabled:opacity-35"
-          >
-            <ArrowUp className="h-4 w-4" />
-          </button>
-        </div>
-      </div>
+      <ChatComposer
+        running={running}
+        sessionUsage={sessionUsage}
+        liveTurnTokens={liveTurnTokens}
+        onSubmitPrompt={startPrompt}
+        onSteer={steerTurn}
+        onAbort={abortTurn}
+        onLocalAction={handleLocalAction}
+        onOpenUsage={() => setActiveNav("usage")}
+      />
     </section>
   );
 }

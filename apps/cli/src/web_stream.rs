@@ -1,3 +1,7 @@
+use std::collections::HashMap;
+use std::path::Path;
+use std::sync::{Arc, Mutex};
+
 use axum::Json;
 use axum::body::Body;
 use axum::extract::State;
@@ -5,13 +9,23 @@ use axum::http::{HeaderValue, header};
 use axum::response::Response;
 use chrono::Utc;
 use invoice_agent::agui::{AgUiEvent, CardAction, EventSink};
-use invoice_agent::runtime::RunStatus;
+use invoice_agent::openai::{OpenAiCompatibleLlm, OpenAiConfig};
+use invoice_agent::runtime::{AgentRuntime, RunStatus};
+use invoice_agent::steering::SteeringHandle;
+use invoice_agent::telemetry::TelemetrySink;
+use invoice_agent::tool::ToolRegistry;
+use invoice_agent::tools::{register_builtin_tools, register_config_tools};
+use invoice_agent::truncate::ArtifactStore;
+use invoice_core::db::Ledger;
+use invoice_core::model::AppConfig;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio::sync::mpsc;
 use tokio_stream::StreamExt;
 use tokio_stream::wrappers::UnboundedReceiverStream;
 
+use crate::feishu_cli::{build_feishu_connectors, env_or_dotenv};
+use crate::settings_store::DesktopStatus;
 use crate::web_server::{ActiveSessionState, ServerState};
 use crate::web_session::{
     RecordingSink, list_print_artifacts, persist_session, save_profile_from_payload,
@@ -31,9 +45,125 @@ impl EventSink for LiveRecordingSink {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
+pub fn build_runtime_and_status(
+    dotenv: &HashMap<String, String>,
+    cfg: &AppConfig,
+    ledger: &Arc<Mutex<Ledger>>,
+    config_path: &Path,
+    feishu_token_path: &Path,
+    output_dir: &Path,
+    db_path_str: &str,
+    steering: SteeringHandle,
+) -> (Option<Arc<AgentRuntime>>, DesktopStatus) {
+    let (mail_src, appr_prov) = build_feishu_connectors(dotenv, feishu_token_path, cfg);
+    let has_feishu_mail = mail_src.is_some();
+    let has_feishu_approval = appr_prov.is_some();
+
+    let runtime = env_or_dotenv(dotenv, "OPENAI_API_KEY").map(|api_key| {
+        let api_base = env_or_dotenv(dotenv, "OPENAI_API_BASE")
+            .unwrap_or_else(|| "https://api.openai.com/v1".to_string());
+        let model =
+            env_or_dotenv(dotenv, "OPENAI_MODEL").unwrap_or_else(|| "gpt-4o-mini".to_string());
+        let llm = Arc::new(OpenAiCompatibleLlm::new(OpenAiConfig {
+            api_base,
+            api_key,
+            model,
+        }));
+        let mut registry = ToolRegistry::new();
+        register_builtin_tools(
+            &mut registry,
+            Arc::clone(ledger),
+            cfg,
+            output_dir.to_path_buf(),
+            mail_src,
+            appr_prov,
+        );
+        register_config_tools(
+            &mut registry,
+            Arc::clone(ledger),
+            Arc::new(Mutex::new(cfg.clone())),
+            config_path.to_path_buf(),
+        );
+        let telemetry = Arc::new(TelemetrySink::new(
+            "data/logs/invoice-agent.jsonl",
+            "data/traces",
+        ));
+        Arc::new(
+            AgentRuntime::new(llm, registry)
+                .with_telemetry(telemetry)
+                .with_artifact_store(Arc::new(ArtifactStore::new("data/artifacts")))
+                .with_steering(steering),
+        )
+    });
+
+    let status = DesktopStatus {
+        has_llm: runtime.is_some(),
+        has_feishu_mail,
+        has_feishu_approval,
+        db_path: db_path_str.to_string(),
+    };
+    (runtime, status)
+}
+
 #[derive(Debug, Deserialize)]
 pub struct TurnRequest {
     pub prompt: String,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct SteerRequest {
+    pub message: String,
+    #[serde(default)]
+    pub mode: Option<String>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+pub struct AbortRequest {
+    #[serde(default)]
+    pub reason: Option<String>,
+}
+
+pub async fn post_turn_steer(
+    State(state): State<ServerState>,
+    Json(req): Json<SteerRequest>,
+) -> Json<Value> {
+    let trimmed = req.message.trim();
+    if trimmed.is_empty() {
+        return Json(json!({ "ok": false, "error": "empty message" }));
+    }
+    let is_follow_up = req.mode.as_deref() == Some("follow_up");
+    if is_follow_up {
+        state.steering.follow_up(trimmed);
+    } else {
+        state.steering.steer(trimmed);
+    }
+    if let Ok(mut live) = state.live_run.lock()
+        && live.active
+    {
+        live.current_phase = "已收到中途纠偏指令，即将转向".to_string();
+    }
+    Json(json!({
+        "ok": true,
+        "mode": if is_follow_up { "follow_up" } else { "steer" }
+    }))
+}
+
+pub async fn post_turn_abort(
+    State(state): State<ServerState>,
+    body: Option<Json<AbortRequest>>,
+) -> Json<Value> {
+    let reason = body
+        .and_then(|Json(b)| b.reason)
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or_else(|| "用户主动停止当前核验任务".to_string());
+    state.steering.abort(reason.clone());
+    if let Ok(mut live) = state.live_run.lock()
+        && live.active
+    {
+        live.current_phase = "正在安全中止当前任务…".to_string();
+    }
+    Json(json!({ "ok": true, "reason": reason }))
 }
 
 pub fn emit_state_snapshot(state: &ServerState, sink: &dyn EventSink) {
@@ -121,6 +251,7 @@ pub async fn post_turn(State(state): State<ServerState>, Json(req): Json<TurnReq
     let (tx, rx) = mpsc::unbounded_channel();
     tokio::spawn(async move {
         let mut active = state.active.lock().await;
+        state.steering.reset_abort();
         let mut timeline = active.timeline.clone();
         timeline.push(json!({
             "kind": "user",
@@ -182,6 +313,7 @@ pub async fn post_card_action(
     let (tx, rx) = mpsc::unbounded_channel();
     tokio::spawn(async move {
         let mut active = state.active.lock().await;
+        state.steering.reset_abort();
         let mut timeline = active.timeline.clone();
         let label = if action.action == "save_profile_config" {
             "已保存报销档案与偏好"

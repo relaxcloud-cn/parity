@@ -18,7 +18,6 @@ export function SlashCommandMenu({
 
   return (
     <div
-      role="listbox"
       aria-label="快捷指令列表"
       className="apple-enter absolute right-0 bottom-full left-0 z-20 mb-2 overflow-hidden rounded-2xl border border-black/[0.08] bg-white/95 shadow-[0_12px_32px_rgba(0,0,0,0.12)] backdrop-blur-xl"
     >
@@ -29,15 +28,16 @@ export function SlashCommandMenu({
             <button
               key={cmd.command}
               type="button"
-              role="option"
-              aria-selected={active}
+              aria-current={active ? "true" : undefined}
               onMouseEnter={() => onHover(idx)}
               onMouseDown={(e) => {
                 e.preventDefault();
                 onSelect(cmd);
               }}
               className={`apple-ease flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-left ${
-                active ? "bg-[#0071e3]/[0.09] text-[#1d1d1f]" : "text-[#424245] hover:bg-black/[0.03]"
+                active
+                  ? "bg-[#0071e3]/[0.09] text-[#1d1d1f]"
+                  : "text-[#424245] hover:bg-black/[0.03]"
               }`}
             >
               <div className="min-w-0 flex-1">

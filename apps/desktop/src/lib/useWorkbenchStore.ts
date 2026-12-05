@@ -14,6 +14,7 @@ import type {
   TokenUsage,
 } from "../types/agui";
 import {
+  abortActiveTurn,
   createBackendSession,
   fetchWorkbenchState,
   isLiveBackend,
@@ -21,6 +22,7 @@ import {
   runAgentTurn,
   selectBackendSession,
   sendCardAction,
+  steerActiveTurn,
 } from "./agentBridge";
 import { INITIAL_DEMO_INVOICES } from "./demoStream";
 
@@ -53,7 +55,10 @@ interface WorkbenchStore {
   createNewSession: () => Promise<void>;
   switchSession: (threadId: string) => Promise<void>;
   openProfileCard: () => void;
+  updateInvoiceStatus: (ids: string[], status: "submitted" | "confirmed") => Promise<void>;
   startPrompt: (prompt: string) => Promise<void>;
+  steerTurn: (message: string) => Promise<void>;
+  abortTurn: () => Promise<void>;
   handleCardAction: (action: CardAction, label: string) => Promise<void>;
   applyEvent: (event: AgUiEvent) => void;
 }
@@ -311,6 +316,29 @@ export const useWorkbenchStore = create<WorkbenchStore>((set, get) => ({
       }
     }),
 
+  updateInvoiceStatus: async (ids, status) => {
+    if (ids.length === 0) return;
+    set((s) => ({
+      invoices: s.invoices.map((row) => (ids.includes(row.id) ? { ...row, status } : row)),
+    }));
+    if (!isLiveBackend()) return;
+    try {
+      const resp = await fetch("/api/invoices/status", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids, status }),
+      });
+      if (resp.ok) {
+        const data = (await resp.json()) as { invoices?: InvoiceRow[] };
+        if (Array.isArray(data.invoices)) {
+          set({ invoices: data.invoices });
+        }
+      }
+    } catch {
+      await get().hydrateFromBackend();
+    }
+  },
+
   startPrompt: async (prompt) => {
     const trimmed = prompt.trim();
     if (!trimmed) return;
@@ -323,6 +351,22 @@ export const useWorkbenchStore = create<WorkbenchStore>((set, get) => ({
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       get().applyEvent({ type: "RUN_ERROR", run_id: "ipc_err", message: msg });
+    }
+  },
+
+  steerTurn: async (message) => {
+    const trimmed = message.trim();
+    if (!trimmed) return;
+    set((s) => ({
+      timeline: [...s.timeline, { kind: "user", id: `steer_${Date.now()}`, text: trimmed }],
+    }));
+    await steerActiveTurn(trimmed, "steer");
+  },
+
+  abortTurn: async () => {
+    const ok = await abortActiveTurn("用户主动停止当前核验任务");
+    if (!ok) {
+      set({ running: false });
     }
   },
 

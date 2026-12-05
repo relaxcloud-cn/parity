@@ -5,11 +5,14 @@ use chrono::{Datelike, Utc};
 use invoice_agent::agui::{AgUiCard, AgUiEvent, CardType, EventSink};
 use invoice_agent::runtime::AgentSession;
 use invoice_agent::tools::config_tools::is_placeholder_config;
-use invoice_core::db::{Ledger, WorkbenchSessionRecord};
-use invoice_core::model::{AppConfig, Invoice, InvoiceCategory, InvoiceStatus, MemoryEntry};
+use invoice_core::db::{Ledger, LedgerEvent, WorkbenchSessionRecord};
+use invoice_core::model::{
+    AppConfig, HistoricalApproval, Invoice, InvoiceCategory, InvoiceStatus, MemoryEntry,
+};
 use serde::Serialize;
 use serde_json::{Value, json};
 use tokio::sync::mpsc;
+use uuid::Uuid;
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -409,4 +412,64 @@ pub fn resolve_artifact_path(rel_path: &str) -> Option<(PathBuf, &'static str)> 
         _ => "application/octet-stream",
     };
     Some((clean.to_path_buf(), mime))
+}
+
+/// 手动将发票在「待提交（confirmed）」与「已报销（submitted）」间切换，并同步写入历史防重底库与审计事件
+pub fn update_invoices_reimbursement_status(
+    ledger: &Arc<Mutex<Ledger>>,
+    ids: &[String],
+    target_status: InvoiceStatus,
+) -> Result<Vec<InvoiceRowDto>, String> {
+    if !matches!(
+        target_status,
+        InvoiceStatus::Submitted | InvoiceStatus::Confirmed
+    ) {
+        return Err("only confirmed or submitted status is supported".to_string());
+    }
+    let now = Utc::now();
+    {
+        let guard = ledger
+            .lock()
+            .map_err(|_| "ledger lock poisoned".to_string())?;
+        let all = guard.list_invoices(None).map_err(|e| e.to_string())?;
+        for mut inv in all {
+            if !ids.iter().any(|id| id == &inv.id.to_string()) {
+                continue;
+            }
+            inv.status = target_status;
+            guard.upsert_invoice(&inv, now).map_err(|e| e.to_string())?;
+
+            let event_type = if target_status == InvoiceStatus::Submitted {
+                "invoice_marked_reimbursed"
+            } else {
+                "invoice_reverted_to_confirmed"
+            };
+            let _ = guard.append_event(&LedgerEvent {
+                id: Uuid::new_v4(),
+                entity_id: inv.id.to_string(),
+                event_type: event_type.to_string(),
+                payload_json: json!({ "source": "manual_ui", "status": target_status }).to_string(),
+                created_at: now,
+            });
+
+            // 同步更新本地历史审批底库：标记已报销后，后续重复导入同票将被 dedup_check 自动拦截
+            let hist_status = if target_status == InvoiceStatus::Submitted {
+                "APPROVED"
+            } else {
+                "CANCELED"
+            };
+            let _ = guard.upsert_historical_approval(&HistoricalApproval {
+                instance_id: format!("manual:{}", inv.id),
+                provider: "manual".to_string(),
+                title: format!("手动标记已报销 · {}", inv.seller_name),
+                status: hist_status.to_string(),
+                submitted_at: now,
+                amount_cents: inv.amount_cents,
+                invoice_number: inv.invoice_number.clone(),
+                business_fingerprint: Some(inv.business_fingerprint.clone()),
+                summary: inv.description.clone(),
+            });
+        }
+    }
+    Ok(snapshot_invoices(ledger))
 }

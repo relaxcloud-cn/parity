@@ -142,10 +142,16 @@ fn aggregate_travel_group(project_name: String, group: &[&Invoice]) -> TravelRow
         match inv.vendor_kind {
             InvoiceVendorKind::Railway12306 => {
                 train_cents += inv.amount_cents;
-                if destination.is_empty()
-                    && let Some(r) = &inv.rail_meta
-                {
-                    destination.clone_from(&r.to_station);
+                if destination.is_empty() {
+                    if let Some(r) = &inv.rail_meta {
+                        destination.clone_from(&r.to_station);
+                    } else if let Some(arrow_pos) = inv.description.find('→') {
+                        let left = inv.description[..arrow_pos].trim();
+                        let city = left.split_whitespace().last().unwrap_or(left);
+                        if !city.is_empty() {
+                            destination = city.to_string();
+                        }
+                    }
                 }
             }
             InvoiceVendorKind::Didi => local_taxi_cents += inv.amount_cents,

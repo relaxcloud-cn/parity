@@ -59,8 +59,8 @@ impl Default for CompactionConfig {
             context_window_tokens: 64_000,
             reserve_tokens: 12_000,
             keep_recent_tokens: 16_000,
-            micro_compact_keep_recent_tools: 3,
-            micro_compact_min_bytes: 1_500,
+            micro_compact_keep_recent_tools: 8,
+            micro_compact_min_bytes: 3_000,
         }
     }
 }
@@ -128,12 +128,17 @@ pub fn find_cut_point(messages: &[Message], keep_recent_tokens: usize) -> Option
     if chosen <= 1 { None } else { Some(chosen) }
 }
 
-/// L1 零成本微压缩：保留最近 K 条 `Role::Tool` 完整结果，将更早的大体积工具输出折叠为单行指针
+/// L1 零成本微压缩：绝不折叠最新一轮尚未被 LLM 阅读的 `Role::Tool` 结果，并保留最近 K 条完整工具输出
 pub fn micro_compact_messages(messages: &mut [Message], cfg: CompactionConfig) -> usize {
+    let last_assistant_idx = messages
+        .iter()
+        .rposition(|m| m.role == Role::Assistant)
+        .unwrap_or(messages.len());
+
     let tool_indices: Vec<usize> = messages
         .iter()
         .enumerate()
-        .filter(|(_, m)| m.role == Role::Tool)
+        .filter(|(idx, m)| m.role == Role::Tool && *idx < last_assistant_idx)
         .map(|(idx, _)| idx)
         .collect();
 

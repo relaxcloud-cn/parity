@@ -1,4 +1,4 @@
-import { CheckCircle2, Clock, Loader2, ShieldCheck } from "lucide-react";
+import { Check, CheckCircle2, Clock, Loader2, RotateCcw, ShieldCheck } from "lucide-react";
 import { useState } from "react";
 import { useWorkbenchStore } from "../../lib/useWorkbenchStore";
 import { CardRenderer } from "../CardRenderer";
@@ -12,6 +12,7 @@ export function ApprovalHistoryView() {
     startPrompt,
     handleCardAction,
     selectInvoice,
+    updateInvoiceStatus,
   } = useWorkbenchStore();
   const [subTab, setSubTab] = useState<"queue" | "history">("queue");
   const [previewRequested, setPreviewRequested] = useState(false);
@@ -69,6 +70,21 @@ export function ApprovalHistoryView() {
             <ShieldCheck className="h-3.5 w-3.5" />
             {desktopStatus?.hasFeishuApproval ? "审批服务已连接" : "审批服务待配置"}
           </span>
+          {subTab === "queue" && readyToSubmit.length > 0 && (
+            <button
+              type="button"
+              onClick={() =>
+                void updateInvoiceStatus(
+                  readyToSubmit.map((r) => r.id),
+                  "submitted",
+                )
+              }
+              className="apple-ease inline-flex items-center gap-1.5 rounded-full border border-[#34c759]/35 bg-[#34c759]/10 px-3.5 py-1.5 text-[12px] font-medium text-[#1d7a36] hover:bg-[#34c759]/18 active:scale-[0.98]"
+            >
+              <Check className="h-3.5 w-3.5" />
+              全部标记已报销
+            </button>
+          )}
           <button
             type="button"
             disabled={running || readyToSubmit.length === 0}
@@ -114,29 +130,73 @@ export function ApprovalHistoryView() {
                 {readyToSubmit.map((row) => (
                   <div
                     key={row.id}
-                    className="flex items-center justify-between px-4 py-3.5 text-[12.5px]"
+                    className="flex items-center justify-between gap-4 px-4 py-3.5 text-[12.5px]"
                   >
-                    <div>
+                    <div className="min-w-0">
                       <div className="font-medium text-[#1d1d1f]">{row.vendor}</div>
-                      <div className="mt-0.5 text-[11.5px] text-[#86868b]">
+                      <div className="mt-0.5 truncate text-[11.5px] text-[#86868b]">
                         {row.serviceDate} · {row.description}
                       </div>
                     </div>
-                    <span className="apple-num text-[14px] font-semibold text-[#1d1d1f]">
-                      ¥{row.amountYuan}
-                    </span>
+                    <div className="flex shrink-0 items-center gap-3">
+                      <span className="apple-num text-[14px] font-semibold text-[#1d1d1f]">
+                        ¥{row.amountYuan}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => void updateInvoiceStatus([row.id], "submitted")}
+                        className="apple-ease inline-flex items-center gap-1 rounded-full border border-[#34c759]/35 bg-[#34c759]/10 px-3 py-1 text-[11.5px] font-medium text-[#1d7a36] hover:bg-[#34c759]/20 active:scale-[0.98]"
+                      >
+                        <Check className="h-3 w-3" />
+                        标记已报销
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>
             )}
           </>
-        ) : (
+        ) : submitted.length === 0 ? (
           <div className="mx-auto mt-12 max-w-md rounded-2xl border border-dashed border-black/[0.08] bg-[#f5f5f7]/60 p-8 text-center text-[12.5px] text-[#6e6e73]">
             <CheckCircle2 className="mx-auto h-6 w-6 text-[#aeaeb2]" />
             <p className="mt-2.5 font-semibold text-[#1d1d1f]">历史已报销台账</p>
             <p className="mt-1 text-[12px] leading-relaxed text-[#86868b]">
-              集中展示审批中与已通过的历史报销记录及对应单号，用于跨期补开发票的重复报销溯源核对。
+              集中展示审批中、已通过或手动标记已报销的历史记录，自动写入防重底库，防止跨期重复报销。
             </p>
+          </div>
+        ) : (
+          <div className="divide-y divide-black/[0.05] rounded-2xl border border-black/[0.06] bg-white">
+            {submitted.map((row) => (
+              <div
+                key={row.id}
+                className="flex items-center justify-between gap-4 px-4 py-3.5 text-[12.5px]"
+              >
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="font-medium text-[#1d1d1f]">{row.vendor}</span>
+                    <span className="rounded-full bg-[#34c759]/12 px-2 py-0.5 text-[10.5px] font-medium text-[#1d7a36]">
+                      已报销
+                    </span>
+                  </div>
+                  <div className="mt-0.5 truncate text-[11.5px] text-[#86868b]">
+                    {row.serviceDate} · {row.description}
+                  </div>
+                </div>
+                <div className="flex shrink-0 items-center gap-3">
+                  <span className="apple-num text-[14px] font-semibold text-[#6e6e73]">
+                    ¥{row.amountYuan}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => void updateInvoiceStatus([row.id], "confirmed")}
+                    className="apple-ease inline-flex items-center gap-1 rounded-full border border-black/[0.09] bg-[#f5f5f7] px-3 py-1 text-[11.5px] font-medium text-[#6e6e73] hover:bg-black/[0.07] hover:text-[#1d1d1f] active:scale-[0.98]"
+                  >
+                    <RotateCcw className="h-3 w-3" />
+                    移回待提交
+                  </button>
+                </div>
+              </div>
+            ))}
           </div>
         )}
       </div>

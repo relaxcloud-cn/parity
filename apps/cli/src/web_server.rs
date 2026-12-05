@@ -1,27 +1,23 @@
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex, RwLock};
 
 use axum::body::Body;
-use axum::extract::{Path as AxumPath, State};
+use axum::extract::{DefaultBodyLimit, Path as AxumPath, Query, State};
 use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use chrono::{DateTime, Utc};
-use invoice_agent::openai::{OpenAiCompatibleLlm, OpenAiConfig};
 use invoice_agent::runtime::{AgentRuntime, AgentSession};
 use invoice_agent::skills::{build_system_prompt, load_all_skills};
-use invoice_agent::telemetry::TelemetrySink;
-use invoice_agent::tool::ToolRegistry;
-use invoice_agent::tools::{register_builtin_tools, register_config_tools};
-use invoice_agent::truncate::ArtifactStore;
+use invoice_agent::steering::SteeringHandle;
 use invoice_core::db::{Ledger, WorkbenchSessionSummary};
 use invoice_core::model::{AppConfig, CompanyConfig, MemoryEntry, UserProfile};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::feishu_cli::{build_feishu_connectors, env_or_dotenv, load_dotenv_map};
+use crate::feishu_cli::{env_or_dotenv, load_dotenv_map};
 use crate::settings_api::{
     PendingDeviceAuth, disconnect_feishu, get_settings, poll_feishu_auth, put_settings,
     start_feishu_auth,
@@ -30,8 +26,11 @@ use crate::settings_store::{DesktopStatus, SettingsPayload, build_settings_paylo
 use crate::web_session::{
     ArtifactFileDto, InvoiceRowDto, default_batch_title, list_print_artifacts, persist_session,
     resolve_artifact_path, seed_onboarding_timeline, snapshot_invoices, snapshot_memories,
+    update_invoices_reimbursement_status,
 };
-use crate::web_stream::{post_card_action, post_turn};
+use crate::web_stream::{
+    build_runtime_and_status, post_card_action, post_turn, post_turn_abort, post_turn_steer,
+};
 use crate::web_usage::{LiveRunSnapshot, get_usage_overview};
 
 #[derive(Debug, Clone)]
@@ -99,6 +98,7 @@ pub struct ServerState {
     pub skills: Arc<Vec<String>>,
     pub active: Arc<tokio::sync::Mutex<ActiveSessionState>>,
     pub live_run: Arc<Mutex<LiveRunSnapshot>>,
+    pub steering: SteeringHandle,
     pub pending_feishu_auth: Arc<tokio::sync::Mutex<Option<PendingDeviceAuth>>>,
 }
 
@@ -171,6 +171,7 @@ impl ServerState {
             &self.feishu_token_path,
             &self.output_dir,
             &self.db_path_str,
+            self.steering.clone(),
         );
         if let Ok(mut guard) = self.runtime.write() {
             *guard = rt;
@@ -179,64 +180,6 @@ impl ServerState {
             *guard = st;
         }
     }
-}
-
-fn build_runtime_and_status(
-    dotenv: &HashMap<String, String>,
-    cfg: &AppConfig,
-    ledger: &Arc<Mutex<Ledger>>,
-    config_path: &Path,
-    feishu_token_path: &Path,
-    output_dir: &Path,
-    db_path_str: &str,
-) -> (Option<Arc<AgentRuntime>>, DesktopStatus) {
-    let (mail_src, appr_prov) = build_feishu_connectors(dotenv, feishu_token_path, cfg);
-    let has_feishu_mail = mail_src.is_some();
-    let has_feishu_approval = appr_prov.is_some();
-
-    let runtime = env_or_dotenv(dotenv, "OPENAI_API_KEY").map(|api_key| {
-        let api_base = env_or_dotenv(dotenv, "OPENAI_API_BASE")
-            .unwrap_or_else(|| "https://api.openai.com/v1".to_string());
-        let model =
-            env_or_dotenv(dotenv, "OPENAI_MODEL").unwrap_or_else(|| "gpt-4o-mini".to_string());
-        let llm = Arc::new(OpenAiCompatibleLlm::new(OpenAiConfig {
-            api_base,
-            api_key,
-            model,
-        }));
-        let mut registry = ToolRegistry::new();
-        register_builtin_tools(
-            &mut registry,
-            Arc::clone(ledger),
-            cfg,
-            output_dir.to_path_buf(),
-            mail_src,
-            appr_prov,
-        );
-        register_config_tools(
-            &mut registry,
-            Arc::clone(ledger),
-            Arc::new(Mutex::new(cfg.clone())),
-            config_path.to_path_buf(),
-        );
-        let telemetry = Arc::new(TelemetrySink::new(
-            "data/logs/invoice-agent.jsonl",
-            "data/traces",
-        ));
-        Arc::new(
-            AgentRuntime::new(llm, registry)
-                .with_telemetry(telemetry)
-                .with_artifact_store(Arc::new(ArtifactStore::new("data/artifacts"))),
-        )
-    });
-
-    let status = DesktopStatus {
-        has_llm: runtime.is_some(),
-        has_feishu_mail,
-        has_feishu_approval,
-        db_path: db_path_str.to_string(),
-    };
-    (runtime, status)
 }
 
 async fn get_workbench(State(state): State<ServerState>) -> Json<WorkbenchInitPayload> {
@@ -333,6 +276,75 @@ async fn get_artifact(AxumPath(rel_path): AxumPath<String>) -> Response {
     resp
 }
 
+#[derive(Debug, Deserialize)]
+struct UpdateInvoiceStatusRequest {
+    ids: Vec<String>,
+    status: invoice_core::model::InvoiceStatus,
+}
+
+async fn post_invoice_status(
+    State(state): State<ServerState>,
+    Json(req): Json<UpdateInvoiceStatusRequest>,
+) -> Result<Json<Value>, StatusCode> {
+    let invoices = update_invoices_reimbursement_status(&state.ledger, &req.ids, req.status)
+        .map_err(|_| StatusCode::BAD_REQUEST)?;
+    Ok(Json(serde_json::json!({ "invoices": invoices })))
+}
+
+#[derive(Debug, Deserialize)]
+struct UploadQuery {
+    filename: String,
+}
+
+fn sanitize_upload_name(raw: &str) -> Option<String> {
+    let base = std::path::Path::new(raw)
+        .file_name()
+        .and_then(|n| n.to_str())?
+        .trim();
+    let cleaned: String = base
+        .chars()
+        .map(|c| match c {
+            '/' | '\\' | '\0' | ':' | '*' | '?' | '"' | '<' | '>' | '|' => '_',
+            _ => c,
+        })
+        .collect();
+    let ext = std::path::Path::new(&cleaned)
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(str::to_ascii_lowercase)?;
+    if !matches!(
+        ext.as_str(),
+        "pdf" | "ofd" | "png" | "jpg" | "jpeg" | "webp" | "xml"
+    ) {
+        return None;
+    }
+    Some(cleaned)
+}
+
+async fn post_upload_invoice(
+    Query(q): Query<UploadQuery>,
+    bytes: axum::body::Bytes,
+) -> Result<Json<Value>, StatusCode> {
+    if bytes.is_empty() || bytes.len() > 20 * 1024 * 1024 {
+        return Err(StatusCode::BAD_REQUEST);
+    }
+    let safe_name = sanitize_upload_name(&q.filename).ok_or(StatusCode::BAD_REQUEST)?;
+    let dir = PathBuf::from("data/uploads");
+    tokio::fs::create_dir_all(&dir)
+        .await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let short_id = &uuid::Uuid::new_v4().simple().to_string()[..8];
+    let target = dir.join(format!("{short_id}_{safe_name}"));
+    tokio::fs::write(&target, &bytes)
+        .await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    Ok(Json(serde_json::json!({
+        "path": target.display().to_string(),
+        "filename": safe_name,
+        "sizeBytes": bytes.len(),
+    })))
+}
+
 async fn health() -> impl IntoResponse {
     (StatusCode::OK, "ok")
 }
@@ -386,6 +398,7 @@ pub async fn run_web_server(
     let skills = load_all_skills(&wcfg.skills_dir);
     let db_path_str = wcfg.db_path.display().to_string();
 
+    let steering = SteeringHandle::new();
     let (runtime, status) = build_runtime_and_status(
         dotenv,
         cfg,
@@ -394,6 +407,7 @@ pub async fn run_web_server(
         &wcfg.feishu_token_path,
         &wcfg.output_dir,
         &db_path_str,
+        steering.clone(),
     );
     let active = load_or_init_active_session(&ledger, cfg, &memories, &skills);
 
@@ -411,6 +425,7 @@ pub async fn run_web_server(
         skills: Arc::new(skills),
         active: Arc::new(tokio::sync::Mutex::new(active)),
         live_run: Arc::new(Mutex::new(LiveRunSnapshot::default())),
+        steering,
         pending_feishu_auth: Arc::new(tokio::sync::Mutex::new(None)),
     };
 
@@ -421,7 +436,14 @@ pub async fn run_web_server(
         .route("/api/sessions", post(post_new_session))
         .route("/api/sessions/select", post(post_select_session))
         .route("/api/turn", post(post_turn))
+        .route("/api/turn/steer", post(post_turn_steer))
+        .route("/api/turn/abort", post(post_turn_abort))
         .route("/api/card-action", post(post_card_action))
+        .route("/api/invoices/status", post(post_invoice_status))
+        .route(
+            "/api/uploads",
+            post(post_upload_invoice).layer(DefaultBodyLimit::max(20 * 1024 * 1024)),
+        )
         .route("/api/artifacts/{*path}", get(get_artifact))
         .route("/api/settings", get(get_settings).put(put_settings))
         .route("/api/feishu/auth/start", post(start_feishu_auth))
