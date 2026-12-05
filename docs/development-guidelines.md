@@ -87,3 +87,24 @@
 | **Windows (x64)** | MSVC Build Tools + WebView2（Win10/11 内置） | `cargo tauri build`（产物：`.msi` / `.exe`） |
 
 - **CI 策略**：日常 PR 在 Linux 无头环境运行 `cargo test --workspace` 与前端 `tsc --noEmit`；打 Tag 发布时通过 GitHub Actions 矩阵（`ubuntu-latest` / `macos-latest` / `windows-latest`）自动产出三端安装包。
+
+---
+
+## 七、可观测性：CrowdStrike/ECS 日志与 Agent 轨迹
+
+为方便 Agent 自主排障与安全审计，运行时双轨落盘（均位于 `.gitignore` 保护的 `data/` 下，自动递归脱敏 `token`/`secret`/`api_key`/`password`/`authorization` 为 `[REDACTED]`）：
+
+1. **程序结构化日志**（`data/logs/invoice-agent.jsonl`）：对齐 CrowdStrike / ECS 字段规范的单行 NDJSON，核心字段：`@timestamp`（RFC3339 毫秒 UTC）、`log.level`、`event.{kind,category,action,outcome,duration_ms}`、`trace.{run_id,thread_id,step}`、`error.{code,message}`、`details`、`message`。越权外写等安全拦截强制打标 `event.kind="alert"`、`event.category="security"`、`event.outcome="blocked"`。
+2. **按次隔离的 Agent 轨迹**（`data/traces/<run_id>.jsonl`）：按 `step` 完整记录 `run_start`、`llm_step`、`tool_result`、`tool_error`、`card_resume`、`run_end`，含脱敏后的工具入参与结果预览。
+
+**Agent 秒级排障常用命令：**
+```bash
+# 查看最近一次运行的耗时与状态
+jq -c '{ts:.["@timestamp"],lvl:.log.level,act:.event.action,out:.event.outcome,ms:.event.duration_ms,step:.trace.step,err:.error.code}' data/logs/invoice-agent.jsonl | tail -n 30
+
+# 仅筛选告警与错误（安全拦截 / 工具失败）
+jq -c 'select(.event.kind=="alert" or .event.outcome=="failure" or .event.outcome=="blocked")' data/logs/invoice-agent.jsonl
+
+# 回放单次运行的完整 Agent 轨迹
+jq -c '{step,event_type,tool:.payload.tool,ms:.payload.duration_ms,err:.payload.error}' data/traces/<run_id>.jsonl
+```

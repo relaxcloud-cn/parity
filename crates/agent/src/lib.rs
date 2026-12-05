@@ -4,5 +4,6 @@ pub mod llm;
 pub mod openai;
 pub mod runtime;
 pub mod skills;
+pub mod telemetry;
 pub mod tool;
 pub mod tools;

@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use async_trait::async_trait;
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
@@ -52,10 +54,11 @@ struct ChatFunctionResp {
 
 impl OpenAiCompatibleLlm {
     pub fn new(cfg: OpenAiConfig) -> Self {
-        Self {
-            cfg,
-            http: Client::new(),
-        }
+        let http = Client::builder()
+            .timeout(Duration::from_secs(90))
+            .build()
+            .unwrap_or_else(|_| Client::new());
+        Self { cfg, http }
     }
 }
 

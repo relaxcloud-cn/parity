@@ -1,4 +1,5 @@
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use reqwest::Client;
 use reqwest::redirect::Policy;
@@ -44,7 +45,10 @@ pub async fn fetch_whitelisted_invoice(
     download_dir: &Path,
 ) -> Result<FetchedFile, IngestError> {
     let mut current_url = validate_download_url(raw_url, allowed_domains)?;
-    let client = Client::builder().redirect(Policy::none()).build()?;
+    let client = Client::builder()
+        .redirect(Policy::none())
+        .timeout(Duration::from_secs(20))
+        .build()?;
 
     for _ in 0..=MAX_REDIRECTS {
         let resp = client.get(current_url.clone()).send().await?;
