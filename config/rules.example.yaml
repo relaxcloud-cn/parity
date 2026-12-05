@@ -16,9 +16,9 @@ feishu:
   approval_codes: []
 
 # 外部发票链接抓取安全域名白名单（防 SSRF）
-allowed_download_domains:
-  - "jss.com.cn"
-  - "nuonuo.com"
-  - "12306.cn"
-  - "baiwang.com"
-  - "didiglobal.com"
+# 省略或留空时会自动启用内置的常见电子发票/铁路/网约车/差旅平台（诺诺、百望、12306、滴滴、携程、美团、京东等），一般无需手动配置。
+# 如需覆盖或追加自定义域名，可取消注释并填写：
+# allowed_download_domains:
+#   - "jss.com.cn"
+#   - "nuonuo.com"
+#   - "12306.cn"

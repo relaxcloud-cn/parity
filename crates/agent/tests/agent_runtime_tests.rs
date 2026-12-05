@@ -109,6 +109,7 @@ impl AgentTool for FakeApprovalSubmitTool {
 async fn show_card_suspends_persists_across_restart_and_resumes_on_click() {
     let llm = Arc::new(ScriptedLlm::from_steps(vec![
         Box::new(|_| LlmResponse {
+            usage: None,
             content: Some("发现 1 张疑似重复车票，请点卡片确认。".to_string()),
             tool_calls: vec![ToolCall {
                 id: "call_card_1".to_string(),
@@ -125,6 +126,7 @@ async fn show_card_suspends_persists_across_restart_and_resumes_on_click() {
             let last = messages.last().unwrap();
             assert!(last.content.contains("skip_duplicate"));
             LlmResponse {
+                usage: None,
                 content: Some("已按你的选择跳过该重复车票。".to_string()),
                 tool_calls: vec![],
             }
@@ -185,6 +187,7 @@ fn approval_gate_script() -> Arc<ScriptedLlm> {
     Arc::new(ScriptedLlm::from_steps(vec![
         // Step 1: 尝试绕过确认卡直接提审批
         Box::new(|_| LlmResponse {
+            usage: None,
             content: None,
             tool_calls: vec![ToolCall {
                 id: "call_rogue".to_string(),
@@ -202,6 +205,7 @@ fn approval_gate_script() -> Arc<ScriptedLlm> {
                     .contains("approval_card_token")
             );
             LlmResponse {
+                usage: None,
                 content: None,
                 tool_calls: vec![ToolCall {
                     id: "call_confirm".to_string(),
@@ -220,6 +224,7 @@ fn approval_gate_script() -> Arc<ScriptedLlm> {
             let parsed: Value = serde_json::from_str(&messages.last().unwrap().content).unwrap();
             let token = parsed["approval_card_token"].as_str().unwrap().to_string();
             LlmResponse {
+                usage: None,
                 content: None,
                 tool_calls: vec![
                     ToolCall {
@@ -236,6 +241,7 @@ fn approval_gate_script() -> Arc<ScriptedLlm> {
             }
         }),
         Box::new(|_| LlmResponse {
+            usage: None,
             content: Some("已提交 1 笔审批。".to_string()),
             tool_calls: vec![],
         }),

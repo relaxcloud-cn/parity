@@ -1,4 +1,13 @@
-export type CardType = "duplicate_alert" | "classify_confirm" | "print_packet" | "approval_confirm";
+import type { EventType } from "@ag-ui/core";
+
+export type CardType =
+  | "profile_setup"
+  | "duplicate_alert"
+  | "classify_confirm"
+  | "print_packet"
+  | "approval_confirm";
+
+export type NavSection = "workbench" | "print" | "approvals" | "memory" | "usage" | "settings";
 
 export type CardState = "pending" | "submitting" | "resolved" | "dismissed";
 
@@ -26,15 +35,31 @@ export interface CardAction {
   payload: Record<string, unknown>;
 }
 
+export interface TokenUsage {
+  prompt_tokens: number;
+  completion_tokens: number;
+  total_tokens: number;
+  estimated?: boolean;
+}
+
+/** 标准 AG-UI 事件协议（对齐 `@ag-ui/core` EventType + 本项目交互卡片与用量扩展） */
 export type AgUiEvent =
-  | { type: "RUN_STARTED"; run_id: string; thread_id: string }
-  | { type: "RUN_FINISHED"; run_id: string }
-  | { type: "RUN_ERROR"; run_id: string; message: string }
-  | { type: "TEXT_MESSAGE_CONTENT"; message_id: string; delta: string }
-  | { type: "TOOL_CALL_START"; tool_call_id: string; tool_name: string }
-  | { type: "TOOL_CALL_ARGS"; tool_call_id: string; args: Record<string, unknown> }
-  | { type: "TOOL_CALL_END"; tool_call_id: string }
-  | { type: "STATE_SNAPSHOT"; snapshot: Record<string, unknown> }
+  | { type: `${EventType.RUN_STARTED}`; run_id: string; thread_id: string }
+  | { type: `${EventType.RUN_FINISHED}`; run_id: string }
+  | { type: `${EventType.RUN_ERROR}`; run_id: string; message: string }
+  | { type: `${EventType.TEXT_MESSAGE_START}`; message_id: string; role: string }
+  | { type: `${EventType.TEXT_MESSAGE_CONTENT}`; message_id: string; delta: string }
+  | { type: `${EventType.TEXT_MESSAGE_END}`; message_id: string }
+  | { type: `${EventType.TOOL_CALL_START}`; tool_call_id: string; tool_name: string }
+  | { type: `${EventType.TOOL_CALL_ARGS}`; tool_call_id: string; args: Record<string, unknown> }
+  | { type: `${EventType.TOOL_CALL_END}`; tool_call_id: string }
+  | { type: `${EventType.STATE_SNAPSHOT}`; snapshot: Record<string, unknown> }
+  | {
+      type: "USAGE_UPDATE";
+      run_id: string;
+      step_usage: TokenUsage;
+      session_usage: TokenUsage;
+    }
   | { type: "INTERACTIVE_CARD"; card: AgUiCard };
 
 export interface InvoiceRow {
@@ -50,8 +75,105 @@ export interface InvoiceRow {
   hasItinerary?: boolean;
 }
 
+export interface DesktopStatus {
+  hasLlm: boolean;
+  hasFeishuMail: boolean;
+  hasFeishuApproval: boolean;
+  dbPath: string;
+}
+
+export interface AppConfigSummary {
+  profile: { name: string; department: string; title: string };
+  company: { buyer_name: string; buyer_tax_id: string };
+  allowed_download_domains?: string[];
+}
+
+export interface MemoryEntry {
+  key: string;
+  content: string;
+  updated_at: string;
+}
+
+export interface ArtifactFile {
+  name: string;
+  kind: "html" | "xlsx" | "zip" | "pdf";
+  url: string;
+}
+
+export interface SessionSummary {
+  threadId: string;
+  title: string;
+  status: string;
+  updatedAt: string;
+}
+
+export interface ActiveSessionPayload {
+  threadId: string;
+  title: string;
+  timeline: TimelineItem[];
+  usage?: TokenUsage;
+}
+
+export interface LiveRunSnapshot {
+  active: boolean;
+  runId: string | null;
+  threadId: string | null;
+  model: string;
+  promptPreview: string;
+  currentPhase: string;
+  toolCalls: string[];
+  promptTokens: number;
+  completionTokens: number;
+  totalTokens: number;
+  startedAt: string | null;
+  elapsedMs: number;
+}
+
+export interface DailyUsageBucket {
+  date: string;
+  totalTokens: number;
+  runs: number;
+  toolCalls: number;
+}
+
+export interface UsageRunRecord {
+  runId: string;
+  threadId: string;
+  model: string;
+  status: string;
+  promptTokens: number;
+  completionTokens: number;
+  totalTokens: number;
+  toolCallsCount: number;
+  durationMs: number;
+  startedAt: string;
+  endedAt: string;
+}
+
+export interface UsageOverviewPayload {
+  liveRun: LiveRunSnapshot;
+  summary: {
+    todayTokens: number;
+    last30dTokens: number;
+    totalRuns: number;
+    avgDurationMs: number;
+  };
+  dailyHeatmap: DailyUsageBucket[];
+  recentRuns: UsageRunRecord[];
+}
+
+export interface WorkbenchInitPayload {
+  invoices: InvoiceRow[];
+  status: DesktopStatus;
+  config?: AppConfigSummary;
+  memories?: MemoryEntry[];
+  artifacts?: ArtifactFile[];
+  activeSession?: ActiveSessionPayload;
+  sessions?: SessionSummary[];
+}
+
 export type TimelineItem =
   | { kind: "user"; id: string; text: string }
-  | { kind: "assistant"; id: string; text: string }
+  | { kind: "assistant"; id: string; text: string; streaming?: boolean }
   | { kind: "tool"; id: string; toolName: string; done: boolean }
   | { kind: "card"; id: string; card: AgUiCard; state: CardState; resolutionLabel?: string };

@@ -149,7 +149,9 @@ fn aggregate_travel_group(project_name: String, group: &[&Invoice]) -> TravelRow
                 }
             }
             InvoiceVendorKind::Didi => local_taxi_cents += inv.amount_cents,
-            InvoiceVendorKind::NuoNuo | InvoiceVendorKind::GenericVat => {
+            InvoiceVendorKind::NuoNuo
+            | InvoiceVendorKind::GenericVat
+            | InvoiceVendorKind::ForeignReceipt => {
                 lodging_cents += inv.amount_cents;
             }
         }

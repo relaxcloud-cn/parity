@@ -1,56 +1,45 @@
-import { FolderInput, Printer, RefreshCw } from "lucide-react";
+import { useEffect } from "react";
 import { AgentStreamPane } from "./components/AgentStreamPane";
-import { LedgerPane } from "./components/LedgerPane";
-import { PreviewDrawer } from "./components/PreviewDrawer";
-import { isTauriRuntime } from "./lib/agentBridge";
+import { NavRail } from "./components/NavRail";
+import { SourcesPane } from "./components/SourcesPane";
+import { StudioPane } from "./components/StudioPane";
+import { TopBar } from "./components/TopBar";
+import { ApprovalHistoryView } from "./components/views/ApprovalHistoryView";
+import { MemoryView } from "./components/views/MemoryView";
+import { PrintCenterView } from "./components/views/PrintCenterView";
+import { SettingsView } from "./components/views/SettingsView";
+import { UsageMonitorView } from "./components/views/UsageMonitorView";
 import { useWorkbenchStore } from "./lib/useWorkbenchStore";
 
 export function App() {
-  const { startPrompt, setPreviewMode } = useWorkbenchStore();
-  const runtimeLabel = isTauriRuntime() ? "Tauri Native" : "Web Preview";
+  const { activeNav, hydrateFromBackend } = useWorkbenchStore();
+
+  useEffect(() => {
+    void hydrateFromBackend();
+  }, [hydrateFromBackend]);
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden">
-      <header className="no-print flex items-center justify-between border-b border-slate-200 bg-white px-4 py-2.5">
-        <div className="flex items-center gap-2.5">
-          <span className="text-sm font-bold tracking-tight text-slate-900">Invoice Agent</span>
-          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] text-slate-600">
-            {runtimeLabel}
-          </span>
-        </div>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => void startPrompt("帮我找 11 月的发票并查重整理")}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-700"
-          >
-            <RefreshCw className="h-3.5 w-3.5" />
-            一键整理发票
-          </button>
-          <button
-            type="button"
-            onClick={() => setPreviewMode("sheet")}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-          >
-            <Printer className="h-3.5 w-3.5" />
-            打印中心
-          </button>
-          <button
-            type="button"
-            onClick={() => void startPrompt("检查本地拖入的发票文件")}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-          >
-            <FolderInput className="h-3.5 w-3.5" />
-            导入本地票
-          </button>
-        </div>
-      </header>
+    <div className="flex h-screen flex-col overflow-hidden bg-[#f5f5f7] text-[#1d1d1f]">
+      <TopBar />
 
-      <main className="grid flex-1 grid-cols-[34%_38%_28%] overflow-hidden">
-        <AgentStreamPane />
-        <LedgerPane />
-        <PreviewDrawer />
-      </main>
+      <div className="flex flex-1 overflow-hidden">
+        <NavRail />
+
+        <main className="min-w-0 flex-1 overflow-hidden p-3.5 pl-1">
+          {activeNav === "workbench" && (
+            <div className="grid h-full grid-cols-[29fr_43fr_28fr] gap-3.5 overflow-hidden">
+              <SourcesPane />
+              <AgentStreamPane />
+              <StudioPane />
+            </div>
+          )}
+          {activeNav === "print" && <PrintCenterView />}
+          {activeNav === "approvals" && <ApprovalHistoryView />}
+          {activeNav === "memory" && <MemoryView />}
+          {activeNav === "usage" && <UsageMonitorView />}
+          {activeNav === "settings" && <SettingsView />}
+        </main>
+      </div>
     </div>
   );
 }

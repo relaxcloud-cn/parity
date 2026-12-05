@@ -120,7 +120,9 @@ pub fn verify_invoice(
         });
     }
 
-    check_buyer(invoice, company, &mut issues);
+    if invoice.vendor_kind != InvoiceVendorKind::ForeignReceipt {
+        check_buyer(invoice, company, &mut issues);
+    }
     check_attachments_and_meta(invoice, &mut issues);
     issues
 }

@@ -19,13 +19,22 @@ impl AgentTool for ShowCardTool {
     fn spec(&self) -> ToolSpec {
         ToolSpec {
             name: "show_card".to_string(),
-            description: "发射 AG-UI 可点击交互卡片并挂起等待用户决策".to_string(),
+            description: "发射 AG-UI 可点击交互卡片并挂起等待用户决策。\
+                card_type 取值及 payload 必填字段：\
+                1) approval_confirm: { \"totalYuan\": \"221.90\", \"items\": [{ \"id\": \"<invoice_uuid>\", \"title\": \"日期 · 商户 · 摘要\", \"amountYuan\": \"100.00\" }] }；\
+                2) duplicate_alert: { \"invoiceId\", \"candidateDate\", \"candidateSummary\", \"matchedApprovalId\", \"matchedTitle\", \"matchedReason\" }；\
+                3) classify_confirm: { \"invoiceId\", \"suggestedCategory\": \"daily|travel|entertainment\", \"date\", \"vendor\", \"amountYuan\" }；\
+                4) print_packet: { \"totalYuan\", \"dailyCount\", \"travelCount\", \"entertainmentCount\" }"
+                .to_string(),
             parameters_schema: json!({
                 "type": "object",
                 "required": ["card_id", "card_type", "title", "payload"],
                 "properties": {
                     "card_id": { "type": "string" },
-                    "card_type": { "type": "string" },
+                    "card_type": {
+                        "type": "string",
+                        "enum": ["approval_confirm", "duplicate_alert", "classify_confirm", "print_packet"]
+                    },
                     "title": { "type": "string" },
                     "payload": { "type": "object" }
                 }
@@ -57,7 +66,8 @@ impl AgentTool for ShowCardTool {
             .and_then(Value::as_str)
             .unwrap_or("请确认")
             .to_string();
-        let payload = args.get("payload").cloned().unwrap_or_else(|| json!({}));
+        let raw_payload = args.get("payload").cloned().unwrap_or_else(|| json!({}));
+        let payload = normalize_card_payload(card_type, raw_payload);
 
         Ok(ToolOutcome::SuspendForCard(AgUiCard {
             card_id,
@@ -67,6 +77,146 @@ impl AgentTool for ShowCardTool {
             payload,
         }))
     }
+}
+
+fn format_cents_yuan(cents: i64) -> String {
+    let sign = if cents < 0 { "-" } else { "" };
+    let abs = cents.unsigned_abs();
+    format!("{sign}{}.{:02}", abs / 100, abs % 100)
+}
+
+fn parse_yuan_value_to_cents(val: &Value) -> Option<i64> {
+    if let Some(s) = val.as_str() {
+        let cleaned = s
+            .trim()
+            .trim_start_matches('¥')
+            .trim_start_matches('￥')
+            .replace(',', "");
+        let (neg, body) = cleaned
+            .strip_prefix('-')
+            .map_or((false, cleaned.as_str()), |b| (true, b));
+        let mut parts = body.split('.');
+        let whole: i64 = parts.next()?.parse().ok()?;
+        let frac = match parts.next() {
+            None | Some("") => 0,
+            Some(f) if f.len() == 1 => f.parse::<i64>().ok()? * 10,
+            Some(f) => f[..2].parse::<i64>().ok()?,
+        };
+        let cents = whole.checked_mul(100)?.checked_add(frac)?;
+        return Some(if neg { -cents } else { cents });
+    }
+    if let Some(n) = val.as_i64() {
+        return n.checked_mul(100);
+    }
+    if let Some(f) = val.as_f64() {
+        let s = format!("{f:.2}");
+        return parse_yuan_value_to_cents(&Value::String(s));
+    }
+    None
+}
+
+fn extract_item_cents(obj: &serde_json::Map<String, Value>) -> Option<i64> {
+    for key in ["amountCents", "amount_cents"] {
+        if let Some(c) = obj.get(key).and_then(Value::as_i64) {
+            return Some(c);
+        }
+    }
+    for key in ["amountYuan", "amount_yuan", "amount"] {
+        if let Some(v) = obj.get(key)
+            && let Some(c) = parse_yuan_value_to_cents(v)
+        {
+            return Some(c);
+        }
+    }
+    None
+}
+
+fn build_item_title(obj: &serde_json::Map<String, Value>, idx: usize) -> String {
+    for key in ["title", "summary", "label", "name"] {
+        if let Some(s) = obj.get(key).and_then(Value::as_str).map(str::trim)
+            && !s.is_empty()
+        {
+            return s.to_string();
+        }
+    }
+    let parts: Vec<&str> = [
+        "serviceDate",
+        "service_date",
+        "date",
+        "vendor",
+        "seller_name",
+        "description",
+    ]
+    .iter()
+    .filter_map(|k| obj.get(*k).and_then(Value::as_str).map(str::trim))
+    .filter(|s| !s.is_empty())
+    .collect();
+    if parts.is_empty() {
+        format!("报销票据 #{}", idx + 1)
+    } else {
+        parts.join(" · ")
+    }
+}
+
+/// 归一化 LLM 传入的卡片 payload（兼容 `snake_case` 与 `camelCase`），并用整型分补齐合计
+fn normalize_card_payload(card_type: CardType, payload: Value) -> Value {
+    if card_type != CardType::ApprovalConfirm {
+        return payload;
+    }
+    let Some(mut map) = payload.as_object().cloned() else {
+        return payload;
+    };
+    let mut sum_cents: i64 = 0;
+    let items_val = map
+        .get("items")
+        .or_else(|| map.get("invoices"))
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+
+    let normalized_items: Vec<Value> = items_val
+        .iter()
+        .enumerate()
+        .map(|(idx, raw)| {
+            let Some(obj) = raw.as_object() else {
+                return json!({
+                    "id": format!("item_{idx}"),
+                    "title": raw.as_str().unwrap_or("报销票据"),
+                    "amountYuan": "0.00",
+                });
+            };
+            let id = ["id", "invoiceId", "invoice_id"]
+                .iter()
+                .find_map(|k| obj.get(*k).and_then(Value::as_str).map(str::trim))
+                .filter(|s| !s.is_empty())
+                .map_or_else(|| format!("item_{idx}"), ToString::to_string);
+            let title = build_item_title(obj, idx);
+            let cents = extract_item_cents(obj).unwrap_or(0);
+            sum_cents = sum_cents.saturating_add(cents);
+            json!({
+                "id": id,
+                "title": title,
+                "amountYuan": format_cents_yuan(cents),
+            })
+        })
+        .collect();
+
+    let total_cents = ["totalCents", "total_cents", "total_amount_cents"]
+        .iter()
+        .find_map(|k| map.get(*k).and_then(Value::as_i64))
+        .or_else(|| {
+            ["totalYuan", "total_yuan", "totalAmountYuan", "total_amount"]
+                .iter()
+                .find_map(|k| map.get(*k).and_then(parse_yuan_value_to_cents))
+        })
+        .unwrap_or(sum_cents);
+
+    map.insert("items".to_string(), Value::Array(normalized_items));
+    map.insert(
+        "totalYuan".to_string(),
+        Value::String(format_cents_yuan(total_cents)),
+    );
+    Value::Object(map)
 }
 
 pub struct ApprovalSubmitTool {
@@ -161,5 +311,41 @@ impl AgentTool for ApprovalSubmitTool {
             "invoice_id": id.to_string(),
             "instance_code": instance_code,
         })))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn normalize_approval_confirm_handles_snake_case_and_computes_exact_total() {
+        let raw = json!({
+            "items": [
+                {
+                    "invoice_id": "inv-1",
+                    "service_date": "2026-12-01",
+                    "seller_name": "示例出行",
+                    "description": "打车费",
+                    "amount_cents": 12190
+                },
+                {
+                    "invoice_id": "inv-2",
+                    "title": "铁路电子客票",
+                    "amount_yuan": "100.00"
+                }
+            ]
+        });
+
+        let normalized = normalize_card_payload(CardType::ApprovalConfirm, raw);
+        assert_eq!(normalized["totalYuan"], "221.90");
+        let items = normalized["items"].as_array().unwrap();
+        assert_eq!(items.len(), 2);
+        assert_eq!(items[0]["id"], "inv-1");
+        assert_eq!(items[0]["title"], "2026-12-01 · 示例出行 · 打车费");
+        assert_eq!(items[0]["amountYuan"], "121.90");
+        assert_eq!(items[1]["id"], "inv-2");
+        assert_eq!(items[1]["title"], "铁路电子客票");
+        assert_eq!(items[1]["amountYuan"], "100.00");
     }
 }

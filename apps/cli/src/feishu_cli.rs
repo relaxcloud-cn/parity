@@ -12,9 +12,9 @@ use invoice_connector_feishu::auth::{
 use invoice_connector_feishu::mail::FeishuMailSource;
 use invoice_core::model::{AppConfig, ApprovalProvider, InvoiceSource};
 use qrcode::QrCode;
-use qrcode::render::unicode;
+use qrcode::render::{svg, unicode};
 
-const FEISHU_OAUTH_SCOPES: &str = "offline_access mail:user_mailbox.folder:read \
+pub const FEISHU_OAUTH_SCOPES: &str = "offline_access mail:user_mailbox.folder:read \
     mail:user_mailbox.message:readonly mail:user_mailbox.message.body:read \
     approval:approval:read approval:instance:read approval:instance:write";
 
@@ -48,19 +48,74 @@ pub fn env_or_dotenv(dotenv: &HashMap<String, String>, key: &str) -> Option<Stri
         .or_else(|| dotenv.get(key).cloned().filter(|s| !s.trim().is_empty()))
 }
 
-fn load_creds(dotenv: &HashMap<String, String>) -> Option<FeishuCredentials> {
+pub fn load_creds(dotenv: &HashMap<String, String>) -> Option<FeishuCredentials> {
     let app_id = env_or_dotenv(dotenv, "FEISHU_APP_ID")?;
     let app_secret = env_or_dotenv(dotenv, "FEISHU_APP_SECRET")?;
     Some(FeishuCredentials::new(app_id, app_secret))
 }
 
-fn save_token(token_path: &Path, token: &OAuthToken) -> anyhow::Result<()> {
+pub fn save_token(token_path: &Path, token: &OAuthToken) -> anyhow::Result<()> {
     if let Some(parent) = token_path.parent()
         && !parent.as_os_str().is_empty()
     {
         std::fs::create_dir_all(parent)?;
     }
     std::fs::write(token_path, serde_json::to_string_pretty(token)?)?;
+    Ok(())
+}
+
+/// 生成可用于浏览器直接渲染的 SVG 二维码（离线本地生成，不泄露授权链接）
+pub fn render_qr_svg(url: &str) -> String {
+    QrCode::new(url.as_bytes()).map_or_else(
+        |_| String::new(),
+        |code| {
+            code.render::<svg::Color<'_>>()
+                .min_dimensions(220, 220)
+                .quiet_zone(true)
+                .dark_color(svg::Color("#1d1d1f"))
+                .light_color(svg::Color("#ffffff"))
+                .build()
+        },
+    )
+}
+
+/// 增量更新 `.env` 文件：保留原注释与其他键，更新或追加指定键值
+pub fn upsert_dotenv(path: &Path, updates: &[(&str, &str)]) -> anyhow::Result<()> {
+    if let Some(parent) = path.parent()
+        && !parent.as_os_str().is_empty()
+    {
+        std::fs::create_dir_all(parent)?;
+    }
+    let existing = std::fs::read_to_string(path).unwrap_or_default();
+    let mut pending: HashMap<&str, &str> = updates.iter().copied().collect();
+    let mut lines: Vec<String> = Vec::new();
+
+    for raw_line in existing.lines() {
+        let trimmed = raw_line.trim();
+        if !trimmed.is_empty()
+            && !trimmed.starts_with('#')
+            && let Some((k, _)) = trimmed.split_once('=')
+        {
+            let key = k.trim();
+            if let Some(new_val) = pending.remove(key) {
+                lines.push(format!("{key}={new_val}"));
+                continue;
+            }
+        }
+        lines.push(raw_line.to_string());
+    }
+
+    for (key, val) in updates {
+        if pending.remove(key).is_some() {
+            lines.push(format!("{key}={val}"));
+        }
+    }
+
+    let mut content = lines.join("\n");
+    if !content.is_empty() {
+        content.push('\n');
+    }
+    std::fs::write(path, content)?;
     Ok(())
 }
 

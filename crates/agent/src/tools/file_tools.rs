@@ -168,10 +168,25 @@ impl AgentTool for RenderPrintPacketTool {
         args: Value,
         _ctx: &ToolContext,
     ) -> Result<ToolOutcome, AgentError> {
-        let out_dir = args
-            .get("output_dir")
-            .and_then(Value::as_str)
-            .map_or_else(|| self.default_output_dir.clone(), PathBuf::from);
+        let out_dir = match args.get("output_dir").and_then(Value::as_str) {
+            Some(raw) if !raw.trim().is_empty() => {
+                let p = PathBuf::from(raw.trim());
+                if p.components()
+                    .any(|c| matches!(c, std::path::Component::ParentDir))
+                {
+                    return Err(AgentError::ToolExecution {
+                        tool: "render_print_packet".to_string(),
+                        message: "output_dir must not contain '..'".to_string(),
+                    });
+                }
+                if p.is_absolute() || p.starts_with(&self.default_output_dir) {
+                    p
+                } else {
+                    self.default_output_dir.join(p)
+                }
+            }
+            _ => self.default_output_dir.clone(),
+        };
         let report_date = args
             .get("report_date")
             .and_then(Value::as_str)

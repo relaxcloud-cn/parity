@@ -183,7 +183,11 @@ impl AgentTool for LedgerUpsertTool {
                 "properties": {
                     "id": { "type": "string" },
                     "source_ref": { "type": "string" },
-                    "vendor_kind": { "type": "string", "enum": ["railway12306", "didi", "nuo_nuo", "generic_vat"] },
+                    "vendor_kind": {
+                        "type": "string",
+                        "enum": ["railway12306", "didi", "nuo_nuo", "generic_vat", "foreign_receipt"],
+                        "description": "海外报销收据/水单（无国内税号）请使用 foreign_receipt，并在 description 注明原币种及折算人民币金额"
+                    },
                     "invoice_number": { "type": "string" },
                     "issue_date": { "type": "string" },
                     "service_date": { "type": "string" },
@@ -195,9 +199,43 @@ impl AgentTool for LedgerUpsertTool {
                     "buyer_tax_id": { "type": "string" },
                     "category": { "type": "string", "enum": ["daily", "travel", "entertainment", "needs_review"] },
                     "project_name": { "type": "string" },
-                    "status": { "type": "string" },
+                    "status": { "type": "string", "enum": ["pending", "needs_input", "confirmed", "skipped_duplicate", "submitted"] },
                     "description": { "type": "string" },
-                    "file_path": { "type": "string" }
+                    "file_path": { "type": "string" },
+                    "rail_meta": {
+                        "type": "object",
+                        "description": "12306 铁路电子客票元数据",
+                        "properties": {
+                            "ticket_no": { "type": "string" },
+                            "train_no": { "type": "string" },
+                            "from_station": { "type": "string" },
+                            "to_station": { "type": "string" },
+                            "travel_date": { "type": "string", "description": "YYYY-MM-DD" },
+                            "seat_class": { "type": "string" }
+                        },
+                        "required": ["train_no", "from_station", "to_station", "travel_date"]
+                    },
+                    "taxi_meta": {
+                        "type": "object",
+                        "description": "滴滴/网约车配套行程单元数据（vendor_kind=didi 时必填）",
+                        "properties": {
+                            "city": { "type": "string" },
+                            "start_time": { "type": "string" },
+                            "origin": { "type": "string" },
+                            "destination": { "type": "string" },
+                            "itinerary_pdf_path": { "type": "string" }
+                        },
+                        "required": ["origin", "destination"]
+                    },
+                    "entertainment_meta": {
+                        "type": "object",
+                        "description": "招待费补充信息",
+                        "properties": {
+                            "client_name": { "type": "string" },
+                            "location": { "type": "string" },
+                            "reason": { "type": "string" }
+                        }
+                    }
                 }
             }),
             permission: ToolPermission::LocalWrite,

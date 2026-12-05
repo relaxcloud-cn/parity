@@ -140,13 +140,14 @@ pub fn render_printable_html(
         "<!doctype html><html lang=\"zh-CN\"><head><meta charset=\"utf-8\">\
          <title>报销贴票单据</title><style>\
          @page{size:A4 portrait;margin:10mm;}\
-         body{font-family:sans-serif;color:#111;font-size:12px;}\
+         *{box-sizing:border-box;}\
+         body{font-family:sans-serif;color:#111;font-size:12px;margin:12px;}\
          .page{page-break-after:always;}\
          .sheet-box{border:1px solid #222;padding:10px;margin-bottom:12px;}\
          h2{text-align:center;margin:0 0 8px;font-size:15px;letter-spacing:2px;}\
-         .meta{display:flex;justify-content:space-between;margin-bottom:6px;}\
+         .meta{display:flex;justify-content:space-between;gap:8px;margin-bottom:6px;}\
          table{width:100%;border-collapse:collapse;}\
-         th,td{border:1px solid #333;padding:4px 6px;}\
+         th,td{border:1px solid #333;padding:4px 6px;white-space:nowrap;}\
          .num{text-align:right;font-variant-numeric:tabular-nums;}\
          .total,.total-bar{font-weight:bold;margin:8px 0;}\
          .sign{margin-top:8px;}\

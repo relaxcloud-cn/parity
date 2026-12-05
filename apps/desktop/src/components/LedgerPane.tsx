@@ -60,6 +60,11 @@ export function LedgerPane() {
       </div>
 
       <div className="flex-1 space-y-2 overflow-y-auto p-3">
+        {visible.length === 0 && (
+          <div className="rounded-xl border border-dashed border-slate-200 bg-white/70 p-6 text-center text-xs text-slate-500">
+            暂无符合条件的发票记录。可在左侧输入指令，从飞书邮箱或本地目录拉取并整理发票。
+          </div>
+        )}
         {visible.map((row) => {
           const badge = STATUS_BADGE[row.status];
           const selected = row.id === selectedInvoiceId;

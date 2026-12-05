@@ -62,6 +62,22 @@ pub fn build_export_zip_bytes(
                 zip.start_file(archive_name, opts)?;
                 zip.write_all(&bytes)?;
             }
+            if let Some(itin_path) = inv
+                .taxi_meta
+                .as_ref()
+                .and_then(|t| t.itinerary_pdf_path.as_deref())
+                && Path::new(itin_path).is_file()
+            {
+                let bytes = std::fs::read(itin_path)?;
+                let base = canonical_attachment_name(idx, inv);
+                let stem = base.rsplit_once('.').map_or(base.as_str(), |(s, _)| s);
+                let itin_ext = Path::new(itin_path)
+                    .extension()
+                    .and_then(|e| e.to_str())
+                    .unwrap_or("pdf");
+                zip.start_file(format!("invoices/{stem}_行程单.{itin_ext}"), opts)?;
+                zip.write_all(&bytes)?;
+            }
         }
 
         zip.finish()?;

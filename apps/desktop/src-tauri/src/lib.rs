@@ -1,16 +1,16 @@
-use std::path::PathBuf;
+mod bootstrap;
+
 use std::sync::{Arc, Mutex};
 
 use invoice_agent::agui::{AgUiEvent, CardAction, EventSink};
-use invoice_agent::openai::{OpenAiCompatibleLlm, OpenAiConfig};
-use invoice_agent::runtime::{AgentRuntime, AgentSession};
-use invoice_agent::skills::build_system_prompt;
-use invoice_agent::tool::ToolRegistry;
-use invoice_agent::tools::register_builtin_tools;
 use invoice_core::db::Ledger;
-use invoice_core::model::{AppConfig, CompanyConfig, UserProfile};
+use invoice_core::model::{Invoice, InvoiceCategory, InvoiceStatus};
+use serde::Serialize;
+use serde_json::json;
 use tauri::State;
 use tauri::ipc::Channel;
+
+use bootstrap::{DesktopBoot, DesktopStatus, build_desktop_boot};
 
 struct TauriChannelSink {
     channel: Channel<AgUiEvent>,
@@ -22,65 +22,99 @@ impl EventSink for TauriChannelSink {
     }
 }
 
-struct DesktopState {
-    runtime: Option<AgentRuntime>,
-    session: Mutex<AgentSession>,
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct InvoiceRowDto {
+    id: String,
+    service_date: String,
+    vendor: String,
+    description: String,
+    amount_yuan: String,
+    category: InvoiceCategory,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    project_name: Option<String>,
+    status: InvoiceStatus,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    invoice_number: Option<String>,
+    has_itinerary: bool,
 }
 
-fn build_desktop_state() -> DesktopState {
-    let ledger = Ledger::open_in_memory().ok().map(|l| Arc::new(Mutex::new(l)));
-    let cfg = AppConfig {
-        profile: UserProfile {
-            name: "张三".to_string(),
-            department: "技术部".to_string(),
-            title: "工程师".to_string(),
-        },
-        company: CompanyConfig {
-            buyer_name: "示例科技有限公司".to_string(),
-            buyer_tax_id: "91110000XXXXXXXXXX".to_string(),
-        },
-        allowed_download_domains: vec!["jss.com.cn".to_string(), "nuonuo.com".to_string()],
-    };
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct WorkbenchInitPayload {
+    invoices: Vec<InvoiceRowDto>,
+    status: DesktopStatus,
+}
 
-    let runtime = std::env::var("OPENAI_API_KEY").ok().and_then(|api_key| {
-        let ledger = ledger?;
-        let api_base = std::env::var("OPENAI_API_BASE")
-            .unwrap_or_else(|_| "https://api.openai.com/v1".to_string());
-        let model = std::env::var("OPENAI_MODEL").unwrap_or_else(|_| "gpt-4o-mini".to_string());
-        let llm = Arc::new(OpenAiCompatibleLlm::new(OpenAiConfig {
-            api_base,
-            api_key,
-            model,
-        }));
-        let mut registry = ToolRegistry::new();
-        register_builtin_tools(
-            &mut registry,
-            ledger,
-            &cfg,
-            PathBuf::from("output"),
-            None,
-            None,
-        );
-        Some(AgentRuntime::new(llm, registry))
-    });
+fn format_cents_yuan(cents: i64) -> String {
+    let sign = if cents < 0 { "-" } else { "" };
+    let abs = cents.unsigned_abs();
+    format!("{sign}{}.{:02}", abs / 100, abs % 100)
+}
 
-    DesktopState {
-        runtime,
-        session: Mutex::new(AgentSession::new(build_system_prompt(&[], &[]), 12)),
+fn invoice_to_dto(inv: &Invoice) -> InvoiceRowDto {
+    let service_date = inv
+        .effective_date()
+        .map_or_else(|| "-".to_string(), |d| d.to_string());
+    let has_itinerary = inv
+        .taxi_meta
+        .as_ref()
+        .and_then(|m| m.itinerary_pdf_path.as_ref())
+        .is_some();
+
+    InvoiceRowDto {
+        id: inv.id.to_string(),
+        service_date,
+        vendor: inv.seller_name.clone(),
+        description: inv.description.clone(),
+        amount_yuan: format_cents_yuan(inv.amount_cents),
+        category: inv.category,
+        project_name: inv.project_name.clone(),
+        status: inv.status,
+        invoice_number: inv.invoice_number.clone(),
+        has_itinerary,
     }
+}
+
+fn snapshot_invoices(ledger: Option<&Arc<Mutex<Ledger>>>) -> Vec<InvoiceRowDto> {
+    let Some(ledger) = ledger else {
+        return Vec::new();
+    };
+    ledger
+        .lock()
+        .ok()
+        .and_then(|g| g.list_invoices(None).ok())
+        .map(|list| list.iter().map(invoice_to_dto).collect())
+        .unwrap_or_default()
+}
+
+fn emit_ledger_snapshot(ledger: Option<&Arc<Mutex<Ledger>>>, sink: &dyn EventSink) {
+    let invoices = snapshot_invoices(ledger);
+    sink.emit(AgUiEvent::StateSnapshot {
+        snapshot: json!({ "invoices": invoices }),
+    });
+}
+
+#[tauri::command]
+fn get_workbench_state(state: State<'_, DesktopBoot>) -> Result<WorkbenchInitPayload, String> {
+    Ok(WorkbenchInitPayload {
+        invoices: snapshot_invoices(state.ledger.as_ref()),
+        status: state.status.clone(),
+    })
 }
 
 #[tauri::command]
 async fn start_turn(
     prompt: String,
     on_event: Channel<AgUiEvent>,
-    state: State<'_, DesktopState>,
+    state: State<'_, DesktopBoot>,
 ) -> Result<(), String> {
     let sink = TauriChannelSink { channel: on_event };
     let Some(runtime) = &state.runtime else {
         sink.emit(AgUiEvent::TextMessageContent {
             message_id: "msg_no_key".to_string(),
-            delta: "未检测到 OPENAI_API_KEY，请先配置模型 API Key 后重试。".to_string(),
+            delta: "未检测到 OPENAI_API_KEY（可在根目录 .env 中配置），请配置后重启应用。"
+                .to_string(),
         });
         return Ok(());
     };
@@ -97,14 +131,22 @@ async fn start_turn(
     if let Ok(mut guard) = state.session.lock() {
         *guard = session;
     }
-    res.map(|_| ())
+    emit_ledger_snapshot(state.ledger.as_ref(), &sink);
+    if let Err(err) = res {
+        sink.emit(AgUiEvent::RunError {
+            run_id: "run_error".to_string(),
+            message: err.clone(),
+        });
+        return Err(err);
+    }
+    Ok(())
 }
 
 #[tauri::command]
 async fn submit_card_action(
     action: CardAction,
     on_event: Channel<AgUiEvent>,
-    state: State<'_, DesktopState>,
+    state: State<'_, DesktopBoot>,
 ) -> Result<(), String> {
     let sink = TauriChannelSink { channel: on_event };
     let Some(runtime) = &state.runtime else {
@@ -123,13 +165,25 @@ async fn submit_card_action(
     if let Ok(mut guard) = state.session.lock() {
         *guard = session;
     }
-    res.map(|_| ())
+    emit_ledger_snapshot(state.ledger.as_ref(), &sink);
+    if let Err(err) = res {
+        sink.emit(AgUiEvent::RunError {
+            run_id: "run_error".to_string(),
+            message: err.clone(),
+        });
+        return Err(err);
+    }
+    Ok(())
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let _ = tauri::Builder::default()
-        .manage(build_desktop_state())
-        .invoke_handler(tauri::generate_handler![start_turn, submit_card_action])
+        .manage(build_desktop_boot())
+        .invoke_handler(tauri::generate_handler![
+            get_workbench_state,
+            start_turn,
+            submit_card_action
+        ])
         .run(tauri::generate_context!());
 }

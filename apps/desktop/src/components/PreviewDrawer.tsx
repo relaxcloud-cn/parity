@@ -46,34 +46,40 @@ export function PreviewDrawer() {
       </div>
 
       <div className="flex-1 overflow-y-auto p-4">
-        {previewMode === "invoice" && current ? (
-          <div className="space-y-3 text-xs">
-            <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-              <div className="text-sm font-semibold text-slate-900">{current.vendor}</div>
-              <div className="mt-1 font-mono text-lg font-bold text-indigo-700">
-                ¥{current.amountYuan}
+        {previewMode === "invoice" ? (
+          current ? (
+            <div className="space-y-3 text-xs">
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                <div className="text-sm font-semibold text-slate-900">{current.vendor}</div>
+                <div className="mt-1 font-mono text-lg font-bold text-indigo-700">
+                  ¥{current.amountYuan}
+                </div>
+                <dl className="mt-3 space-y-1.5 text-slate-600">
+                  <div className="flex justify-between">
+                    <dt>消费日期</dt>
+                    <dd className="font-mono text-slate-900">{current.serviceDate}</dd>
+                  </div>
+                  <div className="flex justify-between">
+                    <dt>发票号码</dt>
+                    <dd className="font-mono text-slate-900">{current.invoiceNumber ?? "-"}</dd>
+                  </div>
+                  <div className="flex justify-between">
+                    <dt>行程单附件</dt>
+                    <dd className="text-slate-900">
+                      {current.hasItinerary ? "已配对 ✓" : "无 / 不适用"}
+                    </dd>
+                  </div>
+                </dl>
+                <p className="mt-3 rounded-lg bg-white p-2.5 text-slate-700 border border-slate-200/70">
+                  {current.description}
+                </p>
               </div>
-              <dl className="mt-3 space-y-1.5 text-slate-600">
-                <div className="flex justify-between">
-                  <dt>消费日期</dt>
-                  <dd className="font-mono text-slate-900">{current.serviceDate}</dd>
-                </div>
-                <div className="flex justify-between">
-                  <dt>发票号码</dt>
-                  <dd className="font-mono text-slate-900">{current.invoiceNumber ?? "-"}</dd>
-                </div>
-                <div className="flex justify-between">
-                  <dt>行程单附件</dt>
-                  <dd className="text-slate-900">
-                    {current.hasItinerary ? "已配对 ✓" : "无 / 不适用"}
-                  </dd>
-                </div>
-              </dl>
-              <p className="mt-3 rounded-lg bg-white p-2.5 text-slate-700 border border-slate-200/70">
-                {current.description}
-              </p>
             </div>
-          </div>
+          ) : (
+            <div className="rounded-xl border border-dashed border-slate-200 p-6 text-center text-xs text-slate-500">
+              请在中间台账选择一张发票查看详情。
+            </div>
+          )
         ) : (
           <div className="rounded-lg border border-slate-800 p-4 text-xs text-slate-900">
             <h3 className="text-center text-sm font-bold tracking-widest">费用报销单</h3>

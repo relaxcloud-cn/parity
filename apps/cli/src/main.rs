@@ -1,4 +1,10 @@
 mod feishu_cli;
+mod settings_api;
+mod settings_store;
+mod web_server;
+mod web_session;
+mod web_stream;
+mod web_usage;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -10,15 +16,19 @@ use clap::{Parser, Subcommand};
 use invoice_agent::agui::{AgUiEvent, EventSink};
 use invoice_agent::openai::{OpenAiCompatibleLlm, OpenAiConfig};
 use invoice_agent::runtime::{AgentRuntime, AgentSession};
-use invoice_agent::skills::{build_system_prompt, load_skill};
+use invoice_agent::skills::{build_system_prompt, load_all_skills};
+use invoice_agent::telemetry::TelemetrySink;
 use invoice_agent::tool::ToolRegistry;
 use invoice_agent::tools::register_builtin_tools;
 use invoice_core::db::Ledger;
-use invoice_core::model::{AppConfig, CompanyConfig, UserProfile};
+use invoice_core::model::{
+    AppConfig, CompanyConfig, UserProfile, default_allowed_download_domains,
+};
 use invoice_core::verifier::verify_invoice;
 use invoice_ingest::ofd::parse_ofd_bytes;
 
 use feishu_cli::{build_feishu_connectors, env_or_dotenv, load_dotenv_map, run_feishu_login};
+use web_server::{WebServerConfig, run_web_server};
 
 #[derive(Parser, Debug)]
 #[command(
@@ -60,6 +70,15 @@ enum Command {
         #[arg(long, default_value = "output")]
         output_dir: PathBuf,
     },
+    /// Start local HTTP/NDJSON bridge so the web UI connects to real ledger, Feishu & LLM
+    Serve {
+        #[arg(long, default_value = "127.0.0.1:1421")]
+        addr: String,
+        #[arg(long, default_value = "skills")]
+        skills_dir: PathBuf,
+        #[arg(long, default_value = "output")]
+        output_dir: PathBuf,
+    },
 }
 
 struct StdoutSink;
@@ -74,8 +93,11 @@ impl EventSink for StdoutSink {
 
 fn load_config(path: &Path) -> AppConfig {
     if let Ok(raw) = std::fs::read_to_string(path)
-        && let Ok(cfg) = serde_yaml::from_str::<AppConfig>(&raw)
+        && let Ok(mut cfg) = serde_yaml::from_str::<AppConfig>(&raw)
     {
+        if cfg.allowed_download_domains.is_empty() {
+            cfg.allowed_download_domains = default_allowed_download_domains();
+        }
         return cfg;
     }
     AppConfig {
@@ -88,7 +110,7 @@ fn load_config(path: &Path) -> AppConfig {
             buyer_name: "示例科技有限公司".to_string(),
             buyer_tax_id: "91110000XXXXXXXXXX".to_string(),
         },
-        allowed_download_domains: vec!["jss.com.cn".to_string(), "nuonuo.com".to_string()],
+        allowed_download_domains: default_allowed_download_domains(),
     }
 }
 
@@ -127,17 +149,7 @@ async fn run_agent(
         .map_err(|_| anyhow::anyhow!("ledger lock poisoned"))?
         .list_memories()?;
 
-    let mut active_skills = Vec::new();
-    for name in [
-        "reconcile-and-pack",
-        "railway-12306",
-        "ride-hailing-pairing",
-        "reimbursement-sheets",
-    ] {
-        if let Some(s) = load_skill(skills_dir, name) {
-            active_skills.push(s);
-        }
-    }
+    let active_skills = load_all_skills(skills_dir);
 
     let api_key = env_or_dotenv(dotenv, "OPENAI_API_KEY")
         .context("set OPENAI_API_KEY in .env or environment")?;
@@ -154,12 +166,20 @@ async fn run_agent(
     let mut registry = ToolRegistry::new();
     register_builtin_tools(&mut registry, ledger, cfg, output_dir, mail_src, appr_prov);
 
-    let runtime = AgentRuntime::new(llm, registry);
+    let telemetry = Arc::new(TelemetrySink::new(
+        "data/logs/invoice-agent.jsonl",
+        "data/traces",
+    ));
+    let runtime = AgentRuntime::new(llm, registry).with_telemetry(Arc::clone(&telemetry));
     let mut session = AgentSession::new(build_system_prompt(&memories, &active_skills), 12);
     let status = runtime
         .start_turn(&mut session, prompt, &StdoutSink)
         .await?;
-    eprintln!("Run ended with status: {status:?}");
+    eprintln!(
+        "Run ended: {status:?}\nTrace: {}\nLog  : {}",
+        telemetry.trace_path(&session.run_id).display(),
+        telemetry.log_path().display()
+    );
     Ok(())
 }
 
@@ -177,5 +197,25 @@ async fn main() -> anyhow::Result<()> {
             skills_dir,
             output_dir,
         } => run_agent(prompt, &cli, &dotenv, skills_dir, output_dir.clone(), &cfg).await,
+        Command::Serve {
+            addr,
+            skills_dir,
+            output_dir,
+        } => {
+            run_web_server(
+                WebServerConfig {
+                    addr: addr.clone(),
+                    db_path: cli.db.clone(),
+                    env_file: cli.env_file.clone(),
+                    config_path: cli.config.clone(),
+                    feishu_token_path: cli.feishu_token.clone(),
+                    skills_dir: skills_dir.clone(),
+                    output_dir: output_dir.clone(),
+                },
+                &dotenv,
+                &cfg,
+            )
+            .await
+        }
     }
 }

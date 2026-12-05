@@ -1,0 +1,69 @@
+import type { DesktopStatus } from "./agui";
+
+export interface FeishuSettings {
+  appId: string;
+  hasAppSecret: boolean;
+  appSecretMasked: string;
+  approvalCode: string;
+  userOpenId: string;
+  tokenExpiresAt: string | null;
+}
+
+export interface LlmSettings {
+  apiBase: string;
+  model: string;
+  hasApiKey: boolean;
+  apiKeyMasked: string;
+}
+
+export interface ProfileSettings {
+  name: string;
+  department: string;
+  title: string;
+}
+
+export interface CompanySettings {
+  buyerName: string;
+  buyerTaxId: string;
+}
+
+export interface SettingsPayload {
+  status: DesktopStatus;
+  feishu: FeishuSettings;
+  llm: LlmSettings;
+  profile: ProfileSettings;
+  company: CompanySettings;
+  allowedDownloadDomains: string[];
+  defaultAllowedDownloadDomains: string[];
+}
+
+export interface UpdateSettingsRequest {
+  feishu?: {
+    appId?: string;
+    appSecret?: string;
+    approvalCode?: string;
+    userOpenId?: string;
+  };
+  llm?: {
+    apiBase?: string;
+    model?: string;
+    apiKey?: string;
+  };
+  profile?: Partial<ProfileSettings>;
+  company?: Partial<CompanySettings>;
+  allowedDownloadDomains?: string[];
+}
+
+export interface FeishuAuthStartResponse {
+  qrSvg: string;
+  verificationUri: string;
+  userCode: string;
+  expiresIn: number;
+  interval: number;
+}
+
+export interface FeishuAuthPollResponse {
+  state: "pending" | "slow_down" | "authorized" | "expired" | "error";
+  message?: string;
+  status?: DesktopStatus;
+}

@@ -12,50 +12,50 @@ export function PrintPacketCard({ card, onAction }: Props) {
   const [interleaved, setInterleaved] = useState(true);
 
   return (
-    <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3.5 shadow-xs">
-      <div className="flex items-center justify-between text-sm font-semibold text-emerald-950">
+    <div className="rounded-[16px] border border-[#34c759]/25 bg-[#f4fbf6] p-4 shadow-[0_1px_3px_rgba(0,0,0,0.03)]">
+      <div className="flex items-center justify-between text-[13px] font-semibold text-[#1d1d1f]">
         <span className="inline-flex items-center gap-2">
-          <Printer className="h-4 w-4 text-emerald-600" />
+          <Printer className="h-4 w-4 text-[#1d7a36]" />
           {card.title}
         </span>
-        <span className="font-mono text-emerald-700">
+        <span className="apple-num text-[#1d7a36]">
           合计 ¥{String(card.payload.totalYuan ?? "0.00")}
         </span>
       </div>
 
-      <div className="mt-2 flex gap-3 text-xs text-slate-600">
-        <span>日常 {String(card.payload.dailyCount ?? 0)} 单</span>
-        <span>差旅 {String(card.payload.travelCount ?? 0)} 单</span>
-        <span>招待 {String(card.payload.entertainmentCount ?? 0)} 单</span>
+      <div className="apple-num mt-2 flex gap-4 text-[12px] text-[#6e6e73]">
+        <span>日常费用 {String(card.payload.dailyCount ?? 0)} 份</span>
+        <span>差旅费用 {String(card.payload.travelCount ?? 0)} 份</span>
+        <span>业务招待费 {String(card.payload.entertainmentCount ?? 0)} 份</span>
       </div>
 
-      <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs">
+      <div className="mt-3 flex flex-wrap items-center gap-2 text-[11.5px]">
         <button
           type="button"
           onClick={() => setLayout(layout === "2-up" ? "1-up" : "2-up")}
-          className="rounded-md border border-emerald-300 bg-white px-2 py-1 text-emerald-800"
+          className="apple-ease rounded-full border border-black/[0.08] bg-white px-3 py-1 text-[#424245] hover:bg-[#f5f5f7]"
         >
-          拼版：{layout === "2-up" ? "A4 1页2张（推荐）" : "A4 1页1张"}
+          拼版：{layout === "2-up" ? "A4 每页两张（推荐）" : "A4 每页一张"}
         </button>
         <button
           type="button"
           onClick={() => setInterleaved(!interleaved)}
-          className="rounded-md border border-emerald-300 bg-white px-2 py-1 text-emerald-800"
+          className="apple-ease rounded-full border border-black/[0.08] bg-white px-3 py-1 text-[#424245] hover:bg-[#f5f5f7]"
         >
-          装订：{interleaved ? "贴票单穿插对应发票" : "先贴票单后全部发票"}
+          装订：{interleaved ? "按贴票单穿插对应票据" : "先贴票单后附全部票据"}
         </button>
       </div>
 
-      <div className="mt-3 flex flex-wrap gap-2">
+      <div className="mt-3.5 flex flex-wrap gap-2">
         <button
           type="button"
           onClick={() =>
             onAction(
               { card_id: card.card_id, action: "preview_sheet", payload: { layout, interleaved } },
-              "已打开贴票单预览",
+              "已开启贴票单预览",
             )
           }
-          className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-700"
+          className="apple-ease rounded-full bg-[#1d7a36] px-4 py-1.5 text-[12px] font-medium text-white hover:bg-[#19692e] active:scale-[0.98]"
         >
           预览贴票单
         </button>
@@ -64,13 +64,13 @@ export function PrintPacketCard({ card, onAction }: Props) {
           onClick={() =>
             onAction(
               { card_id: card.card_id, action: "export_zip", payload: { layout, interleaved } },
-              "已导出打印包与 ZIP",
+              "已导出明细与票据归档",
             )
           }
-          className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+          className="apple-ease inline-flex items-center gap-1.5 rounded-full border border-black/[0.1] bg-white px-3.5 py-1.5 text-[12px] font-medium text-[#1d1d1f] hover:bg-[#f5f5f7] active:scale-[0.98]"
         >
-          <FileArchive className="h-3.5 w-3.5" />
-          导出打印 PDF + ZIP
+          <FileArchive className="h-3.5 w-3.5 text-[#6e6e73]" />
+          导出明细与归档
         </button>
       </div>
     </div>

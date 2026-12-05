@@ -56,7 +56,7 @@ export function buildInitialDemoEvents(prompt: string): AgUiEvent[] {
     {
       type: "TEXT_MESSAGE_CONTENT",
       message_id: "msg_demo_1",
-      delta: `已按「${prompt}」扫描并核对 4 张发票：2 张已自动确认，2 张需点击卡片拍板。`,
+      delta: `已按「${prompt}」完成 4 份票据核验：2 份已标记为可报销，2 份需逐项确认处理。`,
     },
     {
       type: "INTERACTIVE_CARD",
@@ -64,7 +64,7 @@ export function buildInitialDemoEvents(prompt: string): AgUiEvent[] {
         card_id: "card_dup_01",
         tool_call_id: "tc_card_dup",
         card_type: "duplicate_alert",
-        title: "撞库预警：疑似 180 天补开票重复",
+        title: "重复报销预警：疑似跨期补开发票",
         payload: {
           invoiceId: "inv-01",
           candidateDate: "2026-10-12",
@@ -81,7 +81,7 @@ export function buildInitialDemoEvents(prompt: string): AgUiEvent[] {
         card_id: "card_cls_01",
         tool_call_id: "tc_card_cls",
         card_type: "classify_confirm",
-        title: "分类与招待信息补全",
+        title: "费用归类与业务招待信息补充",
         payload: {
           invoiceId: "inv-02",
           date: "2026-11-12",
@@ -123,12 +123,12 @@ export function buildFollowupDemoEvents(action: CardAction): AgUiEvent[] {
           card_id: "card_appr_01",
           tool_call_id: "tc_card_appr",
           card_type: "approval_confirm",
-          title: "外部报销审批 Dry-Run 确认",
+          title: "报销审批提交前核对",
           payload: {
             items: [
               { id: "inv-03", title: "日常交通报销（含行程单）", amountYuan: "42.50" },
               { id: "inv-04", title: "示例项目甲 差旅报销", amountYuan: "112.00" },
-              { id: "inv-02", title: "客户招待费报销", amountYuan: "320.00" },
+              { id: "inv-02", title: "业务招待费报销", amountYuan: "320.00" },
             ],
             totalYuan: "474.50",
           },

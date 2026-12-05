@@ -155,6 +155,7 @@ async fn large_tool_output_offloads_to_artifact_and_recovers_via_read_artifact_g
 
     let llm = Arc::new(ScriptedLlm::new(vec![
         Box::new(|_| LlmResponse {
+            usage: None,
             content: None,
             tool_calls: vec![ToolCall {
                 id: "call_big".to_string(),
@@ -178,6 +179,7 @@ async fn large_tool_output_offloads_to_artifact_and_recovers_via_read_artifact_g
                     .contains("261199990001")
             );
             LlmResponse {
+                usage: None,
                 content: None,
                 tool_calls: vec![ToolCall {
                     id: "call_read".to_string(),
@@ -194,6 +196,7 @@ async fn large_tool_output_offloads_to_artifact_and_recovers_via_read_artifact_g
             assert!(recovered.content.contains("261199990001"));
             assert!(recovered.content.contains("167.90"));
             LlmResponse {
+                usage: None,
                 content: Some("已恢复第95行发票号 261199990001，金额 167.90 元。".to_string()),
                 tool_calls: vec![],
             }
@@ -275,6 +278,7 @@ async fn compaction_never_splits_tool_pairs_and_preserves_deterministic_invoice_
 
     // 3. L2 预算压缩：保留 system prompt，并确定性附上被压掉区间的工具/票据事实
     let llm = ScriptedLlm::new(vec![Box::new(|_| LlmResponse {
+        usage: None,
         content: Some(
             "## Goal\n处理 10 月发票\n## Progress\n### Done\n- [x] 已入账 1 张".to_string(),
         ),
@@ -307,6 +311,7 @@ async fn steering_redirects_mid_turn_and_follow_up_runs_after_completion() {
 
     let llm = Arc::new(ScriptedLlm::new(vec![
         Box::new(|_| LlmResponse {
+            usage: None,
             content: None,
             tool_calls: vec![ToolCall {
                 id: "c_steer".to_string(),
@@ -319,6 +324,7 @@ async fn steering_redirects_mid_turn_and_follow_up_runs_after_completion() {
             assert_eq!(msgs.last().expect("last").role, Role::User);
             assert!(msgs.last().expect("last").content.contains("只处理差旅票"));
             LlmResponse {
+                usage: None,
                 content: Some("已按中途纠偏只处理差旅票。".to_string()),
                 tool_calls: vec![],
             }
@@ -332,6 +338,7 @@ async fn steering_redirects_mid_turn_and_follow_up_runs_after_completion() {
                     .contains("检查是否有重复票")
             );
             LlmResponse {
+                usage: None,
                 content: Some("重复票检查完成，无冲突。".to_string()),
                 tool_calls: vec![],
             }
@@ -372,6 +379,7 @@ async fn mid_batch_abort_backfills_synthetic_tool_results_so_session_stays_valid
 
     let llm = Arc::new(ScriptedLlm::new(vec![
         Box::new(|_| LlmResponse {
+            usage: None,
             content: None,
             tool_calls: vec![
                 ToolCall {
@@ -394,6 +402,7 @@ async fn mid_batch_abort_backfills_synthetic_tool_results_so_session_stays_valid
                     && m.content.contains("\"aborted\":true")
             }));
             LlmResponse {
+                usage: None,
                 content: Some("已从中断处恢复完成。".to_string()),
                 tool_calls: vec![],
             }

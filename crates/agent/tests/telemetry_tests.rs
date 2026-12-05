@@ -67,6 +67,7 @@ async fn telemetry_writes_crowdstrike_ndjson_logs_traces_and_redacts_secrets() {
     let llm = Arc::new(TwoStepLlm {
         steps: Mutex::new(VecDeque::from([
             LlmResponse {
+                usage: None,
                 content: None,
                 tool_calls: vec![ToolCall {
                     id: "call_sec_1".to_string(),
@@ -75,6 +76,7 @@ async fn telemetry_writes_crowdstrike_ndjson_logs_traces_and_redacts_secrets() {
                 }],
             },
             LlmResponse {
+                usage: None,
                 content: Some("已拦截未授权提交。".to_string()),
                 tool_calls: vec![],
             },

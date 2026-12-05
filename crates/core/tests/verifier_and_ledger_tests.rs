@@ -136,6 +136,32 @@ fn ledger_persists_invoices_events_and_cursors_idempotently() {
 }
 
 #[test]
+fn verifier_accepts_foreign_receipt_without_chinese_buyer_tax_id() {
+    let mut receipt = sample_didi_invoice();
+    receipt.vendor_kind = InvoiceVendorKind::ForeignReceipt;
+    receipt.taxi_meta = None;
+    receipt.buyer_name = Some("Personal Cardholder".to_string());
+    receipt.buyer_tax_id = None;
+    receipt.tax_cents = None;
+    receipt.amount_cents = 35_800;
+    receipt.description = "Overseas hotel receipt (USD 49.50 -> RMB 358.00)".to_string();
+
+    let issues = verify_invoice(&receipt, &company_cfg(), None);
+    assert!(
+        issues.is_empty(),
+        "foreign receipt should not fail Chinese tax ID checks: {issues:?}"
+    );
+
+    // 金额非法仍必须阻断
+    receipt.amount_cents = 0;
+    let bad = verify_invoice(&receipt, &company_cfg(), None);
+    assert!(
+        bad.iter()
+            .any(|i| i.kind == VerificationIssueKind::NonPositiveAmount && i.blocking)
+    );
+}
+
+#[test]
 fn exact_yuan_and_chinese_capital_formatting_handles_financial_edges() {
     assert_eq!(format_yuan_cents(0), "0.00");
     assert_eq!(format_yuan_cents(5), "0.05");

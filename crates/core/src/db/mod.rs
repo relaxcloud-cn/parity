@@ -1,4 +1,6 @@
 mod events_and_memory;
+mod sessions;
+mod usage;
 
 use std::path::Path;
 
@@ -7,6 +9,8 @@ use rusqlite::{Connection, OptionalExtension, params};
 use uuid::Uuid;
 
 pub use events_and_memory::LedgerEvent;
+pub use sessions::{WorkbenchSessionRecord, WorkbenchSessionSummary};
+pub use usage::{DailyUsageBucket, UsageRunRecord};
 
 use crate::error::CoreError;
 use crate::model::{HistoricalApproval, Invoice, InvoiceStatus};
@@ -65,6 +69,32 @@ CREATE TABLE IF NOT EXISTS agent_memories (
     content TEXT NOT NULL,
     updated_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS workbench_sessions (
+    thread_id TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    status TEXT NOT NULL,
+    agent_session_json TEXT NOT NULL,
+    timeline_json TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_sessions_updated ON workbench_sessions(updated_at);
+
+CREATE TABLE IF NOT EXISTS usage_runs (
+    run_id TEXT PRIMARY KEY,
+    thread_id TEXT NOT NULL,
+    model TEXT NOT NULL,
+    status TEXT NOT NULL,
+    prompt_tokens INTEGER NOT NULL,
+    completion_tokens INTEGER NOT NULL,
+    total_tokens INTEGER NOT NULL,
+    tool_calls_count INTEGER NOT NULL,
+    duration_ms INTEGER NOT NULL,
+    started_at TEXT NOT NULL,
+    ended_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_usage_runs_started ON usage_runs(started_at);
 ";
 
 impl Ledger {

@@ -3,10 +3,13 @@ use std::sync::Mutex;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::llm::TokenUsage;
+
 /// 前端可点击 AG-UI 卡片类型（与 `docs/frontend-agui-design.md` 1:1 对齐）
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum CardType {
+    ProfileSetup,
     DuplicateAlert,
     ClassifyConfirm,
     PrintPacket,
@@ -46,9 +49,16 @@ pub enum AgUiEvent {
         run_id: String,
         message: String,
     },
+    TextMessageStart {
+        message_id: String,
+        role: String,
+    },
     TextMessageContent {
         message_id: String,
         delta: String,
+    },
+    TextMessageEnd {
+        message_id: String,
     },
     ToolCallStart {
         tool_call_id: String,
@@ -63,6 +73,11 @@ pub enum AgUiEvent {
     },
     StateSnapshot {
         snapshot: Value,
+    },
+    UsageUpdate {
+        run_id: String,
+        step_usage: TokenUsage,
+        session_usage: TokenUsage,
     },
     InteractiveCard {
         card: AgUiCard,

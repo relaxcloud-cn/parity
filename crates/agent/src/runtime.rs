@@ -34,6 +34,8 @@ pub struct AgentSession {
     pub status: RunStatus,
     pub step_count: usize,
     pub max_steps: usize,
+    #[serde(default)]
+    pub usage: crate::llm::TokenUsage,
 }
 
 impl AgentSession {
@@ -45,6 +47,7 @@ impl AgentSession {
             status: RunStatus::Idle,
             step_count: 0,
             max_steps,
+            usage: crate::llm::TokenUsage::default(),
         }
     }
 
@@ -265,6 +268,56 @@ impl AgentRuntime {
         true
     }
 
+    async fn stream_llm_step(
+        &self,
+        session: &mut AgentSession,
+        tool_specs: &[crate::tool::ToolSpec],
+        sink: &dyn EventSink,
+    ) -> Result<crate::llm::LlmResponse, AgentError> {
+        let llm_start = Instant::now();
+        let message_id = format!("msg_{}", Uuid::new_v4().simple());
+        let mut started = false;
+        let response = self
+            .llm
+            .complete_stream(&session.messages, tool_specs, &mut |delta| {
+                if delta.is_empty() {
+                    return;
+                }
+                if !started {
+                    started = true;
+                    sink.emit(AgUiEvent::TextMessageStart {
+                        message_id: message_id.clone(),
+                        role: "assistant".to_string(),
+                    });
+                }
+                sink.emit(AgUiEvent::TextMessageContent {
+                    message_id: message_id.clone(),
+                    delta: delta.to_string(),
+                });
+            })
+            .await?;
+        if started {
+            sink.emit(AgUiEvent::TextMessageEnd { message_id });
+        }
+        if let Some(step_usage) = response.usage {
+            session.usage.add_assign(step_usage);
+            sink.emit(AgUiEvent::UsageUpdate {
+                run_id: session.run_id.clone(),
+                step_usage,
+                session_usage: session.usage,
+            });
+        }
+        if let Some(t) = &self.telemetry {
+            t.log_llm_step(
+                session.trace_meta(),
+                elapsed_ms(llm_start),
+                response.content.as_deref(),
+                &response.tool_calls,
+            );
+        }
+        Ok(response)
+    }
+
     async fn drive_loop(
         &self,
         session: &mut AgentSession,
@@ -283,25 +336,7 @@ impl AgentRuntime {
             self.apply_compaction(session).await?;
 
             session.step_count += 1;
-            let llm_start = Instant::now();
-            let response = self.llm.complete(&session.messages, &tool_specs).await?;
-            if let Some(t) = &self.telemetry {
-                t.log_llm_step(
-                    session.trace_meta(),
-                    elapsed_ms(llm_start),
-                    response.content.as_deref(),
-                    &response.tool_calls,
-                );
-            }
-
-            if let Some(text) = &response.content
-                && !text.is_empty()
-            {
-                sink.emit(AgUiEvent::TextMessageContent {
-                    message_id: format!("msg_{}", Uuid::new_v4().simple()),
-                    delta: text.clone(),
-                });
-            }
+            let response = self.stream_llm_step(session, &tool_specs, sink).await?;
 
             let assistant_text = response.content.unwrap_or_default();
             session.messages.push(Message::assistant(

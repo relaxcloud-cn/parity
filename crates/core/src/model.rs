@@ -35,6 +35,8 @@ pub enum InvoiceVendorKind {
     Didi,
     NuoNuo,
     GenericVat,
+    /// 海外收据 / 水单（无国内增值税发票与 18 位税号，仅按金额、日期与外币折算说明核验）
+    ForeignReceipt,
 }
 
 /// 单据在工作流中的状态
@@ -191,12 +193,45 @@ pub struct CompanyConfig {
     pub buyer_tax_id: String,
 }
 
+/// 内置常见电子发票、铁路、网约车与差旅平台下载白名单（防 SSRF 同时免去手动配置）
+pub const DEFAULT_ALLOWED_DOWNLOAD_DOMAINS: &[&str] = &[
+    "jss.com.cn",
+    "nuonuo.com",
+    "51fapiao.cn",
+    "baiwang.com",
+    "bwfapiao.com",
+    "ele-cloud.com",
+    "yonyoucloud.com",
+    "piaozone.com",
+    "fapiao.com",
+    "chinatax.gov.cn",
+    "12306.cn",
+    "didiglobal.com",
+    "didichuxing.com",
+    "caocao.cn",
+    "t3go.cn",
+    "amap.com",
+    "ctrip.com",
+    "qunar.com",
+    "meituan.com",
+    "jd.com",
+    "alipay.com",
+    "weixin.qq.com",
+];
+
+pub fn default_allowed_download_domains() -> Vec<String> {
+    DEFAULT_ALLOWED_DOWNLOAD_DOMAINS
+        .iter()
+        .map(|d| (*d).to_string())
+        .collect()
+}
+
 /// 精简静态配置（业务分类习惯与项目映射由 Agent Memory 动态维护，不在此硬编码）
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AppConfig {
     pub profile: UserProfile,
     pub company: CompanyConfig,
-    #[serde(default)]
+    #[serde(default = "default_allowed_download_domains")]
     pub allowed_download_domains: Vec<String>,
 }
 
