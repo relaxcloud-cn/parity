@@ -88,24 +88,34 @@ fn assign_tag(fields: &mut RawOfdFields, tag: &str, val: String) {
         return;
     }
     match tag {
-        "InvoiceNo" | "Fphm" | "EInvoiceNo" => fields.invoice_number = Some(val),
+        "InvoiceNo" | "Fphm" | "EInvoiceNo" | "ElectronicInvoiceRailwayETicketNumber" => {
+            fields.invoice_number = Some(val);
+        }
         "InvoiceCode" | "Fpdm" => fields.invoice_code = Some(val),
-        "IssueTime" | "IssueDate" | "Kprq" => fields.issue_date = Some(val),
+        "IssueTime" | "IssueDate" | "Kprq" | "DateOfIssue" => fields.issue_date = Some(val),
         "TaxInclusiveTotalAmount" | "TotalTaxIncludedAmount" | "Jshj" | "Fare" => {
             fields.total_amount = Some(val);
         }
-        "TaxExclusiveTotalAmount" | "Hjje" => fields.net_amount = Some(val),
-        "TaxTotalAmount" | "Hjse" => fields.tax_amount = Some(val),
+        "TaxExclusiveTotalAmount" | "Hjje" | "TotalAmountExcludingTax" => {
+            fields.net_amount = Some(val);
+        }
+        "TaxTotalAmount" | "Hjse" | "TaxAmount" => fields.tax_amount = Some(val),
         "SellerName" | "Xsfmc" => fields.seller_name = Some(val),
-        "BuyerName" | "Gmfmc" => fields.buyer_name = Some(val),
-        "BuyerTaxID" | "Gmfnsrsbh" => fields.buyer_tax_id = Some(val),
+        "BuyerName" | "Gmfmc" | "NameOfPurchaser" => fields.buyer_name = Some(val),
+        "BuyerTaxID" | "Gmfnsrsbh" | "UnifiedSocialCreditCodeOfPurchaser" => {
+            fields.buyer_tax_id = Some(val);
+        }
         "ItemName" | "Xmmc" => fields.item_name = Some(val),
-        "TicketNo" | "DzKph" | "ElectronicTicketNo" => fields.ticket_no = Some(val),
+        "TicketNo" | "DzKph" | "ElectronicTicketNo" | "ETicketNumber" => {
+            fields.ticket_no = Some(val);
+        }
         "TrainNo" | "Cc" | "TrainNumber" => fields.train_no = Some(val),
         "FromStation" | "Cfz" | "DepartureStation" => fields.from_station = Some(val),
-        "ToStation" | "Ddz" | "ArrivalStation" => fields.to_station = Some(val),
+        "ToStation" | "Ddz" | "ArrivalStation" | "DestinationStation" => {
+            fields.to_station = Some(val);
+        }
         "TravelDate" | "Ccrq" | "DepartureDate" => fields.travel_date = Some(val),
-        "SeatClass" | "Xb" => fields.seat_class = Some(val),
+        "SeatClass" | "Xb" | "SeatLevel" => fields.seat_class = Some(val),
         _ => {}
     }
 }
