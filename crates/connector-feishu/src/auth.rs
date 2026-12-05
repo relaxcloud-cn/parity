@@ -8,6 +8,24 @@ use serde_json::json;
 use crate::error::FeishuError;
 
 pub const DEFAULT_FEISHU_BASE_URL: &str = "https://open.feishu.cn";
+pub const DEFAULT_FEISHU_ACCOUNTS_URL: &str = "https://accounts.feishu.cn";
+
+/// OAuth 2.0 Device Flow 启动结果（无需回调地址，直接生成二维码扫码授权）
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DeviceAuthStart {
+    pub device_code: String,
+    pub user_code: String,
+    pub verification_uri_complete: String,
+    pub expires_in: u64,
+    pub interval: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DevicePollOutcome {
+    Pending,
+    SlowDown,
+    Authorized(OAuthToken),
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct FeishuCredentials {
@@ -39,9 +57,31 @@ struct OAuthTokenResponse {
     code: i64,
     #[serde(default)]
     msg: String,
+    error: Option<String>,
     access_token: Option<String>,
     refresh_token: Option<String>,
     expires_in: Option<i64>,
+}
+
+#[derive(Debug, Deserialize)]
+struct DeviceAuthResponse {
+    device_code: Option<String>,
+    user_code: Option<String>,
+    verification_uri_complete: Option<String>,
+    #[serde(default = "default_expires")]
+    expires_in: u64,
+    #[serde(default = "default_interval")]
+    interval: u64,
+    error: Option<String>,
+    error_description: Option<String>,
+}
+
+fn default_expires() -> u64 {
+    600
+}
+
+fn default_interval() -> u64 {
+    5
 }
 
 /// 飞书 OAuth 2.0 认证与自动续期管理器
@@ -69,16 +109,19 @@ impl FeishuAuth {
         &self.http
     }
 
-    /// 生成浏览器扫码登录授权链接（用于桌面端一键连接飞书）
+    /// 生成浏览器扫码登录授权链接（用于桌面端一键连接飞书，自动 URL 编码参数）
     pub fn build_authorize_url(&self, redirect_uri: &str, state: &str, scope: &str) -> String {
-        format!(
-            "{}/open-apis/authen/v1/authorize?app_id={}&redirect_uri={}&scope={}&state={}",
-            self.base_url(),
-            self.creds.app_id,
-            redirect_uri,
-            scope,
-            state
+        let base = format!("{}/open-apis/authen/v1/authorize", self.base_url());
+        reqwest::Url::parse_with_params(
+            &base,
+            &[
+                ("app_id", self.creds.app_id.as_str()),
+                ("redirect_uri", redirect_uri),
+                ("scope", scope),
+                ("state", state),
+            ],
         )
+        .map_or(base, String::from)
     }
 
     pub async fn exchange_code(
@@ -108,6 +151,78 @@ impl FeishuAuth {
             *guard = Some(tok.clone());
         }
         Ok(tok)
+    }
+
+    /// 启动飞书 OAuth 2.0 Device Flow（返回扫码链接与 `device_code`，无需配置回调 URL）
+    pub async fn start_device_authorization(
+        &self,
+        scope: &str,
+    ) -> Result<DeviceAuthStart, FeishuError> {
+        let url = format!("{DEFAULT_FEISHU_ACCOUNTS_URL}/oauth/v1/device_authorization");
+        let resp: DeviceAuthResponse = self
+            .http
+            .post(url)
+            .basic_auth(&self.creds.app_id, Some(&self.creds.app_secret))
+            .form(&[("client_id", self.creds.app_id.as_str()), ("scope", scope)])
+            .send()
+            .await?
+            .json()
+            .await?;
+
+        if let Some(err) = resp.error {
+            return Err(FeishuError::InvalidResponse(format!(
+                "{err}: {}",
+                resp.error_description.unwrap_or_default()
+            )));
+        }
+        Ok(DeviceAuthStart {
+            device_code: resp
+                .device_code
+                .ok_or_else(|| FeishuError::InvalidResponse("missing device_code".to_string()))?,
+            user_code: resp.user_code.unwrap_or_default(),
+            verification_uri_complete: resp.verification_uri_complete.ok_or_else(|| {
+                FeishuError::InvalidResponse("missing verification_uri_complete".to_string())
+            })?,
+            expires_in: resp.expires_in,
+            interval: resp.interval,
+        })
+    }
+
+    /// 轮询一次 Device Flow 授权结果；用户手机扫码确认后自动落入缓存
+    pub async fn poll_device_token(
+        &self,
+        device_code: &str,
+        now: DateTime<Utc>,
+    ) -> Result<DevicePollOutcome, FeishuError> {
+        let url = format!("{}/open-apis/authen/v2/oauth/token", self.base_url());
+        let resp: OAuthTokenResponse = self
+            .http
+            .post(url)
+            .form(&[
+                ("grant_type", "urn:ietf:params:oauth:grant-type:device_code"),
+                ("device_code", device_code),
+                ("client_id", self.creds.app_id.as_str()),
+                ("client_secret", self.creds.app_secret.as_str()),
+            ])
+            .send()
+            .await?
+            .json()
+            .await?;
+
+        match resp.error.as_deref() {
+            Some("authorization_pending") => Ok(DevicePollOutcome::Pending),
+            Some("slow_down") => Ok(DevicePollOutcome::SlowDown),
+            Some(other) => Err(FeishuError::InvalidResponse(format!(
+                "oauth error: {other}"
+            ))),
+            None => {
+                let tok = parse_oauth_response(resp, now)?;
+                if let Ok(mut guard) = self.token.lock() {
+                    *guard = Some(tok.clone());
+                }
+                Ok(DevicePollOutcome::Authorized(tok))
+            }
+        }
     }
 
     /// 获取可用 `user_access_token`；若距过期不足 60 秒则自动用 `refresh_token` 续期

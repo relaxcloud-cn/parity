@@ -50,11 +50,8 @@ struct Cli {
 enum Command {
     /// Deterministically parse & verify a local OFD invoice file (zero LLM cost)
     Inspect { path: PathBuf },
-    /// Authorize Feishu OAuth locally via browser callback (no `lark-cli` required)
-    FeishuLogin {
-        #[arg(long, default_value_t = 18725)]
-        port: u16,
-    },
+    /// Authorize Feishu OAuth via Device Flow QR code (zero callback URL needed)
+    FeishuLogin,
     /// Run one Agent-Native turn with `OpenAI`-compatible LLM (reads `.env` or env vars)
     Run {
         prompt: String,
@@ -174,7 +171,7 @@ async fn main() -> anyhow::Result<()> {
 
     match &cli.command {
         Command::Inspect { path } => run_inspect(path, &cfg),
-        Command::FeishuLogin { port } => run_feishu_login(&dotenv, &cli.feishu_token, *port).await,
+        Command::FeishuLogin => run_feishu_login(&dotenv, &cli.feishu_token).await,
         Command::Run {
             prompt,
             skills_dir,

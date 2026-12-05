@@ -1,15 +1,18 @@
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::Arc;
+use std::time::Duration;
 
 use anyhow::Context;
 use chrono::Utc;
 use invoice_connector_feishu::approval::FeishuApprovalProvider;
-use invoice_connector_feishu::auth::{FeishuAuth, FeishuCredentials, OAuthToken};
+use invoice_connector_feishu::auth::{
+    DevicePollOutcome, FeishuAuth, FeishuCredentials, OAuthToken,
+};
 use invoice_connector_feishu::mail::FeishuMailSource;
 use invoice_core::model::{AppConfig, ApprovalProvider, InvoiceSource};
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio::net::TcpListener;
+use qrcode::QrCode;
+use qrcode::render::unicode;
 
 const FEISHU_OAUTH_SCOPES: &str = "offline_access mail:user_mailbox.folder:read \
     mail:user_mailbox.message:readonly mail:user_mailbox.message.body:read \
@@ -51,58 +54,68 @@ fn load_creds(dotenv: &HashMap<String, String>) -> Option<FeishuCredentials> {
     Some(FeishuCredentials::new(app_id, app_secret))
 }
 
-fn extract_query_param(request_line: &str, key: &str) -> Option<String> {
-    let path = request_line.split_whitespace().nth(1)?;
-    let query = path.split_once('?')?.1;
-    for pair in query.split('&') {
-        if let Some((k, v)) = pair.split_once('=')
-            && k == key
-        {
-            return Some(v.to_string());
-        }
-    }
-    None
-}
-
-/// 纯 Rust 飞书 OAuth 登录：本地起临时回调服务接收 `code`，换取并落盘 `OAuthToken`
-pub async fn run_feishu_login(
-    dotenv: &HashMap<String, String>,
-    token_path: &Path,
-    port: u16,
-) -> anyhow::Result<()> {
-    let creds =
-        load_creds(dotenv).context("请先在本地 .env 中填写 FEISHU_APP_ID 和 FEISHU_APP_SECRET")?;
-    let auth = FeishuAuth::new(creds, None);
-    let redirect_uri = format!("http://127.0.0.1:{port}/callback");
-    let url = auth.build_authorize_url(&redirect_uri, "invoice_agent_oauth", FEISHU_OAUTH_SCOPES);
-
-    println!("请在浏览器打开以下链接完成飞书授权：\n\n  {url}\n");
-    println!("正在监听 {redirect_uri} 等待回调...");
-
-    let listener = TcpListener::bind(("127.0.0.1", port)).await?;
-    let (mut stream, _) = listener.accept().await?;
-    let mut buf = [0_u8; 4096];
-    let n = stream.read(&mut buf).await?;
-    let req = String::from_utf8_lossy(&buf[..n]);
-    let first_line = req.lines().next().unwrap_or("");
-    let code = extract_query_param(first_line, "code").context("回调请求中未找到授权 code 参数")?;
-
-    let token = auth.exchange_code(&code, &redirect_uri, Utc::now()).await?;
+fn save_token(token_path: &Path, token: &OAuthToken) -> anyhow::Result<()> {
     if let Some(parent) = token_path.parent()
         && !parent.as_os_str().is_empty()
     {
         std::fs::create_dir_all(parent)?;
     }
-    std::fs::write(token_path, serde_json::to_string_pretty(&token)?)?;
-
-    let body = "<h1>Feishu authorization succeeded!</h1><p>You can close this tab now.</p>";
-    let resp = format!(
-        "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
-        body.len()
-    );
-    let _ = stream.write_all(resp.as_bytes()).await;
-    println!("飞书授权成功，token 已保存至 {}", token_path.display());
+    std::fs::write(token_path, serde_json::to_string_pretty(token)?)?;
     Ok(())
+}
+
+fn render_qr_terminal(url: &str) -> String {
+    QrCode::new(url.as_bytes()).map_or_else(
+        |_| String::new(),
+        |code| {
+            code.render::<unicode::Dense1x2>()
+                .dark_color(unicode::Dense1x2::Light)
+                .light_color(unicode::Dense1x2::Dark)
+                .quiet_zone(true)
+                .build()
+        },
+    )
+}
+
+/// 纯 Rust 飞书 OAuth Device Flow 登录：终端直接显示二维码，手机飞书扫码确认后自动落盘 token（零回调端口）
+pub async fn run_feishu_login(
+    dotenv: &HashMap<String, String>,
+    token_path: &Path,
+) -> anyhow::Result<()> {
+    let creds =
+        load_creds(dotenv).context("请先在本地 .env 中填写 FEISHU_APP_ID 和 FEISHU_APP_SECRET")?;
+    let auth = FeishuAuth::new(creds, None);
+    let start = auth.start_device_authorization(FEISHU_OAUTH_SCOPES).await?;
+
+    let qr = render_qr_terminal(&start.verification_uri_complete);
+    println!("请使用飞书扫码（或在任意设备浏览器打开链接）完成授权：\n");
+    if !qr.is_empty() {
+        println!("{qr}\n");
+    }
+    println!("授权链接: {}", start.verification_uri_complete);
+    println!("验证码  : {}", start.user_code);
+    println!("等待手机确认中（有效期 {} 秒）...", start.expires_in);
+
+    let mut interval_secs = start.interval.max(3);
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(start.expires_in);
+
+    while tokio::time::Instant::now() < deadline {
+        tokio::time::sleep(Duration::from_secs(interval_secs)).await;
+        match auth
+            .poll_device_token(&start.device_code, Utc::now())
+            .await?
+        {
+            DevicePollOutcome::Pending => {}
+            DevicePollOutcome::SlowDown => interval_secs += 2,
+            DevicePollOutcome::Authorized(token) => {
+                save_token(token_path, &token)?;
+                println!("飞书授权成功！token 已保存至 {}", token_path.display());
+                return Ok(());
+            }
+        }
+    }
+
+    anyhow::bail!("授权超时，请重新运行 invoice-cli feishu-login")
 }
 
 pub type FeishuConnectors = (
