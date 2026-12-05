@@ -1,3 +1,6 @@
+mod feishu_cli;
+
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
@@ -15,6 +18,8 @@ use invoice_core::model::{AppConfig, CompanyConfig, UserProfile};
 use invoice_core::verifier::verify_invoice;
 use invoice_ingest::ofd::parse_ofd_bytes;
 
+use feishu_cli::{build_feishu_connectors, env_or_dotenv, load_dotenv_map, run_feishu_login};
+
 #[derive(Parser, Debug)]
 #[command(
     name = "invoice-cli",
@@ -29,6 +34,14 @@ struct Cli {
     #[arg(long, default_value = "data/ledger.db")]
     db: PathBuf,
 
+    /// Path to local `.env` file
+    #[arg(long, default_value = ".env")]
+    env_file: PathBuf,
+
+    /// Path to local Feishu OAuth token file
+    #[arg(long, default_value = "data/feishu_token.json")]
+    feishu_token: PathBuf,
+
     #[command(subcommand)]
     command: Command,
 }
@@ -37,7 +50,12 @@ struct Cli {
 enum Command {
     /// Deterministically parse & verify a local OFD invoice file (zero LLM cost)
     Inspect { path: PathBuf },
-    /// Run one Agent-Native turn with `OpenAI`-compatible LLM (reads `OPENAI_API_KEY` / BASE / MODEL)
+    /// Authorize Feishu OAuth locally via browser callback (no `lark-cli` required)
+    FeishuLogin {
+        #[arg(long, default_value_t = 18725)]
+        port: u16,
+    },
+    /// Run one Agent-Native turn with `OpenAI`-compatible LLM (reads `.env` or env vars)
     Run {
         prompt: String,
         #[arg(long, default_value = "skills")]
@@ -95,17 +113,18 @@ fn run_inspect(path: &Path, cfg: &AppConfig) -> anyhow::Result<()> {
 
 async fn run_agent(
     prompt: &str,
-    db_path: &Path,
+    cli: &Cli,
+    dotenv: &HashMap<String, String>,
     skills_dir: &Path,
     output_dir: PathBuf,
     cfg: &AppConfig,
 ) -> anyhow::Result<()> {
-    if let Some(parent) = db_path.parent()
+    if let Some(parent) = cli.db.parent()
         && !parent.as_os_str().is_empty()
     {
         std::fs::create_dir_all(parent)?;
     }
-    let ledger = Arc::new(Mutex::new(Ledger::open(db_path)?));
+    let ledger = Arc::new(Mutex::new(Ledger::open(&cli.db)?));
     let memories = ledger
         .lock()
         .map_err(|_| anyhow::anyhow!("ledger lock poisoned"))?
@@ -123,19 +142,20 @@ async fn run_agent(
         }
     }
 
-    let api_key = std::env::var("OPENAI_API_KEY")
-        .context("set OPENAI_API_KEY (and optional OPENAI_API_BASE / OPENAI_MODEL) to run Agent")?;
-    let api_base = std::env::var("OPENAI_API_BASE")
-        .unwrap_or_else(|_| "https://api.openai.com/v1".to_string());
-    let model = std::env::var("OPENAI_MODEL").unwrap_or_else(|_| "gpt-4o-mini".to_string());
+    let api_key = env_or_dotenv(dotenv, "OPENAI_API_KEY")
+        .context("set OPENAI_API_KEY in .env or environment")?;
+    let api_base = env_or_dotenv(dotenv, "OPENAI_API_BASE")
+        .unwrap_or_else(|| "https://api.openai.com/v1".to_string());
+    let model = env_or_dotenv(dotenv, "OPENAI_MODEL").unwrap_or_else(|| "gpt-4o-mini".to_string());
 
+    let (mail_src, appr_prov) = build_feishu_connectors(dotenv, &cli.feishu_token, cfg);
     let llm = Arc::new(OpenAiCompatibleLlm::new(OpenAiConfig {
         api_base,
         api_key,
         model,
     }));
     let mut registry = ToolRegistry::new();
-    register_builtin_tools(&mut registry, ledger, cfg, output_dir, None, None);
+    register_builtin_tools(&mut registry, ledger, cfg, output_dir, mail_src, appr_prov);
 
     let runtime = AgentRuntime::new(llm, registry);
     let mut session = AgentSession::new(build_system_prompt(&memories, &active_skills), 12);
@@ -149,14 +169,16 @@ async fn run_agent(
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     let cli = Cli::parse();
+    let dotenv = load_dotenv_map(&cli.env_file);
     let cfg = load_config(&cli.config);
 
-    match cli.command {
-        Command::Inspect { path } => run_inspect(&path, &cfg),
+    match &cli.command {
+        Command::Inspect { path } => run_inspect(path, &cfg),
+        Command::FeishuLogin { port } => run_feishu_login(&dotenv, &cli.feishu_token, *port).await,
         Command::Run {
             prompt,
             skills_dir,
             output_dir,
-        } => run_agent(&prompt, &cli.db, &skills_dir, output_dir, &cfg).await,
+        } => run_agent(prompt, &cli, &dotenv, skills_dir, output_dir.clone(), &cfg).await,
     }
 }
