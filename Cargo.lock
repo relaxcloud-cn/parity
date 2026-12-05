@@ -857,6 +857,8 @@ dependencies = [
  "async-trait",
  "chrono",
  "invoice-core",
+ "invoice-export",
+ "invoice-ingest",
  "reqwest",
  "serde",
  "serde_json",

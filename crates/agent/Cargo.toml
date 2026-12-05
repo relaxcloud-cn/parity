@@ -14,6 +14,8 @@ tokio.workspace = true
 reqwest.workspace = true
 uuid.workspace = true
 invoice-core.workspace = true
+invoice-ingest.workspace = true
+invoice-export.workspace = true
 
 [lints]
 workspace = true
