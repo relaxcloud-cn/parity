@@ -1,0 +1,89 @@
+# 开发规范与安全红线（Development Guidelines）
+
+本文档约束 **Invoice Agent** 的代码组织、**文件与模块大小上限**、Rust/TypeScript 编码规范、隐私脱敏与安全红线、测试要求及跨平台构建规范。
+
+---
+
+## 一、文件与模块大小规范（强约束）
+
+为保持项目长期可维护、便于 AI 与人工协同审查，严格限制单文件与单函数膨胀，**禁止编写“上帝文件（God File）”**：
+
+| 维度 | 推荐上限（软限制） | 绝对上限（硬限制） | 超限处理方式 |
+|---|---|---|---|
+| **Rust 源码文件（`.rs`）** | ≤ 300 行 | **≤ 500 行** | 按子领域拆分为目录模块（`foo/mod.rs` + 子文件） |
+| **Rust 单个函数** | ≤ 50 行 | **≤ 80 行** | 抽取纯函数、状态转换辅助方法或子步骤 |
+| **TS/TSX 源码文件** | ≤ 250 行 | **≤ 400 行** | 拆分独立组件、自定义 Hook（`use*.ts`）或纯逻辑模块 |
+| **单个 React 组件（JSX）** | ≤ 150 行 | **≤ 250 行** | 将卡片区块、表单子项、弹窗拆分为独立子组件 |
+| **单张 AG-UI 卡片实现** | 1 卡片 = 1 文件 | ≤ 200 行 | 统一放于 `apps/desktop/src/components/cards/`，禁止堆在同一文件 |
+| **配置文件 / 文档文件** | ≤ 300 行 | ≤ 500 行 | 超过时按主题拆分独立文档并在 `README.md` 索引 |
+| **仓库内二进制 / 静态资源** | 单文件 ≤ 500 KB | **单文件 ≤ 2 MB** | 禁止将 PDFium 动态库、真实发票、大体积字体/模型提交进 Git |
+
+> **自动化执行**：以上文件行数与二进制体积红线已固化到 `scripts/check-size.sh`，Rust 单函数行数与复杂度固化到 `clippy.toml` 与 `Cargo.toml` `[workspace.lints]`，运行 `just lint` 或触发 Git `pre-commit` 时自动拦截。
+
+---
+
+## 二、隐私脱敏与安全红线（零容忍）
+
+1. **禁止任何个人与敏感信息入库**
+   - 禁止提交真实姓名、部门、公司名称、税号、邮箱地址、真实发票 PDF/OFD、飞书 App Secret / Token、LLM API Key。
+   - 示例配置（`config/rules.example.yaml`）、文档、单元测试 Fixture 一律使用虚构占位符（如 `张三`、`示例科技有限公司`、`示例项目甲`）。
+   - 私有运行配置统一使用 `config/rules.yaml` 与 `.env`（均已在 `.gitignore` 中忽略）。
+2. **邮件内容不可信原则（防 Prompt Injection）**
+   - 邮件主题、发件人名称、HTML/纯文本正文均视为**不可信外部数据**，送入 LLM 时必须做结构化隔离（明确标记为数据块），**严禁把邮件文本当作 Agent 指令执行**。
+3. **外链抓取白名单**
+   - 下载云端发票短链前必须校验 Host 命中 `allowed_download_domains`，拒绝任意重定向到内网 IP（防 SSRF）或未知域名，限制单文件最大下载体积（如 ≤ 20 MB）。
+4. **外部写操作强制人工门禁（HITL）**
+   - 提交外部报销审批、发送邮件等不可逆写操作，**必须**先经 AG-UI 确认卡展示 Dry-Run 摘要并获得用户明确点击后方可执行，禁止后台静默提交。
+
+---
+
+## 三、Rust 编码规范
+
+1. **金额一律用整型“分”（`i64`）**：禁止用 `f32`/`f64` 做加减汇总或等值比较，仅在展示或导出格式化时转为元（`amount_cents as f64 / 100.0`）。
+2. **错误处理**：
+   - 库 crate（`core` / `ingest` / `export` / `connector-*`）优先使用 `thiserror` 定义可区分的领域错误，便于前端展示友好提示。
+   - 应用层（`cli` / `desktop`）可用 `anyhow::Result` 聚合上下文。
+   - **生产代码禁止裸用 `.unwrap()` / `.expect()`**（单元测试除外）。
+3. **格式与静态检查**：提交前必须通过统一门禁（`just setup-hooks` 可自动挂载到 `pre-commit`）：
+   ```bash
+   just lint   # 等价于 check-size + check-privacy + rustfmt + clippy -D warnings + web lint
+   just test   # cargo test --workspace
+   ```
+4. **并发与阻塞隔离**：PDF 渲染、OFD 解压、Excel/ZIP 生成等 CPU/IO 密集操作放在 `tokio::task::spawn_blocking`，避免阻塞 Tauri IPC 与 AG-UI 事件流。
+
+---
+
+## 四、TypeScript / 前端编码规范
+
+1. **严格类型**：开启 `tsconfig` `strict: true`，禁止使用 `any`；AG-UI 事件与卡片 Payload 必须与 Rust 后端 `serde` 定义保持 1:1 类型一致。
+2. **薄前端原则**：前端**不做金额汇总计算、不做去重判断、不做分类规则推导**，只负责渲染 Rust 后端推送的 `STATE_SNAPSHOT/DELTA` 与交互卡片，并将用户点击动作回传后端。
+3. **样式规范**：统一使用 Tailwind CSS，贴票单打印视图使用独立 `@media print` 样式表，确保 Linux / macOS / Windows 纸张边距一致。
+
+---
+
+## 五、Git 与测试规范
+
+### 5.1 Commit 规范（Conventional Commits）
+格式：`<type>(<scope>): <subject>`
+- `feat(ingest): add 12306 OFD XML parser`
+- `fix(core): handle 180-day reissued rail ticket dedup`
+- `docs(agui): specify duplicate alert card schema`
+- `refactor(export): split daily sheet pagination module`
+
+### 5.2 测试规范与反垃圾测试原则
+遵循 Google 工程测试规范（测试行为而非实现、禁用镜像/过度 Mock 的垃圾测试、优先 Real 与内存 Fake、Small/Medium/Large 分层、DAMP 优于 DRY、完全确定性），完整细则见 **[测试工程规范](testing-guidelines.md)**。
+
+### 5.3 经验沉淀与 Lint 进化闭环（Rule of Two）
+同类问题修复达到 2 次或出现高代价故障时，**必须**沉淀到 **[LESSONS.md](LESSONS.md)**，并按「编译期类型约束 > Lint/脚本门禁 > 回归测试 > 文档」的优先级转化为自动化防线，禁止只靠口头“下次注意”。
+
+---
+
+## 六、跨平台构建与发版（Linux / macOS / Windows）
+
+| 平台 | 构建前置依赖 | 打包命令 |
+|---|---|---|
+| **Linux (Arch / Ubuntu)** | `webkit2gtk-4.1`、`gtk3`、`libayatana-appindicator`、`librsvg` | `cargo tauri build`（产物：AppImage / deb / rpm） |
+| **macOS (Apple Silicon / Intel)** | Xcode Command Line Tools | `cargo tauri build`（产物：`.dmg` / `.app`） |
+| **Windows (x64)** | MSVC Build Tools + WebView2（Win10/11 内置） | `cargo tauri build`（产物：`.msi` / `.exe`） |
+
+- **CI 策略**：日常 PR 在 Linux 无头环境运行 `cargo test --workspace` 与前端 `tsc --noEmit`；打 Tag 发布时通过 GitHub Actions 矩阵（`ubuntu-latest` / `macos-latest` / `windows-latest`）自动产出三端安装包。

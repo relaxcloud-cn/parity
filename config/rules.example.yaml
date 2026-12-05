@@ -1,0 +1,24 @@
+# 报销人基础信息（请复制为 config/rules.yaml 后填写真实信息，该文件已加入 .gitignore）
+# 注：报销分类习惯、常用项目与招待事由由 Agent Memory 自动学习与维护，无需在此硬编码关键词。
+profile:
+  name: "张三"
+  department: "技术部"
+  title: "工程师"
+
+# 公司开票抬头校验（购方不匹配时由确定性 Verifier 拦截并弹 AG-UI 卡片）
+company:
+  buyer_name: "示例科技有限公司"
+  buyer_tax_id: "91110000XXXXXXXXXX"
+
+# 飞书连接器默认配置（Agent 仍可按你的指令搜索收件箱或任意时间段）
+feishu:
+  default_mail_folder: "invoices"
+  approval_codes: []
+
+# 外部发票链接抓取安全域名白名单（防 SSRF）
+allowed_download_domains:
+  - "jss.com.cn"
+  - "nuonuo.com"
+  - "12306.cn"
+  - "baiwang.com"
+  - "didiglobal.com"

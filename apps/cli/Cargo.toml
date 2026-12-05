@@ -1,0 +1,17 @@
+[package]
+name = "invoice-cli"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+clap.workspace = true
+tokio.workspace = true
+invoice-core.workspace = true
+invoice-agent.workspace = true
+invoice-ingest.workspace = true
+invoice-connector-feishu.workspace = true
+invoice-export.workspace = true
+
+[lints]
+workspace = true

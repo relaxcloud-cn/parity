@@ -1,0 +1,11 @@
+# Clippy 强约束配置（与 docs/development-guidelines.md 保持一致）
+too-many-lines-threshold = 80
+cognitive-complexity-threshold = 18
+too-many-arguments-threshold = 7
+type-complexity-threshold = 250
+
+# 允许在测试代码中使用 unwrap/expect/panic，但生产代码严格禁止
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+allow-dbg-in-tests = true

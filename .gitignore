@@ -1,0 +1,110 @@
+# ==============================================================================
+# Rust / Cargo
+# ==============================================================================
+# Match both directory and symlink targets
+/target
+**/target/
+**/*.rs.bk
+*.pdb
+*.profraw
+*.profdata
+lcov.info
+tarpaulin-report.*
+# Cargo.lock is intentionally tracked because this workspace builds binary apps
+# (apps/cli and apps/desktop).
+
+# ==============================================================================
+# Frontend / Bun / Vite / TypeScript / Tauri
+# ==============================================================================
+node_modules/
+dist/
+dist-ssr/
+build/
+.vite/
+*.tsbuildinfo
+coverage/
+.vitest/
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+apps/desktop/src-tauri/gen/
+apps/desktop/src-tauri/target/
+apps/desktop/src-tauri/binaries/
+
+# Native runtime libraries (e.g. PDFium dynamic libraries)
+*.so
+*.dylib
+*.dll
+
+# ==============================================================================
+# Local private configs & secrets (NEVER commit personal info or credentials)
+# ==============================================================================
+config/rules.yaml
+config/rules.yml
+config/*.local.yaml
+config/*.local.yml
+.privacy-blocklist
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*secret*.json
+credentials*.json
+
+# ==============================================================================
+# User data, real invoices, exports & local databases (NEVER commit)
+# ==============================================================================
+data/
+invoices/
+output/
+exports/
+tmp/
+.cache/
+
+# SQLite databases and WAL/journal sidecars
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+
+# Invoice & reimbursement artifacts (keep blank templates under templates/)
+*.pdf
+*.ofd
+*.zip
+*.rar
+*.7z
+*.eml
+*.msg
+*.xls
+*.xlsx
+!templates/*.xls
+!templates/*.xlsx
+
+# ==============================================================================
+# OS / IDE / Editor
+# ==============================================================================
+.DS_Store
+._*
+.Spotlight-V100
+.Trashes
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+*~
+.vscode/
+.idea/
+.zed/
+*.swp
+*.swo
+*.swn
+*.bak

@@ -1,0 +1,45 @@
+# Invoice Agent 统一工程命令入口（需要 just: https://github.com/casey/just）
+
+default:
+    @just --list
+
+# 安装本地 Git pre-commit 钩子
+setup-hooks:
+    git config core.hooksPath .githooks
+    chmod +x .githooks/pre-commit scripts/*.sh
+    @echo "Git hooks configured (.githooks)"
+
+# 格式化全部代码
+fmt:
+    cargo fmt --all
+
+# 检查文件大小与二进制体积红线
+check-size:
+    ./scripts/check-size.sh
+
+# 检查隐私与密钥泄漏
+check-privacy:
+    ./scripts/check-privacy.sh
+
+# 运行 Rust 静态检查（fmt + clippy -D warnings）
+lint-rust:
+    cargo fmt --all -- --check
+    cargo clippy --workspace --all-targets -- -D warnings
+
+# 运行前端静态检查（仅在已安装依赖时执行）
+lint-web:
+    @if [ -d apps/desktop/node_modules ]; then \
+        cd apps/desktop && bun run typecheck && bun run lint; \
+    else \
+        echo "apps/desktop/node_modules not installed, skipping web lint"; \
+    fi
+
+# 全量 Lint 门禁
+lint: check-size check-privacy lint-rust lint-web
+
+# 运行全部测试
+test:
+    cargo test --workspace
+
+# CI 完整检查（与 PR 门禁一致）
+ci: lint test
