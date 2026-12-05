@@ -320,6 +320,32 @@ impl TelemetrySink {
         });
     }
 
+    pub fn log_agent_event(
+        &self,
+        trace: TraceMeta<'_>,
+        action: &str,
+        outcome: &str,
+        details: &Value,
+        message: &str,
+    ) {
+        self.record_trace(trace, action, details);
+        self.record_log(&StructuredLog {
+            timestamp: now_rfc3339_ms(),
+            log: LogMeta { level: "info" },
+            event: EventMeta {
+                kind: "event",
+                category: "agent",
+                action,
+                outcome,
+                duration_ms: None,
+            },
+            trace,
+            error: None,
+            details: Some(redact_json(details)),
+            message,
+        });
+    }
+
     fn append_line(&self, path: &Path, line: &str) {
         let Ok(_guard) = self.write_lock.lock() else {
             return;

@@ -6,12 +6,15 @@ use serde_json::json;
 use uuid::Uuid;
 
 use crate::agui::{AgUiCard, AgUiEvent, CardAction, CardType, EventSink};
+use crate::compaction::{CompactionConfig, compact_if_needed};
 use crate::error::AgentError;
 use crate::llm::{LlmClient, Message};
+use crate::steering::SteeringHandle;
 use crate::telemetry::{TelemetrySink, TraceMeta};
 use crate::tool::{ToolCall, ToolContext, ToolOutcome, ToolRegistry};
+use crate::truncate::ArtifactStore;
 
-/// 单次会话的运行状态（可序列化落盘，实现关软件重开后恢复卡片交互）
+/// 单次会话的运行状态（可序列化落盘，实现关软件重开后恢复卡片交互或中断续跑）
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "state", rename_all = "snake_case")]
 pub enum RunStatus {
@@ -19,6 +22,7 @@ pub enum RunStatus {
     Running,
     Suspended { pending_card: AgUiCard },
     Completed { final_message: String },
+    Aborted { reason: String },
 }
 
 /// 可持久化的 Agent 会话状态
@@ -53,12 +57,21 @@ impl AgentSession {
     }
 }
 
-/// Agent-Native Single-Loop 运行时（支持 AG-UI 卡片挂起/恢复、审批令牌门禁、轨迹与结构化日志）
+enum BatchOutcome {
+    Continue,
+    Suspend(AgUiCard),
+    Aborted(String),
+}
+
+/// Agent-Native Single-Loop 运行时（支持 AG-UI 卡片挂起/恢复、审批门禁、大输出落盘、上下文压缩、Steering 与 `CrowdStrike` 日志）
 pub struct AgentRuntime {
     llm: Arc<dyn LlmClient>,
     registry: ToolRegistry,
     ctx: ToolContext,
     telemetry: Option<Arc<TelemetrySink>>,
+    artifact_store: Option<Arc<ArtifactStore>>,
+    compaction: CompactionConfig,
+    steering: Option<SteeringHandle>,
 }
 
 impl std::fmt::Debug for AgentRuntime {
@@ -80,12 +93,33 @@ impl AgentRuntime {
             registry,
             ctx: ToolContext::new(),
             telemetry: None,
+            artifact_store: None,
+            compaction: CompactionConfig::default(),
+            steering: None,
         }
     }
 
     #[must_use]
     pub fn with_telemetry(mut self, telemetry: Arc<TelemetrySink>) -> Self {
         self.telemetry = Some(telemetry);
+        self
+    }
+
+    #[must_use]
+    pub fn with_artifact_store(mut self, store: Arc<ArtifactStore>) -> Self {
+        self.artifact_store = Some(store);
+        self
+    }
+
+    #[must_use]
+    pub fn with_compaction(mut self, compaction: CompactionConfig) -> Self {
+        self.compaction = compaction;
+        self
+    }
+
+    #[must_use]
+    pub fn with_steering(mut self, steering: SteeringHandle) -> Self {
+        self.steering = Some(steering);
         self
     }
 
@@ -123,7 +157,6 @@ impl AgentRuntime {
             RunStatus::Suspended { pending_card } => pending_card.clone(),
             _ => return Err(AgentError::SessionNotSuspended),
         };
-
         if pending.card_id != action.card_id {
             return Err(AgentError::CardMismatch {
                 expected: pending.card_id,
@@ -157,7 +190,6 @@ impl AgentRuntime {
             "payload": action.payload,
             "approval_card_token": approval_token,
         });
-
         session.messages.push(Message::tool_result(
             pending.tool_call_id,
             tool_payload.to_string(),
@@ -165,6 +197,72 @@ impl AgentRuntime {
         session.status = RunStatus::Running;
 
         self.drive_loop(session, sink).await
+    }
+
+    fn finish_aborted(
+        &self,
+        session: &mut AgentSession,
+        reason: &str,
+        sink: &dyn EventSink,
+    ) -> RunStatus {
+        session.status = RunStatus::Aborted {
+            reason: reason.to_string(),
+        };
+        if let Some(t) = &self.telemetry {
+            t.log_agent_event(
+                session.trace_meta(),
+                "run_aborted",
+                "aborted",
+                &json!({ "reason": reason }),
+                "agent run aborted cleanly",
+            );
+        }
+        sink.emit(AgUiEvent::RunFinished {
+            run_id: session.run_id.clone(),
+        });
+        session.status.clone()
+    }
+
+    async fn apply_compaction(&self, session: &mut AgentSession) -> Result<(), AgentError> {
+        let report =
+            compact_if_needed(&mut session.messages, self.llm.as_ref(), self.compaction).await?;
+        if (report.micro_compacted_tools > 0 || report.llm_compacted)
+            && let Some(t) = &self.telemetry
+        {
+            t.log_agent_event(
+                session.trace_meta(),
+                "compaction_triggered",
+                "success",
+                &json!({
+                    "micro_compacted_tools": report.micro_compacted_tools,
+                    "llm_compacted": report.llm_compacted,
+                    "tokens_before": report.tokens_before,
+                    "tokens_after": report.tokens_after,
+                    "dropped_messages": report.dropped_messages,
+                }),
+                "context compaction applied",
+            );
+        }
+        Ok(())
+    }
+
+    fn inject_queue(&self, session: &mut AgentSession, messages: &[String], action: &str) -> bool {
+        if messages.is_empty() {
+            return false;
+        }
+        for text in messages {
+            session.messages.push(Message::user(text.clone()));
+        }
+        if let Some(t) = &self.telemetry {
+            t.log_agent_event(
+                session.trace_meta(),
+                action,
+                "injected",
+                &json!({ "count": messages.len(), "messages": messages }),
+                "queued user messages injected",
+            );
+        }
+        true
     }
 
     async fn drive_loop(
@@ -175,6 +273,15 @@ impl AgentRuntime {
         let tool_specs = self.registry.specs();
 
         while session.step_count < session.max_steps {
+            if let Some(reason) = self
+                .steering
+                .as_ref()
+                .and_then(SteeringHandle::abort_reason)
+            {
+                return Ok(self.finish_aborted(session, &reason, sink));
+            }
+            self.apply_compaction(session).await?;
+
             session.step_count += 1;
             let llm_start = Instant::now();
             let response = self.llm.complete(&session.messages, &tool_specs).await?;
@@ -203,6 +310,11 @@ impl AgentRuntime {
             ));
 
             if response.tool_calls.is_empty() {
+                if let Some(st) = &self.steering
+                    && self.inject_queue(session, &st.drain_follow_ups(), "follow_up_injected")
+                {
+                    continue;
+                }
                 session.status = RunStatus::Completed {
                     final_message: assistant_text,
                 };
@@ -215,12 +327,22 @@ impl AgentRuntime {
                 return Ok(session.status.clone());
             }
 
-            if let Some(card) = self
+            match self
                 .execute_tool_batch(session, &response.tool_calls, sink)
                 .await?
             {
-                session.status = RunStatus::Suspended { pending_card: card };
-                return Ok(session.status.clone());
+                BatchOutcome::Suspend(card) => {
+                    session.status = RunStatus::Suspended { pending_card: card };
+                    return Ok(session.status.clone());
+                }
+                BatchOutcome::Aborted(reason) => {
+                    return Ok(self.finish_aborted(session, &reason, sink));
+                }
+                BatchOutcome::Continue => {
+                    if let Some(st) = &self.steering {
+                        self.inject_queue(session, &st.drain_steering(), "steering_injected");
+                    }
+                }
             }
         }
 
@@ -235,13 +357,52 @@ impl AgentRuntime {
         Err(err)
     }
 
+    fn format_tool_output(
+        &self,
+        session: &AgentSession,
+        call: &ToolCall,
+        value: &serde_json::Value,
+    ) -> String {
+        let Some(store) = &self.artifact_store else {
+            return value.to_string();
+        };
+        let (text, offloaded_id) =
+            store.offload_if_needed(&session.run_id, &call.id, &call.name, value);
+        if let Some(art_id) = offloaded_id
+            && let Some(t) = &self.telemetry
+        {
+            t.log_agent_event(
+                session.trace_meta(),
+                "artifact_offloaded",
+                "truncated",
+                &json!({ "tool": call.name, "artifact_id": art_id }),
+                "large tool output offloaded to artifact store",
+            );
+        }
+        text
+    }
+
     async fn execute_tool_batch(
         &self,
         session: &mut AgentSession,
         calls: &[ToolCall],
         sink: &dyn EventSink,
-    ) -> Result<Option<AgUiCard>, AgentError> {
-        for call in calls {
+    ) -> Result<BatchOutcome, AgentError> {
+        for (idx, call) in calls.iter().enumerate() {
+            if let Some(reason) = self
+                .steering
+                .as_ref()
+                .and_then(SteeringHandle::abort_reason)
+            {
+                for skipped in &calls[idx..] {
+                    session.messages.push(Message::tool_result(
+                        skipped.id.clone(),
+                        json!({ "aborted": true, "reason": reason }).to_string(),
+                    ));
+                }
+                return Ok(BatchOutcome::Aborted(reason));
+            }
+
             sink.emit(AgUiEvent::ToolCallStart {
                 tool_call_id: call.id.clone(),
                 tool_name: call.name.clone(),
@@ -254,7 +415,6 @@ impl AgentRuntime {
             let t0 = Instant::now();
             let outcome = self.registry.dispatch(call, &self.ctx).await;
             let dur_ms = elapsed_ms(t0);
-
             sink.emit(AgUiEvent::ToolCallEnd {
                 tool_call_id: call.id.clone(),
             });
@@ -264,9 +424,10 @@ impl AgentRuntime {
                     if let Some(t) = &self.telemetry {
                         t.log_tool_ok(session.trace_meta(), call, dur_ms, "completed", &value);
                     }
+                    let rendered = self.format_tool_output(session, call, &value);
                     session
                         .messages
-                        .push(Message::tool_result(call.id.clone(), value.to_string()));
+                        .push(Message::tool_result(call.id.clone(), rendered));
                 }
                 Ok(ToolOutcome::SuspendForCard(card)) => {
                     if let Some(t) = &self.telemetry {
@@ -279,7 +440,7 @@ impl AgentRuntime {
                         );
                     }
                     sink.emit(AgUiEvent::InteractiveCard { card: card.clone() });
-                    return Ok(Some(card));
+                    return Ok(BatchOutcome::Suspend(card));
                 }
                 Err(err) => {
                     if let Some(t) = &self.telemetry {
@@ -292,6 +453,6 @@ impl AgentRuntime {
                 }
             }
         }
-        Ok(None)
+        Ok(BatchOutcome::Continue)
     }
 }

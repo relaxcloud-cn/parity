@@ -31,6 +31,8 @@ struct ChatCompletionResponse {
 #[derive(Debug, Deserialize)]
 struct ChatChoice {
     message: ChatMessageResp,
+    #[serde(default)]
+    finish_reason: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -150,6 +152,15 @@ impl LlmClient for OpenAiCompatibleLlm {
             .into_iter()
             .next()
             .ok_or_else(|| AgentError::Llm("empty choices in llm response".to_string()))?;
+
+        if choice.finish_reason.as_deref() == Some("length")
+            && !choice.message.tool_calls.is_empty()
+        {
+            return Err(AgentError::Llm(
+                "llm response truncated by token limit; refusing to execute partial tool calls"
+                    .to_string(),
+            ));
+        }
 
         let mut tool_calls = Vec::new();
         for tc in choice.message.tool_calls {

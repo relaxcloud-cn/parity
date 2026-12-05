@@ -11,6 +11,7 @@ use invoice_core::db::Ledger;
 use invoice_core::model::{AppConfig, ApprovalProvider, InvoiceSource};
 
 use crate::tool::ToolRegistry;
+use crate::truncate::{ArtifactStore, ReadArtifactTool};
 use action_tools::{ApprovalSubmitTool, ShowCardTool};
 use file_tools::{InspectFileTool, RenderPrintPacketTool};
 use ingest_tools::{FetchUrlTool, LedgerUpsertTool};
@@ -44,6 +45,9 @@ pub fn register_builtin_tools(
         output_dir,
     )));
     registry.register(Arc::new(ShowCardTool));
+    registry.register(Arc::new(ReadArtifactTool::new(Arc::new(
+        ArtifactStore::new("data/artifacts"),
+    ))));
 
     if let Some(src) = mail_source {
         registry.register(Arc::new(MailSearchTool::new(Arc::clone(&src))));
