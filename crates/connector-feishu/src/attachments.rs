@@ -42,7 +42,20 @@ fn sanitize_filename(name: &str) -> String {
     }
 }
 
-/// 批量获取飞书邮件附件临时下载链接并安全落盘到本地目录（限制单文件 <= 20 MB）
+fn sanitize_message_dir(message_id: &str) -> String {
+    let cleaned: String = message_id
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_')
+        .take(24)
+        .collect();
+    if cleaned.is_empty() {
+        "msg".to_string()
+    } else {
+        cleaned
+    }
+}
+
+/// 批量获取飞书邮件附件临时下载链接并按邮件 ID 隔离目录安全落盘（防止多封滴滴邮件同名附件覆盖，限制单文件 <= 20 MB）
 pub async fn download_message_attachments(
     auth: &FeishuAuth,
     token: &str,
@@ -53,7 +66,8 @@ pub async fn download_message_attachments(
     if attachments.is_empty() {
         return Ok(Vec::new());
     }
-    if let Err(e) = std::fs::create_dir_all(download_dir) {
+    let msg_dir = download_dir.join(sanitize_message_dir(message_id));
+    if let Err(e) = std::fs::create_dir_all(&msg_dir) {
         return Err(FeishuError::InvalidResponse(format!(
             "failed to create attachment dir: {e}"
         )));
@@ -107,7 +121,7 @@ pub async fn download_message_attachments(
         if bytes.len() > MAX_ATTACHMENT_BYTES {
             continue;
         }
-        let target = download_dir.join(sanitize_filename(filename));
+        let target = msg_dir.join(sanitize_filename(filename));
         if std::fs::write(&target, &bytes).is_ok() {
             saved.push((item.attachment_id, target));
         }

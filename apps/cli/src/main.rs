@@ -20,6 +20,7 @@ use invoice_agent::skills::{build_system_prompt, load_all_skills};
 use invoice_agent::telemetry::TelemetrySink;
 use invoice_agent::tool::ToolRegistry;
 use invoice_agent::tools::register_builtin_tools;
+use invoice_agent::truncate::ArtifactStore;
 use invoice_core::db::Ledger;
 use invoice_core::model::{
     AppConfig, CompanyConfig, UserProfile, default_allowed_download_domains,
@@ -170,7 +171,9 @@ async fn run_agent(
         "data/logs/invoice-agent.jsonl",
         "data/traces",
     ));
-    let runtime = AgentRuntime::new(llm, registry).with_telemetry(Arc::clone(&telemetry));
+    let runtime = AgentRuntime::new(llm, registry)
+        .with_telemetry(Arc::clone(&telemetry))
+        .with_artifact_store(Arc::new(ArtifactStore::new("data/artifacts")));
     let mut session = AgentSession::new(build_system_prompt(&memories, &active_skills), 12);
     let status = runtime
         .start_turn(&mut session, prompt, &StdoutSink)

@@ -12,8 +12,10 @@ use chrono::{DateTime, Utc};
 use invoice_agent::openai::{OpenAiCompatibleLlm, OpenAiConfig};
 use invoice_agent::runtime::{AgentRuntime, AgentSession};
 use invoice_agent::skills::{build_system_prompt, load_all_skills};
+use invoice_agent::telemetry::TelemetrySink;
 use invoice_agent::tool::ToolRegistry;
 use invoice_agent::tools::{register_builtin_tools, register_config_tools};
+use invoice_agent::truncate::ArtifactStore;
 use invoice_core::db::{Ledger, WorkbenchSessionSummary};
 use invoice_core::model::{AppConfig, CompanyConfig, MemoryEntry, UserProfile};
 use serde::{Deserialize, Serialize};
@@ -217,7 +219,15 @@ fn build_runtime_and_status(
             Arc::new(Mutex::new(cfg.clone())),
             config_path.to_path_buf(),
         );
-        Arc::new(AgentRuntime::new(llm, registry))
+        let telemetry = Arc::new(TelemetrySink::new(
+            "data/logs/invoice-agent.jsonl",
+            "data/traces",
+        ));
+        Arc::new(
+            AgentRuntime::new(llm, registry)
+                .with_telemetry(telemetry)
+                .with_artifact_store(Arc::new(ArtifactStore::new("data/artifacts"))),
+        )
     });
 
     let status = DesktopStatus {
