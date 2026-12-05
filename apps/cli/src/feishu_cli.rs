@@ -140,10 +140,10 @@ pub fn build_feishu_connectors(
     }
 
     let auth = Arc::new(FeishuAuth::new(creds, token));
-    let mail: Arc<dyn InvoiceSource> = Arc::new(FeishuMailSource::new(
-        Arc::clone(&auth),
-        cfg.allowed_download_domains.clone(),
-    ));
+    let mail: Arc<dyn InvoiceSource> = Arc::new(
+        FeishuMailSource::new(Arc::clone(&auth), cfg.allowed_download_domains.clone())
+            .with_download_dir(std::path::PathBuf::from("data/attachments")),
+    );
 
     let approval = match (
         env_or_dotenv(dotenv, "FEISHU_APPROVAL_CODE"),

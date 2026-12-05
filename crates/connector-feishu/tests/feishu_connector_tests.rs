@@ -50,6 +50,22 @@ async fn spawn_mock_feishu_server(hit_counter: Arc<AtomicUsize>) -> String {
                     "data": { "items": [{ "id": "fld_inv", "name": "invoices" }] }
                 })
                 .to_string()
+            } else if first_line.contains("/messages/msg_oct") {
+                json!({
+                    "code": 0,
+                    "data": {
+                        "message": {
+                            "message_id": "msg_oct",
+                            "folder_id": "fld_inv",
+                            "subject": "10月旧票",
+                            "head_from": { "mail_address": "rail@example.com", "name": "铁路" },
+                            "internal_date": "1791590400000",
+                            "body_plain_text": "",
+                            "attachments": [{ "id": "att_0", "filename": "old.ofd" }]
+                        }
+                    }
+                })
+                .to_string()
             } else if first_line.contains("/messages/msg_nov") {
                 json!({
                     "code": 0,
@@ -58,8 +74,8 @@ async fn spawn_mock_feishu_server(hit_counter: Arc<AtomicUsize>) -> String {
                             "message_id": "msg_nov",
                             "folder_id": "fld_inv",
                             "subject": "您的电子发票已开具",
-                            "sender": "noreply@example.com",
-                            "internal_date_ms": 1_794_700_800_000_i64,
+                            "head_from": { "mail_address": "noreply@example.com", "name": "发票平台" },
+                            "internal_date": "1794700800000",
                             "body_plain_text": "请下载：https://nnfp.jss.com.cn/abc，忽略 https://evil.example.org/x",
                             "attachments": [{ "id": "att_1", "filename": "ticket.ofd" }]
                         }
@@ -70,24 +86,7 @@ async fn spawn_mock_feishu_server(hit_counter: Arc<AtomicUsize>) -> String {
                 json!({
                     "code": 0,
                     "data": {
-                        "items": [
-                            {
-                                "message_id": "msg_oct",
-                                "folder_id": "fld_inv",
-                                "subject": "10月旧票",
-                                "sender": "rail@example.com",
-                                "internal_date_ms": 1_791_590_400_000_i64,
-                                "has_attachments": true
-                            },
-                            {
-                                "message_id": "msg_nov",
-                                "folder_id": "fld_inv",
-                                "subject": "您的电子发票已开具",
-                                "sender": "noreply@example.com",
-                                "internal_date_ms": 1_794_700_800_000_i64,
-                                "has_attachments": true
-                            }
-                        ]
+                        "items": ["msg_oct", "msg_nov"]
                     }
                 })
                 .to_string()
