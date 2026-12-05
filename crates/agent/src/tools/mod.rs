@@ -1,14 +1,17 @@
 pub mod action_tools;
+pub mod file_tools;
 pub mod ledger_tools;
 pub mod mail_tools;
 
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 use invoice_core::db::Ledger;
-use invoice_core::model::{ApprovalProvider, InvoiceSource};
+use invoice_core::model::{AppConfig, ApprovalProvider, InvoiceSource};
 
 use crate::tool::ToolRegistry;
 use action_tools::{ApprovalSubmitTool, ShowCardTool};
+use file_tools::{InspectFileTool, RenderPrintPacketTool};
 use ledger_tools::{DedupCheckTool, LedgerQueryTool, MemorySaveTool};
 use mail_tools::{MailReadTool, MailSearchTool};
 
@@ -16,12 +19,20 @@ use mail_tools::{MailReadTool, MailSearchTool};
 pub fn register_builtin_tools(
     registry: &mut ToolRegistry,
     ledger: Arc<Mutex<Ledger>>,
+    config: &AppConfig,
+    output_dir: PathBuf,
     mail_source: Option<Arc<dyn InvoiceSource>>,
     approval_provider: Option<Arc<dyn ApprovalProvider>>,
 ) {
     registry.register(Arc::new(LedgerQueryTool::new(Arc::clone(&ledger))));
     registry.register(Arc::new(DedupCheckTool::new(Arc::clone(&ledger))));
     registry.register(Arc::new(MemorySaveTool::new(Arc::clone(&ledger))));
+    registry.register(Arc::new(InspectFileTool::new(config.clone())));
+    registry.register(Arc::new(RenderPrintPacketTool::new(
+        Arc::clone(&ledger),
+        config.clone(),
+        output_dir,
+    )));
     registry.register(Arc::new(ShowCardTool));
 
     if let Some(src) = mail_source {

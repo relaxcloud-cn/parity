@@ -872,12 +872,15 @@ name = "invoice-cli"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "chrono",
  "clap",
  "invoice-agent",
  "invoice-connector-feishu",
  "invoice-core",
  "invoice-export",
  "invoice-ingest",
+ "serde_json",
+ "serde_yaml",
  "tokio",
 ]
 
