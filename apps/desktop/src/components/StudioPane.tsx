@@ -126,34 +126,34 @@ export function StudioPane() {
                 <OriginalAttachmentsPrintSection invoices={matched} layout="2up" compact />
               </div>
             </div>
-          </div>
-        )}
 
-        {(xlsxFile || zipFile) && (
-          <div className="no-print flex items-center justify-between gap-2 border-t border-black/[0.05] bg-[#fbfbfd] px-3.5 py-1.5 text-[11px] text-[#86868b]">
-            <span>归档导出</span>
-            <div className="flex items-center gap-1">
-              {xlsxFile && (
-                <a
-                  href={xlsxFile.url}
-                  download={xlsxFile.name}
-                  className="apple-ease inline-flex items-center gap-1 rounded-md px-2 py-1 text-[#6e6e73] hover:bg-black/[0.04] hover:text-[#1d1d1f]"
-                >
-                  <Download className="h-3 w-3 text-[#86868b]" />
-                  明细表
-                </a>
-              )}
-              {zipFile && (
-                <a
-                  href={zipFile.url}
-                  download={zipFile.name}
-                  className="apple-ease inline-flex items-center gap-1 rounded-md px-2 py-1 text-[#6e6e73] hover:bg-black/[0.04] hover:text-[#1d1d1f]"
-                >
-                  <Download className="h-3 w-3 text-[#86868b]" />
-                  归档包
-                </a>
-              )}
-            </div>
+            {(xlsxFile || zipFile) && (
+              <div className="no-print flex items-center justify-between gap-2 border-t border-black/[0.05] bg-[#fbfbfd] px-3.5 py-1.5 text-[11px] text-[#86868b]">
+                <span>本批次归档导出</span>
+                <div className="flex items-center gap-1">
+                  {xlsxFile && (
+                    <a
+                      href={xlsxFile.url}
+                      download={xlsxFile.name}
+                      className="apple-ease inline-flex items-center gap-1 rounded-md px-2 py-1 text-[#6e6e73] hover:bg-black/[0.04] hover:text-[#1d1d1f]"
+                    >
+                      <Download className="h-3 w-3 text-[#86868b]" />
+                      明细表
+                    </a>
+                  )}
+                  {zipFile && (
+                    <a
+                      href={zipFile.url}
+                      download={zipFile.name}
+                      className="apple-ease inline-flex items-center gap-1 rounded-md px-2 py-1 text-[#6e6e73] hover:bg-black/[0.04] hover:text-[#1d1d1f]"
+                    >
+                      <Download className="h-3 w-3 text-[#86868b]" />
+                      归档包
+                    </a>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
         )}
 
