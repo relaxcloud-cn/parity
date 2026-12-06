@@ -91,10 +91,10 @@ export function HabitOnboardingCard({ onSubmit, onSkip }: HabitOnboardingCardPro
           </span>
           <div>
             <div className="text-[12.5px] font-semibold text-[#1d1d1f]">
-              快速初始化报销规则（均为选填）
+              快速初始化报销习惯（均为选填）
             </div>
             <div className="text-[11px] text-[#86868b]">
-              留空或跳过不影响使用，后续核验将自动归纳规则建议
+              留空或跳过不影响使用，后续核验将自动归纳习惯建议
             </div>
           </div>
         </div>

@@ -23,6 +23,7 @@ export function FeishuApprovalTemplatePicker({
   onNotice,
 }: Props) {
   const [templates, setTemplates] = useState<DiscoveredApprovalTemplate[]>([]);
+  const [expanded, setExpanded] = useState(!currentCode);
   const [loading, setLoading] = useState(false);
   const [savingCode, setSavingCode] = useState<string | null>(null);
   const [grantUrl, setGrantUrl] = useState<string | null>(null);
@@ -66,6 +67,7 @@ export function FeishuApprovalTemplatePicker({
         : { approvalCode: tpl.approvalCode };
       const next = await updateSettings({ feishu: feishuPatch });
       onUpdated(next);
+      setExpanded(false);
       onNotice("success", `已绑定飞书审批模板「${tpl.approvalName}」`);
     } catch (err) {
       onNotice("error", err instanceof Error ? err.message : "绑定审批模板失败");
@@ -75,6 +77,27 @@ export function FeishuApprovalTemplatePicker({
   };
 
   if (!connected) return null;
+
+  const selectedTpl = templates.find((t) => t.approvalCode === currentCode);
+  if (currentCode && !expanded) {
+    return (
+      <div className="mt-3 flex items-center justify-between gap-2 rounded-2xl border border-black/[0.06] bg-[#fbfbfd] px-3.5 py-2.5 text-[12px]">
+        <span className="inline-flex items-center gap-2 text-[#1d1d1f]">
+          <FileSpreadsheet className="h-3.5 w-3.5 text-[#1d7a36]" />
+          <span className="text-[#6e6e73]">已绑定审批模板：</span>
+          <strong className="font-semibold">{selectedTpl?.approvalName ?? "费用报销审批"}</strong>
+        </span>
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={() => setExpanded(true)}
+          className="rounded-full bg-white px-2.5 py-1 text-[11px] font-medium text-[#0071e3] shadow-xs hover:bg-[#f5f9ff]"
+        >
+          更换模板
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className="mt-3 rounded-2xl border border-black/[0.06] bg-[#fbfbfd] p-3.5 text-[12px]">

@@ -15,7 +15,8 @@ use invoice_agent::steering::SteeringHandle;
 use invoice_agent::telemetry::TelemetrySink;
 use invoice_agent::tool::ToolRegistry;
 use invoice_agent::tools::{
-    register_builtin_tools, register_config_tools, register_ocr_fallback_tools,
+    register_builtin_tools, register_config_tools, register_mail_sources,
+    register_ocr_fallback_tools,
 };
 use invoice_agent::truncate::ArtifactStore;
 use invoice_agent::vision::{VisionSupport, infer_vision_support, parse_vision_override};
@@ -26,6 +27,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::feishu_cli::{build_feishu_connectors, env_or_dotenv};
+use crate::mail_accounts_store::{build_generic_mail_sources, mail_accounts_path_from};
 use crate::settings_store::DesktopStatus;
 use crate::web::batch::{snapshot_batch_invoices, snapshot_reimbursed_ledger, snapshot_sessions};
 pub use crate::web::card_actions::post_card_action;
@@ -46,9 +48,17 @@ pub fn build_runtime_and_status(
     steering: SteeringHandle,
     ocr_engine: Arc<RapidOcrEngine>,
 ) -> (Option<Arc<AgentRuntime>>, DesktopStatus) {
-    let (mail_src, appr_prov) = build_feishu_connectors(dotenv, feishu_token_path, cfg);
-    let has_feishu_mail = mail_src.is_some();
+    let (feishu_mail, appr_prov) = build_feishu_connectors(dotenv, feishu_token_path, cfg);
+    let has_feishu_mail = feishu_mail.is_some();
     let has_feishu_approval = appr_prov.is_some();
+
+    let mut mail_sources = Vec::new();
+    if let Some(src) = feishu_mail {
+        mail_sources.push(src);
+    }
+    let mail_path = mail_accounts_path_from(feishu_token_path);
+    mail_sources.extend(build_generic_mail_sources(&mail_path, cfg));
+    let has_mail_source = !mail_sources.is_empty();
 
     let model = env_or_dotenv(dotenv, "OPENAI_MODEL").unwrap_or_else(|| "gpt-4o-mini".to_string());
     let vision_support =
@@ -72,9 +82,10 @@ pub fn build_runtime_and_status(
             Arc::clone(ledger),
             cfg,
             output_dir.to_path_buf(),
-            mail_src,
+            None,
             appr_prov,
         );
+        register_mail_sources(&mut registry, mail_sources);
         if vision_support == VisionSupport::Unsupported {
             register_ocr_fallback_tools(&mut registry, cfg, ocr_engine);
         }
@@ -99,6 +110,7 @@ pub fn build_runtime_and_status(
     let status = DesktopStatus {
         has_llm: runtime.is_some(),
         has_feishu_mail,
+        has_mail_source,
         has_feishu_approval,
         db_path: db_path_str.to_string(),
         llm_model: model,
@@ -251,7 +263,7 @@ pub(crate) fn refresh_session_system_prompt(state: &ServerState, session: &mut A
     let memories = snapshot_memories(&state.ledger);
     let status = state.current_status();
     let caps = PromptCapabilities {
-        has_feishu_mail: status.has_feishu_mail,
+        has_feishu_mail: status.has_mail_source,
         has_feishu_approval: status.has_feishu_approval,
     };
     let fresh = build_progressive_system_prompt_with_caps(&memories, &state.skill_catalog, caps);

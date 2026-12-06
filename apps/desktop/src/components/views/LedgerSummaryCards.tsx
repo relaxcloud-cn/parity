@@ -144,7 +144,7 @@ function ProtectionSummaryCard({
         </div>
       </div>
       <div className="mt-1.5 flex items-center justify-between gap-2 border-t border-black/[0.05] pt-2 text-[11px] text-[#6e6e73]">
-        <span>含 {protectedCount} 个发票号指纹</span>
+        <span>已归档 {protectedCount} 份发票号校验记录</span>
         {hasFeishu && (
           <button
             type="button"

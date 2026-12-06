@@ -1,7 +1,8 @@
-import { Building2, ChevronDown, ChevronUp, Loader2, Plus, RotateCcw, Save, X } from "lucide-react";
+import { Building2, Loader2, Save } from "lucide-react";
 import { useEffect, useState } from "react";
 import { updateSettings } from "../../lib/settingsApi";
 import type { CompanySettings, ProfileSettings, SettingsPayload } from "../../types/settings";
+import { DomainWhitelistSection } from "./DomainWhitelistSection";
 
 interface ProfileSettingsCardProps {
   profile: ProfileSettings;
@@ -11,111 +12,6 @@ interface ProfileSettingsCardProps {
   disabled: boolean;
   onUpdated: (payload: SettingsPayload) => void;
   onNotice: (kind: "success" | "error", text: string) => void;
-}
-
-interface DomainWhitelistEditorProps {
-  domains: string[];
-  defaultDomains: string[];
-  disabled: boolean;
-  onChange: (next: string[]) => void;
-}
-
-function DomainWhitelistEditor({
-  domains,
-  defaultDomains,
-  disabled,
-  onChange,
-}: DomainWhitelistEditorProps) {
-  const [draft, setDraft] = useState("");
-
-  const addDraft = () => {
-    const cleaned =
-      draft
-        .trim()
-        .toLowerCase()
-        .replace(/^https?:\/\//, "")
-        .split("/")[0] ?? "";
-    if (!cleaned || domains.includes(cleaned)) {
-      setDraft("");
-      return;
-    }
-    onChange([...domains, cleaned]);
-    setDraft("");
-  };
-
-  const mergeDefaults = () => {
-    const merged = Array.from(new Set([...domains, ...defaultDomains]));
-    onChange(merged);
-  };
-
-  const missingCount = defaultDomains.filter((d) => !domains.includes(d)).length;
-
-  return (
-    <div className="mt-2.5 space-y-2.5 rounded-2xl bg-[#f5f5f7]/70 p-3.5 text-[12px]">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-[11.5px] text-[#6e6e73]">
-          已内置诺诺、百望、12306、滴滴、携程、美团、京东等常见平台；仅当遇到小众开票平台时才需补充。
-        </span>
-        {missingCount > 0 && (
-          <button
-            type="button"
-            disabled={disabled}
-            onClick={mergeDefaults}
-            className="inline-flex items-center gap-1 rounded-full border border-black/[0.1] bg-white px-2.5 py-1 text-[11px] font-medium text-[#0071e3] hover:bg-[#f5f9ff] disabled:opacity-50"
-          >
-            <RotateCcw className="h-3 w-3" />
-            补全常见平台（+{missingCount}）
-          </button>
-        )}
-      </div>
-
-      <div className="flex flex-wrap gap-1.5">
-        {domains.map((domain) => (
-          <span
-            key={domain}
-            className="inline-flex items-center gap-1 rounded-full border border-black/[0.08] bg-white px-2.5 py-0.5 text-[11px] text-[#424245]"
-          >
-            {domain}
-            <button
-              type="button"
-              disabled={disabled}
-              onClick={() => onChange(domains.filter((d) => d !== domain))}
-              className="text-[#86868b] hover:text-[#d70015] disabled:opacity-40"
-              aria-label={`移除 ${domain}`}
-            >
-              <X className="h-3 w-3" />
-            </button>
-          </span>
-        ))}
-      </div>
-
-      <div className="flex items-center gap-2">
-        <input
-          type="text"
-          value={draft}
-          disabled={disabled}
-          onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              e.preventDefault();
-              addDraft();
-            }
-          }}
-          placeholder="补充自定义域名，如 example-fapiao.cn"
-          className="flex-1 rounded-xl border border-black/[0.08] bg-white px-3 py-1.5 text-[12px] text-[#1d1d1f] outline-none focus:border-[#0071e3]"
-        />
-        <button
-          type="button"
-          disabled={disabled || !draft.trim()}
-          onClick={addDraft}
-          className="inline-flex items-center gap-1 rounded-full border border-black/[0.1] bg-white px-3 py-1.5 text-[11.5px] font-medium text-[#1d1d1f] hover:bg-[#f5f5f7] disabled:opacity-40"
-        >
-          <Plus className="h-3.5 w-3.5" />
-          添加
-        </button>
-      </div>
-    </div>
-  );
 }
 
 export function ProfileSettingsCard({
@@ -133,7 +29,6 @@ export function ProfileSettingsCard({
   const [buyerName, setBuyerName] = useState(company.buyerName);
   const [buyerTaxId, setBuyerTaxId] = useState(company.buyerTaxId);
   const [domains, setDomains] = useState<string[]>(allowedDownloadDomains);
-  const [showAdvanced, setShowAdvanced] = useState(false);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -248,31 +143,12 @@ export function ProfileSettingsCard({
         </label>
       </div>
 
-      <div className="mt-3.5 border-t border-black/[0.05] pt-3">
-        <button
-          type="button"
-          onClick={() => setShowAdvanced((v) => !v)}
-          className="inline-flex items-center gap-1 text-[11.5px] font-medium text-[#6e6e73] hover:text-[#1d1d1f]"
-        >
-          {showAdvanced ? (
-            <ChevronUp className="h-3.5 w-3.5" />
-          ) : (
-            <ChevronDown className="h-3.5 w-3.5" />
-          )}
-          {domains.length > 0
-            ? `可信开票平台白名单（已启用 ${domains.length} 个平台）`
-            : "可信开票平台白名单（已内置常见平台）"}
-        </button>
-
-        {showAdvanced && (
-          <DomainWhitelistEditor
-            domains={domains}
-            defaultDomains={defaultAllowedDownloadDomains}
-            disabled={disabled}
-            onChange={setDomains}
-          />
-        )}
-      </div>
+      <DomainWhitelistSection
+        domains={domains}
+        defaultDomains={defaultAllowedDownloadDomains}
+        disabled={disabled}
+        onChange={setDomains}
+      />
     </section>
   );
 }

@@ -82,8 +82,11 @@ function buildHeatmapGrid(buckets: DailyUsageBucket[]) {
 
   while (weeks.length < 53) {
     const colMonth = cursor.getMonth();
-    if (colMonth !== lastMonth) {
+    const prevCol = monthLabels[monthLabels.length - 1]?.colIndex ?? -10;
+    if (colMonth !== lastMonth && weeks.length - prevCol >= 3 && 53 - weeks.length >= 3) {
       monthLabels.push({ colIndex: weeks.length, label: `${colMonth + 1}月` });
+      lastMonth = colMonth;
+    } else if (colMonth !== lastMonth) {
       lastMonth = colMonth;
     }
     weeks.push(buildWeekColumn(cursor, end, map, maxTokens));
@@ -121,12 +124,12 @@ export function UsageHeatmap({ buckets }: Props) {
 
       <div className="w-full">
         <div className="mb-1.5 flex items-center pl-6">
-          <div className="relative h-4 flex-1 text-[10.5px] text-[#86868b]">
+          <div className="relative h-4 flex-1 overflow-hidden text-[10.5px] text-[#86868b]">
             {monthLabels.map((m) => (
               <span
                 key={`${m.colIndex}_${m.label}`}
                 style={{ left: `${(m.colIndex / weeks.length) * 100}%` }}
-                className="absolute top-0"
+                className="absolute top-0 whitespace-nowrap"
               >
                 {m.label}
               </span>

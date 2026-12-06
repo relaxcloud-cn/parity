@@ -50,6 +50,7 @@ export interface WorkbenchStore {
   pendingSuggestionCount: number;
   running: boolean;
   setActiveNav: (nav: NavSection) => void;
+  setConfig: (config: AppConfigSummary) => void;
   setDesktopStatus: (status: DesktopStatus) => void;
   setMemories: (memories: MemoryEntry[]) => void;
   setPendingSuggestionCount: (count: number) => void;
@@ -68,6 +69,7 @@ export interface WorkbenchStore {
   switchSession: (threadId: string) => Promise<void>;
   openBatch: (threadId: string) => Promise<void>;
   renameSession: (threadId: string, title: string) => Promise<boolean>;
+  settleSession: (threadId: string, settled: boolean) => Promise<boolean>;
   deleteSession: (threadId: string) => Promise<boolean>;
   openProfileCard: () => void;
   saveMemoryRule: (key: string, content: string) => Promise<boolean>;
@@ -110,6 +112,7 @@ export const useWorkbenchStore = create<WorkbenchStore>((set, get) => ({
   running: false,
 
   setActiveNav: (activeNav) => set({ activeNav }),
+  setConfig: (config) => set({ config }),
   setDesktopStatus: (desktopStatus) => set({ desktopStatus }),
   setMemories: (memories) => set({ memories }),
   setPendingSuggestionCount: (pendingSuggestionCount) => set({ pendingSuggestionCount }),

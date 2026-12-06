@@ -92,6 +92,7 @@ export interface InvoiceRow {
 export interface DesktopStatus {
   hasLlm: boolean;
   hasFeishuMail: boolean;
+  hasMailSource?: boolean;
   hasFeishuApproval: boolean;
   dbPath: string;
   llmModel?: string;
@@ -121,6 +122,7 @@ export interface SessionSummary {
   title: string;
   status: string;
   updatedAt: string;
+  settledAt?: string;
   invoiceCount?: number;
   confirmedCount?: number;
   submittedCount?: number;
@@ -156,6 +158,7 @@ export interface ActiveSessionPayload {
 
 export interface LiveRunSnapshot {
   active: boolean;
+  agentId?: string;
   runId: string | null;
   threadId: string | null;
   model: string;
@@ -169,6 +172,27 @@ export interface LiveRunSnapshot {
   elapsedMs: number;
 }
 
+export interface AgentNodeTelemetry {
+  id: string;
+  name: string;
+  role: string;
+  status: "running" | "idle" | string;
+  currentPhase: string;
+  runs: number;
+  errors: number;
+  totalTokens: number;
+  avgDurationMs: number;
+  lastActiveAt: string | null;
+}
+
+export interface ServiceChannelTelemetry {
+  id: string;
+  name: string;
+  subtitle: string;
+  status: "active" | "ready" | "standby" | "unconfigured" | string;
+  statusLabel: string;
+}
+
 export interface DailyUsageBucket {
   date: string;
   totalTokens: number;
@@ -179,6 +203,8 @@ export interface DailyUsageBucket {
 export interface UsageRunRecord {
   runId: string;
   threadId: string;
+  agentId?: string;
+  agentName?: string;
   model: string;
   status: string;
   promptTokens: number;
@@ -196,8 +222,11 @@ export interface UsageOverviewPayload {
     todayTokens: number;
     last30dTokens: number;
     totalRuns: number;
+    errorRuns?: number;
     avgDurationMs: number;
   };
+  agents?: AgentNodeTelemetry[];
+  channels?: ServiceChannelTelemetry[];
   dailyHeatmap: DailyUsageBucket[];
   recentRuns: UsageRunRecord[];
 }

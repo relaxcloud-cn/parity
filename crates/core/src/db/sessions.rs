@@ -25,6 +25,7 @@ pub struct WorkbenchSessionSummary {
     pub title: String,
     pub status: String,
     pub updated_at: DateTime<Utc>,
+    pub settled_at: Option<DateTime<Utc>>,
     pub invoice_count: usize,
     pub confirmed_count: usize,
     pub submitted_count: usize,
@@ -151,6 +152,24 @@ impl Ledger {
         Ok(true)
     }
 
+    pub fn set_workbench_session_settled(
+        &self,
+        thread_id: &str,
+        settled: bool,
+        now: DateTime<Utc>,
+    ) -> Result<bool, CoreError> {
+        let (status, settled_at) = if settled {
+            ("settled", Some(now.to_rfc3339()))
+        } else {
+            ("active", None)
+        };
+        let changed = self.conn.execute(
+            "UPDATE workbench_sessions SET status = ?1, settled_at = ?2, updated_at = ?3 WHERE thread_id = ?4",
+            params![status, settled_at, now.to_rfc3339(), thread_id],
+        )?;
+        Ok(changed > 0)
+    }
+
     pub fn list_workbench_sessions(&self) -> Result<Vec<WorkbenchSessionSummary>, CoreError> {
         let mut stmt = self.conn.prepare(
             "SELECT
@@ -158,13 +177,14 @@ impl Ledger {
                 s.title,
                 s.status,
                 s.updated_at,
+                s.settled_at,
                 COUNT(i.id) AS invoice_count,
                 COALESCE(SUM(CASE WHEN i.status = '\"confirmed\"' THEN 1 ELSE 0 END), 0) AS confirmed_count,
                 COALESCE(SUM(CASE WHEN i.status = '\"submitted\"' THEN 1 ELSE 0 END), 0) AS submitted_count,
                 COALESCE(SUM(CASE WHEN i.status != '\"skipped_duplicate\"' THEN i.amount_cents ELSE 0 END), 0) AS total_amount_cents
              FROM workbench_sessions s
              LEFT JOIN invoices i ON i.batch_id = s.thread_id
-             GROUP BY s.thread_id, s.title, s.status, s.updated_at
+             GROUP BY s.thread_id, s.title, s.status, s.updated_at, s.settled_at
              ORDER BY s.updated_at DESC
              LIMIT 30",
         )?;
@@ -174,10 +194,11 @@ impl Ledger {
                 r.get::<_, String>(1)?,
                 r.get::<_, String>(2)?,
                 r.get::<_, String>(3)?,
-                r.get::<_, i64>(4)?,
+                r.get::<_, Option<String>>(4)?,
                 r.get::<_, i64>(5)?,
                 r.get::<_, i64>(6)?,
                 r.get::<_, i64>(7)?,
+                r.get::<_, i64>(8)?,
             ))
         })?;
         let mut list = Vec::new();
@@ -187,16 +208,19 @@ impl Ledger {
                 title,
                 status,
                 u,
+                settled_raw,
                 invoice_count,
                 confirmed_count,
                 submitted_count,
                 total_amount_cents,
             ) = row?;
+            let settled_at = settled_raw.as_deref().map(parse_ts).transpose()?;
             list.push(WorkbenchSessionSummary {
                 thread_id,
                 title,
                 status,
                 updated_at: parse_ts(&u)?,
+                settled_at,
                 invoice_count: usize::try_from(invoice_count).unwrap_or(0),
                 confirmed_count: usize::try_from(confirmed_count).unwrap_or(0),
                 submitted_count: usize::try_from(submitted_count).unwrap_or(0),

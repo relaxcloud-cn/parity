@@ -116,3 +116,22 @@
     max-height: 248mm !important;
   }
 }
+
+@keyframes topologyFlow {
+  from {
+    stroke-dashoffset: 24;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.topology-dash-active {
+  stroke-dasharray: 5 7;
+  animation: topologyFlow 0.85s linear infinite;
+}
+
+.topology-dash-idle {
+  stroke-dasharray: 2 10;
+  animation: topologyFlow 3.2s linear infinite;
+}

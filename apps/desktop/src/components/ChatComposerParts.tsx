@@ -115,11 +115,11 @@ export function ComposerToolbar({
         <button
           type="button"
           onClick={onToggleSlash}
-          title="快捷命令与专业剧本"
+          title="快捷核验指令与标准流程"
           className="apple-ease inline-flex h-8 items-center gap-1 rounded-full px-2.5 text-[11.5px] font-medium text-[#424245] hover:bg-black/[0.06] hover:text-[#1d1d1f]"
         >
           <Slash className="h-3.5 w-3.5 text-[#86868b]" />
-          <span>工具与剧本</span>
+          <span>快捷指令</span>
         </button>
       </div>
 

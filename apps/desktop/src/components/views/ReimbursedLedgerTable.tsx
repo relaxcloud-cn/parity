@@ -18,6 +18,7 @@ interface Props {
   dateBasis: LedgerDateBasis;
   periodLabel?: string | undefined;
   localSubmittedIds: Set<string>;
+  settledBatchMap?: Record<string, string>;
   onRevertToConfirmed: (id: string) => Promise<void>;
   onOpenBatch: (batchId: string) => Promise<void>;
 }
@@ -26,10 +27,15 @@ function escapeCsvCell(val: string): string {
   return /[",\n]/.test(val) ? `"${val.replace(/"/g, '""')}"` : val;
 }
 
-function exportLedgerCsv(rows: ReimbursedRecord[]) {
+function formatSettlementLabel(status: string, settledAt?: string): string {
+  if (status === "PENDING") return "审批中";
+  return settledAt ? "已结清" : "待到账";
+}
+
+function exportLedgerCsv(rows: ReimbursedRecord[], settledBatchMap: Record<string, string>) {
   const header = [
     "业务日期",
-    "入账日期",
+    "提交日期",
     "销方/标题",
     "分类",
     "归属项目",
@@ -37,11 +43,13 @@ function exportLedgerCsv(rows: ReimbursedRecord[]) {
     "摘要说明",
     "所属批次",
     "来源",
-    "状态",
+    "结算状态",
+    "到账日期",
     "金额(元)",
   ];
-  const lines = rows.map((r) =>
-    [
+  const lines = rows.map((r) => {
+    const settledAt = r.batchId ? settledBatchMap[r.batchId] : undefined;
+    return [
       r.serviceDate ?? "",
       r.submittedAt,
       r.title,
@@ -51,12 +59,13 @@ function exportLedgerCsv(rows: ReimbursedRecord[]) {
       r.summary,
       r.batchTitle ?? "",
       r.source === "feishu" ? "企业审批" : "本地台账",
-      r.status === "PENDING" ? "审批中" : "已报销",
+      formatSettlementLabel(r.status, settledAt),
+      settledAt ?? "",
       r.amountYuan,
     ]
       .map(escapeCsvCell)
-      .join(","),
-  );
+      .join(",");
+  });
   const csv = `\uFEFF${[header.join(","), ...lines].join("\n")}`;
   const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
@@ -83,24 +92,39 @@ function matchesSource(r: ReimbursedRecord, sourceFilter: "all" | "feishu" | "ma
 
 function LedgerTableRow({
   row,
+  settledAt,
   canRevert,
   onRevert,
   onOpenBatch,
   onPreviewOriginal,
 }: {
   row: ReimbursedRecord;
+  settledAt?: string | undefined;
   canRevert: boolean;
   onRevert: () => void;
   onOpenBatch: (batchId: string) => void;
   onPreviewOriginal: (invoiceId: string) => void;
 }) {
   const isPending = row.status === "PENDING";
+  const statusPill = isPending
+    ? { label: "审批中", cls: "bg-[#ff9500]/12 text-[#b25000]", title: "审批流程进行中" }
+    : settledAt
+      ? {
+          label: "已结清",
+          cls: "bg-[#34c759]/15 text-[#1d7a36]",
+          title: `已于 ${settledAt} 确认款项到账`,
+        }
+      : {
+          label: "待到账",
+          cls: "bg-[#0071e3]/10 text-[#0071e3]",
+          title: "已提交报销，待财务款项到账核销",
+        };
   return (
     <tr className="hover:bg-[#f5f5f7]/50">
       <td className="apple-num whitespace-nowrap px-3.5 py-3">
         <div className="font-medium text-[#1d1d1f]">{row.serviceDate ?? row.submittedAt}</div>
         {row.serviceDate && (
-          <div className="text-[10.5px] text-[#86868b]">入账 {row.submittedAt}</div>
+          <div className="text-[10.5px] text-[#86868b]">提交 {row.submittedAt}</div>
         )}
       </td>
       <td className="max-w-[280px] px-3.5 py-3">
@@ -145,11 +169,10 @@ function LedgerTableRow({
       <td className="whitespace-nowrap px-3.5 py-3 text-right">
         <div className="inline-flex items-center gap-1.5">
           <span
-            className={`rounded-full px-2 py-0.5 text-[10.5px] font-medium ${
-              isPending ? "bg-[#ff9500]/12 text-[#b25000]" : "bg-[#34c759]/12 text-[#1d7a36]"
-            }`}
+            title={statusPill.title}
+            className={`rounded-full px-2 py-0.5 text-[10.5px] font-medium ${statusPill.cls}`}
           >
-            {isPending ? "审批中" : "已报销"}
+            {statusPill.label}
           </span>
           {row.fileUrl && (
             <button
@@ -182,6 +205,7 @@ export function ReimbursedLedgerTable({
   dateBasis,
   periodLabel,
   localSubmittedIds,
+  settledBatchMap = {},
   onRevertToConfirmed,
   onOpenBatch,
 }: Props) {
@@ -281,11 +305,11 @@ export function ReimbursedLedgerTable({
         <button
           type="button"
           disabled={filtered.length === 0}
-          onClick={() => exportLedgerCsv(filtered)}
+          onClick={() => exportLedgerCsv(filtered, settledBatchMap)}
           className="apple-ease inline-flex items-center gap-1.5 rounded-full border border-black/[0.09] bg-white px-3.5 py-1.5 text-[11.5px] font-medium text-[#1d1d1f] hover:bg-[#f5f5f7] disabled:opacity-40"
         >
           <Download className="h-3.5 w-3.5 text-[#1d7a36]" />
-          导出台账 CSV
+          导出对账单
         </button>
       </div>
 
@@ -293,7 +317,7 @@ export function ReimbursedLedgerTable({
         <table className="w-full border-collapse text-left text-[12px]">
           <thead>
             <tr className="border-b border-black/[0.06] bg-[#fbfbfd] text-[11px] font-medium text-[#86868b]">
-              <th className="px-3.5 py-2.5">业务 / 入账日期</th>
+              <th className="px-3.5 py-2.5">业务 / 提交日期</th>
               <th className="px-3.5 py-2.5">销方与明细</th>
               <th className="px-3.5 py-2.5">分类与票号</th>
               <th className="px-3.5 py-2.5">所属批次 / 来源</th>
@@ -333,6 +357,7 @@ export function ReimbursedLedgerTable({
                     <LedgerTableRow
                       key={row.id}
                       row={row}
+                      settledAt={row.batchId ? settledBatchMap[row.batchId] : undefined}
                       canRevert={localSubmittedIds.has(row.id)}
                       onRevert={() => void onRevertToConfirmed(row.id)}
                       onOpenBatch={(bid) => void onOpenBatch(bid)}

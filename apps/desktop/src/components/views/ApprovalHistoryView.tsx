@@ -8,6 +8,7 @@ import {
 } from "../../lib/ledgerStatsApi";
 import { useWorkbenchStore } from "../../lib/useWorkbenchStore";
 import type { LedgerDateBasis, LedgerPeriod, LedgerStatsPayload } from "../../types/ledgerStats";
+import { BatchSettlementPanel } from "./BatchSettlementPanel";
 import { LedgerAnalyticsPanel } from "./LedgerAnalyticsPanel";
 import { LedgerSummaryCards } from "./LedgerSummaryCards";
 import { ReimbursedLedgerTable } from "./ReimbursedLedgerTable";
@@ -24,9 +25,11 @@ export function ApprovalHistoryView() {
   const {
     reimbursedLedger,
     invoices,
+    sessions,
     desktopStatus,
     hydrateFromBackend,
     updateInvoiceStatus,
+    settleSession,
     openBatch,
   } = useWorkbenchStore();
   const [syncing, setSyncing] = useState(false);
@@ -56,6 +59,14 @@ export function ApprovalHistoryView() {
     [reimbursedLedger],
   );
 
+  const settledBatchMap = useMemo(
+    () =>
+      Object.fromEntries(
+        sessions.filter((s) => Boolean(s.settledAt)).map((s) => [s.threadId, s.settledAt ?? ""]),
+      ),
+    [sessions],
+  );
+
   const periodRecords = useMemo(
     () => reimbursedLedger.filter((r) => matchesLedgerPeriod(r, period, dateBasis, selectedMonth)),
     [reimbursedLedger, period, dateBasis, selectedMonth],
@@ -83,7 +94,7 @@ export function ApprovalHistoryView() {
   };
 
   return (
-    <div className="apple-enter flex h-full flex-col gap-3.5 overflow-y-auto pr-0.5 pb-4">
+    <div className="apple-enter h-full space-y-3.5 overflow-y-auto pr-0.5 pb-4">
       <div className="apple-surface flex flex-wrap items-center justify-between gap-2.5 rounded-[18px] px-4 py-2.5">
         <div className="flex flex-wrap items-center gap-2">
           <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#1d1d1f]">
@@ -128,7 +139,7 @@ export function ApprovalHistoryView() {
             {(
               [
                 { key: "service", label: "业务发生月" },
-                { key: "submitted", label: "报销入账月" },
+                { key: "submitted", label: "提交报销月" },
               ] as const
             ).map((opt) => (
               <button
@@ -165,12 +176,15 @@ export function ApprovalHistoryView() {
         />
       )}
 
+      <BatchSettlementPanel sessions={sessions} onSettle={settleSession} onOpenBatch={openBatch} />
+
       <div className="apple-surface rounded-[20px] p-5">
         <ReimbursedLedgerTable
           records={periodRecords}
           dateBasis={dateBasis}
           periodLabel={stats?.periodLabel}
           localSubmittedIds={localSubmittedIds}
+          settledBatchMap={settledBatchMap}
           onRevertToConfirmed={handleRevertToConfirmed}
           onOpenBatch={openBatch}
         />

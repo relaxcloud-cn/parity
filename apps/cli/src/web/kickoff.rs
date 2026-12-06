@@ -282,7 +282,7 @@ pub fn build_batch_kickoff(
         .or_else(|| presets.first());
     let default_start = default_preset.map_or_else(|| today.to_string(), |p| p.start_date.clone());
     let default_end = default_preset.map_or_else(|| today.to_string(), |p| p.end_date.clone());
-    let default_source = if status.has_feishu_mail {
+    let default_source = if status.has_mail_source {
         "mail"
     } else {
         "local"
@@ -292,7 +292,7 @@ pub fn build_batch_kickoff(
         title,
         reimbursed_count,
         last_reimbursed,
-        status.has_feishu_mail,
+        status.has_mail_source,
         memories.len(),
         is_placeholder_config(cfg),
     );
@@ -320,7 +320,7 @@ pub fn build_batch_kickoff(
             "startDate": default_start,
             "endDate": default_end,
             "source": default_source,
-            "hasFeishuMail": status.has_feishu_mail,
+            "hasFeishuMail": status.has_mail_source,
             "mailFolder": "invoce",
             "includeInbox": false,
             "focusCategory": focus_category,

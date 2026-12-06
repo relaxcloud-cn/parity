@@ -2,6 +2,7 @@ import { Check, FileSpreadsheet, ReceiptText, SlidersHorizontal } from "lucide-r
 import { type LedgerFilter, useWorkbenchStore } from "../lib/useWorkbenchStore";
 import type { InvoiceCategory, InvoiceRow, InvoiceStatus } from "../types/agui";
 import { ExcludedInvoicesDrawer } from "./ExcludedInvoicesDrawer";
+import { SourcesActionBar } from "./SourcesActionBar";
 import { fmtCents, parseCents } from "./sheets/sheetFormat";
 
 const FILTERS: { key: LedgerFilter; label: string }[] = [
@@ -105,6 +106,8 @@ export function SourcesPane() {
         </span>
       </div>
 
+      <SourcesActionBar />
+
       <div className="border-b border-black/[0.05] px-3.5 py-2.5">
         <div className="grid grid-cols-4 rounded-[11px] bg-black/[0.05] p-0.5">
           {FILTERS.map((f) => (
@@ -129,7 +132,7 @@ export function SourcesPane() {
           <div className="mt-6 rounded-2xl border border-dashed border-black/[0.08] bg-[#f5f5f7]/60 px-5 py-7 text-center text-[12px] leading-relaxed text-[#6e6e73]">
             {excludedInvoices.length > 0 && filter === "all"
               ? `当前无待报销票据（已自动收起 ${excludedInvoices.length} 份已排除重复票）`
-              : "当前筛选条件下暂无票据。点击上方「同步并核验票据」或在中间发起核验。"}
+              : "当前筛选条件下暂无票据。点击上方「导入本地票据」或「同步邮箱」开始核验。"}
           </div>
         )}
         {visible.map((row) => {

@@ -327,13 +327,22 @@ async fn run_side_channel_distillation(
         let mut side_session = AgentSession::new(HABIT_DISTILLER_SYSTEM_PROMPT.to_string(), 6);
         let sink = SilentTextSink::default();
         let prompt = build_anonymized_digest(invoices, memories, dismissed);
+        let started_at = Utc::now();
 
         let turn_res = tokio::time::timeout(
             Duration::from_secs(45),
             side_runtime.start_turn(&mut side_session, prompt, &sink),
         )
         .await;
-        if matches!(turn_res, Ok(Ok(_))) {
+        let ok = matches!(turn_res, Ok(Ok(_)));
+        crate::web::usage::record_state_agent_run(
+            state,
+            "habit_distiller",
+            ok,
+            &side_session,
+            started_at,
+        );
+        if ok {
             let reply = sink.take_text();
             if let Some(parsed) = extract_json_array(&reply) {
                 let now = Utc::now();

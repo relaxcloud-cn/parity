@@ -75,6 +75,25 @@ export async function renameBackendSession(threadId: string, title: string): Pro
   return res.ok;
 }
 
+export async function settleBackendSession(
+  threadId: string,
+  settled: boolean,
+): Promise<import("../types/agui").SessionSummary[] | null> {
+  if (!httpBackendConnected) return null;
+  try {
+    const res = await fetch("/api/sessions/settle", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ threadId, settled }),
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { sessions?: import("../types/agui").SessionSummary[] };
+    return Array.isArray(data.sessions) ? data.sessions : null;
+  } catch {
+    return null;
+  }
+}
+
 export interface DeleteSessionResponse {
   ok: boolean;
   sessions: import("../types/agui").SessionSummary[];

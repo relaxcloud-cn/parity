@@ -239,8 +239,8 @@ export function ChatComposer({
               onPaste={handlePaste}
               placeholder={
                 running
-                  ? "运行中可直接输入插话纠偏，Enter 立即转向…"
-                  : "问智能票据助手，输入 / 呼出快捷命令，或拖入/粘贴发票与图片…"
+                  ? "核验进行中，输入补充要求按 Enter 实时调整执行方向…"
+                  : "输入核验指令，按 / 选择快捷操作，或拖入发票文件与收据图片…"
               }
               className="max-h-[132px] w-full resize-none bg-transparent text-[13px] leading-relaxed text-[#1d1d1f] outline-none placeholder:text-[#86868b]"
             />

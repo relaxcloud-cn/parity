@@ -31,8 +31,19 @@ pub struct HabitChatMessage {
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FocusHabitContext {
+    pub key: String,
+    pub label: String,
+    pub content: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct HabitChatRequest {
     pub messages: Vec<HabitChatMessage>,
+    #[serde(default)]
+    pub focus_habit: Option<FocusHabitContext>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -89,7 +100,10 @@ fn snapshot_memories_and_suggestions(state: &ServerState) -> (Vec<MemoryEntry>, 
     (memories, suggestions)
 }
 
-fn build_habit_coach_prompt(state: &ServerState) -> String {
+fn build_habit_coach_prompt(
+    state: &ServerState,
+    focus_habit: Option<&FocusHabitContext>,
+) -> String {
     let (memories, suggestions) = state.ledger.lock().map_or_else(
         |_| (Vec::new(), Vec::new()),
         |g| {
@@ -122,13 +136,20 @@ fn build_habit_coach_prompt(state: &ServerState) -> String {
     )
     .unwrap_or_else(|_| "[]".to_string());
 
+    let focus_section = focus_habit.map_or_else(String::new, |fh| {
+        format!(
+            "\n## 当前用户选中的聚焦习惯（优先围绕此条提出变更提案）\n- key: `{}`\n- 名称: {}\n- 当前内容: {}\n",
+            fh.key, fh.label, fh.content
+        )
+    });
+
     format!(
         "你是「报销习惯」页面的专属习惯调教助理（与工作台审票会话完全隔离，只负责帮用户梳理、调整报销习惯）。\n\
 \n\
 ## 当前状态\n\
 - 已记住的习惯：\n{mem_json}\n\
 - 待确认的新发现：\n{sug_json}\n\
-\n\
+{focus_section}\n\
 ## 铁律（必须严格遵守）\n\
 1. **所有增删改必须先出确认卡片，由用户勾选确认后再落库**：凡是准备新增、修改、拆分、删除习惯或忽略建议，一律调用 `propose_habit_changes` 生成变更提案卡片，让用户点击「确认应用」后再真正生效；严禁口头宣称“已经改好了”却不调工具。\n\
 2. **按真实企业报销逻辑做「路线 × 时间段 × 工作日/周末」联合判定（严禁一刀切）**：\n\
@@ -139,6 +160,23 @@ fn build_habit_coach_prompt(state: &ServerState) -> String {
 4. **查证陌生写字楼/企业**：用户提到不熟悉的写字楼、园区或公司名时，可调用 `web_search`（只传公开地标名）确认所在城市与企业归属。\n\
 5. **回复简洁自然，严禁泄露内部英文 key 或工具名**。"
     )
+}
+
+fn emit_no_llm_notice(tx: &mpsc::UnboundedSender<AgUiEvent>, sink: &HabitSseSink) {
+    let msg_id = "habit_no_llm".to_string();
+    let _ = tx.send(AgUiEvent::TextMessageStart {
+        message_id: msg_id.clone(),
+        role: "assistant".to_string(),
+    });
+    let _ = tx.send(AgUiEvent::TextMessageContent {
+        message_id: msg_id.clone(),
+        delta: "当前还没有接好大模型引擎。你可以先去左侧「系统设置」一键接入模型，我就能在这里陪你一起梳理报销习惯。".to_string(),
+    });
+    let _ = tx.send(AgUiEvent::TextMessageEnd { message_id: msg_id });
+    sink.emit_snapshot();
+    let _ = tx.send(AgUiEvent::RunFinished {
+        run_id: "habit_no_llm".to_string(),
+    });
 }
 
 /// `POST /api/memories/chat`：报销习惯页专属独立 Agent 流式 SSE 对话（不污染工作台主上下文）
@@ -158,6 +196,7 @@ pub async fn post_habit_chat(
 
     let (tx, rx) = mpsc::unbounded_channel::<AgUiEvent>();
     let prior_messages = req.messages;
+    let focus_habit = req.focus_habit;
 
     tokio::spawn(async move {
         let sink = HabitSseSink {
@@ -171,20 +210,7 @@ pub async fn post_habit_chat(
             .ok()
             .and_then(|g| g.as_ref().map(|rt| rt.llm_client()))
         else {
-            let msg_id = "habit_no_llm".to_string();
-            let _ = tx.send(AgUiEvent::TextMessageStart {
-                message_id: msg_id.clone(),
-                role: "assistant".to_string(),
-            });
-            let _ = tx.send(AgUiEvent::TextMessageContent {
-                message_id: msg_id.clone(),
-                delta: "当前还没有接好大模型引擎。你可以先去左侧「系统设置」一键接入模型，我就能在这里陪你一起梳理报销习惯。".to_string(),
-            });
-            let _ = tx.send(AgUiEvent::TextMessageEnd { message_id: msg_id });
-            sink.emit_snapshot();
-            let _ = tx.send(AgUiEvent::RunFinished {
-                run_id: "habit_no_llm".to_string(),
-            });
+            emit_no_llm_notice(&tx, &sink);
             return;
         };
 
@@ -193,7 +219,8 @@ pub async fn post_habit_chat(
         registry.register(Arc::new(WebSearchTool::new()));
 
         let coach_runtime = AgentRuntime::new(llm, registry);
-        let mut session = AgentSession::new(build_habit_coach_prompt(&state), 6);
+        let mut session =
+            AgentSession::new(build_habit_coach_prompt(&state, focus_habit.as_ref()), 6);
 
         let prior_len = prior_messages.len().saturating_sub(1);
         let skip = prior_len.saturating_sub(12);
@@ -209,10 +236,18 @@ pub async fn post_habit_chat(
             }
         }
 
-        if let Err(err) = coach_runtime
+        let started_at = Utc::now();
+        let res = coach_runtime
             .start_turn(&mut session, last_user, &sink)
-            .await
-        {
+            .await;
+        crate::web::usage::record_state_agent_run(
+            &state,
+            "habit_coach",
+            res.is_ok(),
+            &session,
+            started_at,
+        );
+        if let Err(err) = res {
             let _ = tx.send(AgUiEvent::RunError {
                 run_id: "habit_err".to_string(),
                 message: err.to_string(),

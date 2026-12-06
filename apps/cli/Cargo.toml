@@ -20,6 +20,7 @@ invoice-core.workspace = true
 invoice-agent.workspace = true
 invoice-ingest.workspace = true
 invoice-connector-feishu.workspace = true
+invoice-connector-mail.workspace = true
 invoice-export.workspace = true
 
 [lints]

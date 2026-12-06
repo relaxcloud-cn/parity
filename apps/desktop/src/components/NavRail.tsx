@@ -20,7 +20,7 @@ const PRIMARY_ITEMS: NavItem[] = [
   { key: "batches", label: "全部批次", icon: FolderKanban },
   { key: "workbench", label: "工作台", icon: LayoutGrid },
   { key: "approvals", label: "报销台账", icon: FileCheck2 },
-  { key: "memory", label: "报销规则", icon: BookMarked },
+  { key: "memory", label: "报销习惯", icon: BookMarked },
   { key: "usage", label: "运行开销", icon: Activity },
 ];
 

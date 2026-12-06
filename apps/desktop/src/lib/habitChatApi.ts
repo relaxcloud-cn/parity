@@ -75,14 +75,21 @@ function parseSseFrame(frame: string): AgUiEvent | null {
   }
 }
 
+export interface FocusHabitContext {
+  key: string;
+  label: string;
+  content: string;
+}
+
 export async function streamHabitChat(
   messages: Array<{ role: string; content: string }>,
   onEvent: (ev: AgUiEvent) => void,
+  focusHabit?: FocusHabitContext | null,
 ): Promise<void> {
   const resp = await fetch("/api/memories/chat", {
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
-    body: JSON.stringify({ messages }),
+    body: JSON.stringify(focusHabit ? { messages, focusHabit } : { messages }),
   });
   if (!resp.ok || !resp.body) throw new Error(`HTTP ${resp.status}`);
 

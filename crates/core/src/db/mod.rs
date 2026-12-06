@@ -133,6 +133,7 @@ impl Ledger {
     fn from_connection(conn: Connection) -> Result<Self, CoreError> {
         conn.execute_batch(SCHEMA_SQL)?;
         ensure_invoices_batch_column(&conn)?;
+        ensure_sessions_settled_column(&conn)?;
         Ok(Self { conn })
     }
 
@@ -378,5 +379,19 @@ fn ensure_invoices_batch_column(conn: &Connection) -> Result<(), CoreError> {
         "CREATE INDEX IF NOT EXISTS idx_invoices_batch ON invoices(batch_id)",
         [],
     )?;
+    Ok(())
+}
+
+fn ensure_sessions_settled_column(conn: &Connection) -> Result<(), CoreError> {
+    let mut stmt = conn.prepare("PRAGMA table_info(workbench_sessions)")?;
+    let cols: Vec<String> = stmt
+        .query_map([], |row| row.get::<_, String>(1))?
+        .collect::<Result<_, _>>()?;
+    if !cols.iter().any(|c| c == "settled_at") {
+        conn.execute(
+            "ALTER TABLE workbench_sessions ADD COLUMN settled_at TEXT",
+            [],
+        )?;
+    }
     Ok(())
 }

@@ -6,12 +6,16 @@ use chrono::{DateTime, Duration, Utc};
 use invoice_connector_feishu::approval::discover_approval_templates;
 use invoice_connector_feishu::auth::{DevicePollOutcome, FeishuAuth};
 use invoice_connector_feishu::error::FeishuError;
+use invoice_connector_mail::GenericMailSource;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 use crate::feishu_cli::{
     FEISHU_OAUTH_SCOPES, detect_local_lark_cli_creds, env_or_dotenv, load_creds, render_qr_svg,
     save_token, upsert_dotenv,
+};
+use crate::mail_accounts_store::{
+    MailAccountUpdate, mail_accounts_path_from, resolve_account_for_test,
 };
 use crate::settings_store::{
     DesktopStatus, SettingsPayload, UpdateSettingsRequest, apply_settings_update,
@@ -73,7 +77,13 @@ pub async fn put_settings(
         let Ok(mut cfg) = state.cfg.write() else {
             return json_error(StatusCode::INTERNAL_SERVER_ERROR, "配置锁异常");
         };
-        apply_settings_update(&state.env_file, &state.config_path, &mut cfg, &req)
+        apply_settings_update(
+            &state.env_file,
+            &state.config_path,
+            &state.feishu_token_path,
+            &mut cfg,
+            &req,
+        )
     };
     if let Err(err) = update_res {
         return json_error(
@@ -347,5 +357,21 @@ pub async fn get_feishu_approval_templates(State(state): State<ServerState>) -> 
             StatusCode::BAD_GATEWAY,
             format!("拉取飞书审批模板失败：{err}"),
         ),
+    }
+}
+
+pub async fn post_test_mail_account(
+    State(state): State<ServerState>,
+    Json(req): Json<MailAccountUpdate>,
+) -> Response {
+    let mail_path = mail_accounts_path_from(&state.feishu_token_path);
+    let account = match resolve_account_for_test(&mail_path, &req) {
+        Ok(acc) => acc,
+        Err(err) => return json_error(StatusCode::BAD_REQUEST, err.to_string()),
+    };
+    let source = GenericMailSource::new(account, Vec::new());
+    match source.test_connection().await {
+        Ok(message) => Json(json!({ "ok": true, "message": message })).into_response(),
+        Err(err) => json_error(StatusCode::BAD_GATEWAY, format!("连接测试失败：{err}")),
     }
 }

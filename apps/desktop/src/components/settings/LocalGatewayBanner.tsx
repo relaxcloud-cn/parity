@@ -47,10 +47,10 @@ export function LocalGatewayBanner({
       if (picked) {
         setSelectedGwId(picked.id);
       } else if (notifyEmpty) {
-        onNotice("error", "未在本机探测到运行中的 Magpie / Ollama / LM Studio 网关");
+        onNotice("error", "未检测到运行中的本机模型服务（Magpie / Ollama / LM Studio）");
       }
     } catch {
-      if (notifyEmpty) onNotice("error", "探测本机模型网关失败");
+      if (notifyEmpty) onNotice("error", "检测本机模型服务失败");
     } finally {
       setProbing(false);
     }
@@ -91,7 +91,7 @@ export function LocalGatewayBanner({
   if (!activeGw) {
     return (
       <div className="mt-3 flex items-center justify-between rounded-2xl border border-dashed border-black/[0.08] bg-[#f5f5f7]/60 px-3.5 py-2.5 text-[11.5px] text-[#6e6e73]">
-        <span>本机运行着 Magpie / Ollama / LM Studio？可自动探测并一键导入模型。</span>
+        <span>本机已启动 Magpie / Ollama / LM Studio？可自动识别并一键导入可用模型。</span>
         <button
           type="button"
           disabled={disabled || probing}
@@ -99,7 +99,7 @@ export function LocalGatewayBanner({
           className="apple-ease inline-flex shrink-0 items-center gap-1 rounded-full border border-black/[0.09] bg-white px-2.5 py-1 text-[11px] font-medium text-[#1d1d1f] hover:bg-[#f5f5f7] disabled:opacity-45"
         >
           {probing ? <Loader2 className="h-3 w-3 animate-spin" /> : <Radar className="h-3 w-3" />}
-          探测本地网关
+          检测本机服务
         </button>
       </div>
     );

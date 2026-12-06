@@ -1,11 +1,20 @@
-import { AlertCircle, ArrowRight, CheckCircle2, Sparkles } from "lucide-react";
+import {
+  AlertCircle,
+  ArrowRight,
+  Building2,
+  CheckCircle2,
+  Cpu,
+  Mail,
+  Sparkles,
+} from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { SettingsApiError, fetchSettings } from "../../lib/settingsApi";
 import { useWorkbenchStore } from "../../lib/useWorkbenchStore";
-import type { DesktopStatus } from "../../types/agui";
+import type { AppConfigSummary, DesktopStatus } from "../../types/agui";
 import type { SettingsPayload } from "../../types/settings";
 import { FeishuSettingsCard } from "../settings/FeishuSettingsCard";
 import { LlmSettingsCard } from "../settings/LlmSettingsCard";
+import { MailAccountsSettingsCard } from "../settings/MailAccountsSettingsCard";
 import { ProfileSettingsCard } from "../settings/ProfileSettingsCard";
 
 const EMPTY_SETTINGS: SettingsPayload = {
@@ -23,6 +32,7 @@ const EMPTY_SETTINGS: SettingsPayload = {
     userOpenId: "",
     tokenExpiresAt: null,
   },
+  mailAccounts: [],
   llm: {
     apiBase: "",
     model: "",
@@ -36,11 +46,61 @@ const EMPTY_SETTINGS: SettingsPayload = {
 };
 
 type ConnectionIssue = "none" | "outdated" | "offline";
+type SettingsTab = "connections" | "engine" | "profile";
+
+function buildSettingsNavItems(
+  activeStatus: DesktopStatus | null,
+  settings: SettingsPayload,
+): { key: SettingsTab; label: string; sub: string; ready: boolean; icon: typeof Mail }[] {
+  const profileReady = Boolean(
+    settings.profile.name.trim() && settings.profile.name.trim() !== "张三",
+  );
+  const connSub = !activeStatus?.hasFeishuMail
+    ? "未连接"
+    : activeStatus.hasFeishuApproval
+      ? "邮箱与审批已就绪"
+      : "邮箱已连接";
+  return [
+    {
+      key: "connections",
+      label: "飞书与收票邮箱",
+      sub: connSub,
+      ready: Boolean(activeStatus?.hasFeishuMail),
+      icon: Mail,
+    },
+    {
+      key: "engine",
+      label: "大模型配置",
+      sub: activeStatus?.hasLlm ? settings.llm.model || "已连接" : "待配置模型",
+      ready: Boolean(activeStatus?.hasLlm),
+      icon: Cpu,
+    },
+    {
+      key: "profile",
+      label: "个人与开票抬头",
+      sub: profileReady ? settings.profile.name : "待完善档案",
+      ready: profileReady,
+      icon: Building2,
+    },
+  ];
+}
+
+function toAppConfigSummary(payload: SettingsPayload): AppConfigSummary {
+  return {
+    profile: { ...payload.profile },
+    company: {
+      buyer_name: payload.company.buyerName,
+      buyer_tax_id: payload.company.buyerTaxId,
+    },
+    allowed_download_domains: [...payload.allowedDownloadDomains],
+  };
+}
 
 export function SettingsView() {
-  const { desktopStatus, memories, hydrateFromBackend, setDesktopStatus, setActiveNav } =
+  const { desktopStatus, memories, hydrateFromBackend, setConfig, setDesktopStatus, setActiveNav } =
     useWorkbenchStore();
   const [settings, setSettings] = useState<SettingsPayload>(EMPTY_SETTINGS);
+  const [activeTab, setActiveTab] = useState<SettingsTab>("connections");
   const [issue, setIssue] = useState<ConnectionIssue>("none");
   const [notice, setNotice] = useState<{ kind: "success" | "error"; text: string } | null>(null);
 
@@ -48,6 +108,7 @@ export function SettingsView() {
     try {
       const data = await fetchSettings();
       setSettings(data);
+      setConfig(toAppConfigSummary(data));
       setDesktopStatus(data.status);
       setIssue("none");
     } catch (err) {
@@ -57,11 +118,17 @@ export function SettingsView() {
         setIssue("offline");
       }
     }
-  }, [setDesktopStatus]);
+  }, [setConfig, setDesktopStatus]);
 
   useEffect(() => {
     void loadSettings();
   }, [loadSettings]);
+
+  useEffect(() => {
+    if (!notice || notice.kind !== "success") return;
+    const timer = window.setTimeout(() => setNotice(null), 2800);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
 
   const showNotice = useCallback((kind: "success" | "error", text: string) => {
     setNotice({ kind, text });
@@ -71,6 +138,7 @@ export function SettingsView() {
     (next: SettingsPayload) => {
       const wasLlmReady = Boolean(desktopStatus?.hasLlm || settings.status.hasLlm);
       setSettings(next);
+      setConfig(toAppConfigSummary(next));
       setDesktopStatus(next.status);
       setIssue("none");
       // 首次接好大模型且尚未建立报销习惯时，主动引导进入习惯对话访谈
@@ -87,6 +155,7 @@ export function SettingsView() {
       desktopStatus?.hasLlm,
       memories.length,
       setActiveNav,
+      setConfig,
       setDesktopStatus,
       settings.status.hasLlm,
     ],
@@ -109,99 +178,158 @@ export function SettingsView() {
 
   const disabled = issue !== "none";
   const activeStatus = disabled ? desktopStatus : settings.status;
+  const navItems = buildSettingsNavItems(activeStatus, settings);
 
   return (
-    <div className="apple-enter mx-auto flex h-full max-w-3xl flex-col gap-3.5 overflow-y-auto pb-6">
-      {issue !== "none" && (
-        <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#b25000]/20 bg-[#fff8f0] px-4 py-2.5 text-[12px] text-[#b25000]">
-          <div className="flex items-center gap-2">
-            <AlertCircle className="h-4 w-4 shrink-0" />
-            <span>
-              {issue === "outdated"
-                ? "本地服务正在运行旧版本，暂不支持在线保存设置。请重启本地服务后点击右侧刷新。"
-                : "尚未连接到本地服务，设置项暂为只读模式。启动本地服务后点击右侧刷新。"}
-            </span>
+    <div className="apple-enter mx-auto flex h-full w-full max-w-5xl gap-4 overflow-hidden px-1 pb-2">
+      <aside className="apple-surface flex w-[224px] shrink-0 flex-col gap-1 self-start rounded-[20px] p-2.5">
+        <div className="px-2.5 py-1.5 text-[11px] font-semibold tracking-[0.02em] text-[#86868b]">
+          系统设置
+        </div>
+        {navItems.map((item) => {
+          const Icon = item.icon;
+          const active = activeTab === item.key;
+          return (
+            <button
+              key={item.key}
+              type="button"
+              onClick={() => {
+                setActiveTab(item.key);
+                setNotice(null);
+              }}
+              className={`apple-ease flex items-center gap-2.5 rounded-[14px] px-3 py-2.5 text-left ${
+                active ? "bg-[#0071e3]/10 text-[#0071e3]" : "text-[#1d1d1f] hover:bg-black/[0.04]"
+              }`}
+            >
+              <span
+                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${
+                  active ? "bg-[#0071e3] text-white" : "bg-[#f5f5f7] text-[#6e6e73]"
+                }`}
+              >
+                <Icon className="h-4 w-4" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-1">
+                  <span className="truncate text-[12.5px] font-semibold">{item.label}</span>
+                  <span
+                    className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                      item.ready ? "bg-[#34c759]" : "bg-[#ff9500]"
+                    }`}
+                  />
+                </div>
+                <div className="truncate text-[11px] text-[#86868b]">{item.sub}</div>
+              </div>
+            </button>
+          );
+        })}
+      </aside>
+
+      <div className="flex min-w-0 flex-1 flex-col gap-3.5 overflow-y-auto pr-1 pb-6">
+        {issue !== "none" && (
+          <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#b25000]/20 bg-[#fff8f0] px-4 py-2.5 text-[12px] text-[#b25000]">
+            <div className="flex items-center gap-2">
+              <AlertCircle className="h-4 w-4 shrink-0" />
+              <span>
+                {issue === "outdated"
+                  ? "本地服务正在运行旧版本，暂不支持在线保存设置。请重启本地服务后点击右侧刷新。"
+                  : "尚未连接到本地服务，设置项暂为只读模式。启动本地服务后点击右侧刷新。"}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={handleRefresh}
+              className="shrink-0 rounded-full border border-[#b25000]/25 bg-white px-2.5 py-1 text-[11px] font-medium text-[#b25000] hover:bg-[#fff3e6]"
+            >
+              重新检测
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={handleRefresh}
-            className="shrink-0 rounded-full border border-[#b25000]/25 bg-white px-2.5 py-1 text-[11px] font-medium text-[#b25000] hover:bg-[#fff3e6]"
+        )}
+
+        {notice && (
+          <div
+            className={`flex items-center gap-2 rounded-2xl px-4 py-2.5 text-[12px] ${
+              notice.kind === "success"
+                ? "border border-[#1d7a36]/20 bg-[#f0faf3] text-[#1d7a36]"
+                : "border border-[#d70015]/20 bg-[#fff2f2] text-[#d70015]"
+            }`}
           >
-            重新检测
-          </button>
-        </div>
-      )}
-
-      {notice && (
-        <div
-          className={`flex items-center gap-2 rounded-2xl px-4 py-2.5 text-[12px] ${
-            notice.kind === "success"
-              ? "border border-[#1d7a36]/20 bg-[#f0faf3] text-[#1d7a36]"
-              : "border border-[#d70015]/20 bg-[#fff2f2] text-[#d70015]"
-          }`}
-        >
-          {notice.kind === "success" ? (
-            <CheckCircle2 className="h-4 w-4 shrink-0" />
-          ) : (
-            <AlertCircle className="h-4 w-4 shrink-0" />
-          )}
-          <span>{notice.text}</span>
-        </div>
-      )}
-
-      {activeStatus?.hasLlm && memories.length === 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#0071e3]/20 bg-[#f4f8ff] px-4 py-3 text-[12.5px]">
-          <div className="flex items-center gap-2 text-[#1d1d1f]">
-            <Sparkles className="h-4 w-4 shrink-0 text-[#0071e3]" />
-            <span>
-              智能引擎已就绪，建议先配置常驻城市、出差项目与加班交通口径，后续核验将自动适用。
-            </span>
+            {notice.kind === "success" ? (
+              <CheckCircle2 className="h-4 w-4 shrink-0" />
+            ) : (
+              <AlertCircle className="h-4 w-4 shrink-0" />
+            )}
+            <span>{notice.text}</span>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              try {
-                window.sessionStorage.setItem("habit_just_onboarded", "1");
-              } catch {
-                // ignore
-              }
-              setActiveNav("memory");
-            }}
-            className="apple-ease inline-flex shrink-0 items-center gap-1 rounded-full bg-[#0071e3] px-3.5 py-1.5 text-[11.5px] font-medium text-white hover:bg-[#0077ed]"
-          >
-            配置报销规则
-            <ArrowRight className="h-3.5 w-3.5" />
-          </button>
-        </div>
-      )}
+        )}
 
-      <FeishuSettingsCard
-        status={activeStatus}
-        feishu={settings.feishu}
-        disabled={disabled}
-        onUpdated={handleUpdated}
-        onStatusChanged={handleStatusChanged}
-        onNotice={showNotice}
-      />
+        {activeStatus?.hasLlm && memories.length === 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#0071e3]/20 bg-[#f4f8ff] px-4 py-3 text-[12.5px]">
+            <div className="flex items-center gap-2 text-[#1d1d1f]">
+              <Sparkles className="h-4 w-4 shrink-0 text-[#0071e3]" />
+              <span>
+                智能引擎已就绪，建议先配置常驻城市、出差项目与加班交通口径，后续核验将自动适用。
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                try {
+                  window.sessionStorage.setItem("habit_just_onboarded", "1");
+                } catch {
+                  // ignore
+                }
+                setActiveNav("memory");
+              }}
+              className="apple-ease inline-flex shrink-0 items-center gap-1 rounded-full bg-[#0071e3] px-3.5 py-1.5 text-[11.5px] font-medium text-white hover:bg-[#0077ed]"
+            >
+              配置报销习惯
+              <ArrowRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
 
-      <LlmSettingsCard
-        status={activeStatus}
-        llm={settings.llm}
-        disabled={disabled}
-        onRefresh={handleRefresh}
-        onUpdated={handleUpdated}
-        onNotice={showNotice}
-      />
+        {activeTab === "connections" && (
+          <>
+            <FeishuSettingsCard
+              status={activeStatus}
+              feishu={settings.feishu}
+              disabled={disabled}
+              onUpdated={handleUpdated}
+              onStatusChanged={handleStatusChanged}
+              onNotice={showNotice}
+            />
+            <MailAccountsSettingsCard
+              accounts={settings.mailAccounts ?? []}
+              disabled={disabled}
+              onUpdated={handleUpdated}
+              onNotice={showNotice}
+            />
+          </>
+        )}
 
-      <ProfileSettingsCard
-        profile={settings.profile}
-        company={settings.company}
-        allowedDownloadDomains={settings.allowedDownloadDomains}
-        defaultAllowedDownloadDomains={settings.defaultAllowedDownloadDomains}
-        disabled={disabled}
-        onUpdated={handleUpdated}
-        onNotice={showNotice}
-      />
+        {activeTab === "engine" && (
+          <LlmSettingsCard
+            status={activeStatus}
+            llm={settings.llm}
+            disabled={disabled}
+            onRefresh={handleRefresh}
+            onUpdated={handleUpdated}
+            onNotice={showNotice}
+          />
+        )}
+
+        {activeTab === "profile" && (
+          <ProfileSettingsCard
+            profile={settings.profile}
+            company={settings.company}
+            allowedDownloadDomains={settings.allowedDownloadDomains}
+            defaultAllowedDownloadDomains={settings.defaultAllowedDownloadDomains}
+            disabled={disabled}
+            onUpdated={handleUpdated}
+            onNotice={showNotice}
+          />
+        )}
+      </div>
     </div>
   );
 }

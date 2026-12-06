@@ -26,6 +26,8 @@ pub struct SessionSummaryDto {
     pub title: String,
     pub status: String,
     pub updated_at: DateTime<Utc>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub settled_at: Option<String>,
     pub invoice_count: usize,
     pub confirmed_count: usize,
     pub submitted_count: usize,
@@ -177,6 +179,7 @@ pub fn snapshot_sessions(ledger: &Arc<Mutex<Ledger>>) -> Vec<SessionSummaryDto> 
                     title: s.title,
                     status: s.status,
                     updated_at: s.updated_at,
+                    settled_at: s.settled_at.map(|dt| dt.format("%Y-%m-%d").to_string()),
                     invoice_count: s.invoice_count,
                     confirmed_count: s.confirmed_count,
                     submitted_count: s.submitted_count,
@@ -273,6 +276,35 @@ pub fn snapshot_reimbursed_ledger(ledger: &Arc<Mutex<Ledger>>) -> Vec<Reimbursed
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct SettleSessionRequest {
+    pub thread_id: String,
+    pub settled: bool,
+}
+
+pub async fn post_settle_session(
+    State(state): State<ServerState>,
+    Json(req): Json<SettleSessionRequest>,
+) -> Result<Json<Value>, StatusCode> {
+    let ok = state
+        .ledger
+        .lock()
+        .ok()
+        .and_then(|g| {
+            g.set_workbench_session_settled(&req.thread_id, req.settled, Utc::now())
+                .ok()
+        })
+        .unwrap_or(false);
+    if !ok {
+        return Err(StatusCode::NOT_FOUND);
+    }
+    Ok(Json(json!({
+        "ok": true,
+        "sessions": snapshot_sessions(&state.ledger),
+    })))
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct DeleteSessionRequest {
     pub thread_id: String,
 }
@@ -311,7 +343,7 @@ pub async fn post_delete_session(
             let memories = snapshot_memories(&state.ledger);
             let status = state.current_status();
             let caps = PromptCapabilities {
-                has_feishu_mail: status.has_feishu_mail,
+                has_feishu_mail: status.has_mail_source,
                 has_feishu_approval: status.has_feishu_approval,
             };
             let session = AgentSession::new(

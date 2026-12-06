@@ -1,6 +1,7 @@
 pub mod action_tools;
 pub mod approval_history_tools;
 pub mod config_tools;
+pub mod feishu_auth;
 pub mod file_tools;
 pub mod fx_tools;
 pub mod habit_tools;
@@ -29,7 +30,7 @@ use file_tools::{InspectFileTool, RenderPrintPacketTool};
 use fx_tools::FxConvertTool;
 use ingest_tools::{FetchUrlTool, LedgerUpsertTool};
 use ledger_tools::{DedupCheckTool, LedgerQueryTool, MemorySaveTool};
-use mail_tools::{MailReadTool, MailSearchTool};
+use mail_tools::{MailListAccountsTool, MailReadTool, MailSearchTool};
 use ocr_tools::OcrImageTool;
 use search_tools::WebSearchTool;
 use skill_tools::{LoadSkillTool, RunSkillScriptTool};
@@ -75,8 +76,7 @@ pub fn register_builtin_tools(
     ))));
 
     if let Some(src) = mail_source {
-        registry.register(Arc::new(MailSearchTool::new(Arc::clone(&src))));
-        registry.register(Arc::new(MailReadTool::new(src)));
+        register_mail_sources(registry, vec![src]);
     }
     if let Some(provider) = approval_provider {
         registry.register(Arc::new(ApprovalHistorySyncTool::new(
@@ -88,6 +88,16 @@ pub fn register_builtin_tools(
         ))));
         registry.register(Arc::new(ApprovalSubmitTool::new(ledger, provider)));
     }
+}
+
+/// 注册多邮箱来源工具（支持飞书企业邮箱 + 多个 IMAP/POP3 邮箱聚合检索与自动路由）
+pub fn register_mail_sources(registry: &mut ToolRegistry, sources: Vec<Arc<dyn InvoiceSource>>) {
+    if sources.is_empty() {
+        return;
+    }
+    registry.register(Arc::new(MailListAccountsTool::new(sources.clone())));
+    registry.register(Arc::new(MailSearchTool::new_multi(sources.clone())));
+    registry.register(Arc::new(MailReadTool::new_multi(sources)));
 }
 
 /// 仅在当前模型不支持多模态识图时挂载本地 OCR 兜底：

@@ -1,5 +1,34 @@
 import type { DesktopStatus } from "./agui";
 
+export type MailProtocol = "imap" | "pop3";
+
+export interface MailAccountSettings {
+  id: string;
+  label: string;
+  protocol: MailProtocol;
+  host: string;
+  port: number;
+  useTls: boolean;
+  username: string;
+  hasPassword: boolean;
+  passwordMasked: string;
+  defaultFolder?: string | null;
+  enabled: boolean;
+}
+
+export interface MailAccountUpdate {
+  id: string;
+  label: string;
+  protocol: MailProtocol;
+  host: string;
+  port: number;
+  useTls: boolean;
+  username: string;
+  password?: string;
+  defaultFolder?: string | null;
+  enabled: boolean;
+}
+
 export interface FeishuSettings {
   appId: string;
   hasAppSecret: boolean;
@@ -30,6 +59,7 @@ export interface CompanySettings {
 export interface SettingsPayload {
   status: DesktopStatus;
   feishu: FeishuSettings;
+  mailAccounts: MailAccountSettings[];
   llm: LlmSettings;
   profile: ProfileSettings;
   company: CompanySettings;
@@ -44,6 +74,7 @@ export interface UpdateSettingsRequest {
     approvalCode?: string;
     userOpenId?: string;
   };
+  mailAccounts?: MailAccountUpdate[];
   llm?: {
     apiBase?: string;
     model?: string;

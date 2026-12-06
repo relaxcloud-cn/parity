@@ -1,0 +1,24 @@
+[package]
+name = "invoice-connector-mail"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+invoice-core = { workspace = true }
+invoice-ingest = { workspace = true }
+anyhow = { workspace = true }
+async-trait = { workspace = true }
+chrono = { workspace = true }
+mail-parser = "0.11"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+rustls-pki-types = "1"
+serde = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true }
+tokio-rustls = "0.26"
+tracing = { workspace = true }
+webpki-roots = "1"
+
+[lints]
+workspace = true

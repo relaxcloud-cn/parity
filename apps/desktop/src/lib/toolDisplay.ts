@@ -3,7 +3,8 @@ import type { TimelineItem } from "../types/agui";
 export type ToolTimelineItem = Extract<TimelineItem, { kind: "tool" }>;
 
 export const TOOL_LABELS: Record<string, string> = {
-  mail_search: "检索企业邮箱",
+  mail_list_accounts: "查看已连接邮箱",
+  mail_search: "检索邮箱发票",
   mail_read: "读取邮件与附件",
   dedup_check: "核验重复报销记录",
   fx_convert: "查询实时汇率并折算",

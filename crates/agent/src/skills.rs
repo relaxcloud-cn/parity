@@ -262,11 +262,11 @@ fn build_rules_section(caps: PromptCapabilities) -> String {
     );
     if caps.has_feishu_mail {
         rules.push_str(
-            "8. 企业邮箱已连接：仅当用户明确要求同步或检索企业邮箱发票时才调用 `mail_search` / `mail_read`；处理本地上传文件、图片或普通问答时不要调用。\n",
+            "8. 企业邮箱已连接（含已配置的通用 IMAP/POP3 邮箱）：仅当用户明确要求同步或检索邮箱发票时才调用 `mail_list_accounts` / `mail_search` / `mail_read`；检索邮件时务必按业务周期传入合理的 `received_after`（宽搜严滤以覆盖跨月补开发票）；处理本地上传文件、图片或普通问答时不要调用。\n",
         );
     } else {
         rules.push_str(
-            "8. 当前未连接企业邮箱（未挂载邮箱检索工具）：专注于本地上传票据/图片核验与普通问答；仅当用户明确要求同步或检索企业邮箱时，调用 `show_card` 发射 `feishu_auth` 卡片（payload 含 `failedTool: \"mail_search\"`, `scopeLabel: \"同步企业邮箱发票\"`, `notConnected: true`, `autoStartQr: true`）引导用户扫码连接，授权完成后系统会自动将邮箱检索工具挂载到当前会话并继续。\n",
+            "8. 当前未连接企业邮箱或通用邮箱（未挂载邮箱检索工具）：专注于本地上传票据/图片核验与普通问答；仅当用户明确要求同步或检索邮箱时，如用户使用飞书邮箱可调用 `show_card` 发射 `feishu_auth` 卡片（payload 含 `failedTool: \"mail_search\"`, `scopeLabel: \"同步企业邮箱发票\"`, `notConnected: true`, `autoStartQr: true`）引导扫码连接，也可提示用户在设置中配置 IMAP/POP3 通用邮箱。\n",
         );
     }
     if !caps.has_feishu_approval {

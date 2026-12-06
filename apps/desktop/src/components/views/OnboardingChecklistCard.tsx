@@ -39,7 +39,7 @@ export function OnboardingChecklistCard() {
   const steps: StepItem[] = [
     {
       key: "llm",
-      title: "接入智能核验引擎",
+      title: "完成大模型配置",
       desc: llmReady
         ? `已就绪${desktopStatus.llmModel ? `（${desktopStatus.llmModel}）` : ""}`
         : "支持自动识别本地模型服务或配置兼容接口密钥",

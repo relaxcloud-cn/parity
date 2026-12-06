@@ -5,6 +5,7 @@ members = [
     "crates/agent",
     "crates/ingest",
     "crates/connector-feishu",
+    "crates/connector-mail",
     "crates/export",
     "apps/cli",
 ]
@@ -43,6 +44,7 @@ invoice-core = { path = "crates/core" }
 invoice-agent = { path = "crates/agent" }
 invoice-ingest = { path = "crates/ingest" }
 invoice-connector-feishu = { path = "crates/connector-feishu" }
+invoice-connector-mail = { path = "crates/connector-mail" }
 invoice-export = { path = "crates/export" }
 
 [workspace.lints.rust]

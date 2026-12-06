@@ -1,4 +1,5 @@
 mod feishu_cli;
+mod mail_accounts_store;
 mod settings_store;
 mod web;
 
@@ -17,7 +18,9 @@ use invoice_agent::skills::{
 };
 use invoice_agent::telemetry::TelemetrySink;
 use invoice_agent::tool::ToolRegistry;
-use invoice_agent::tools::{register_builtin_tools, register_ocr_fallback_tools};
+use invoice_agent::tools::{
+    register_builtin_tools, register_mail_sources, register_ocr_fallback_tools,
+};
 use invoice_agent::truncate::ArtifactStore;
 use invoice_core::db::Ledger;
 use invoice_core::model::{
@@ -176,9 +179,18 @@ async fn run_agent(
         .unwrap_or_else(|| "https://api.openai.com/v1".to_string());
     let model = env_or_dotenv(dotenv, "OPENAI_MODEL").unwrap_or_else(|| "gpt-4o-mini".to_string());
 
-    let (mail_src, appr_prov) = build_feishu_connectors(dotenv, &cli.feishu_token, cfg);
+    let (feishu_mail, appr_prov) = build_feishu_connectors(dotenv, &cli.feishu_token, cfg);
+    let mut mail_sources = Vec::new();
+    if let Some(src) = feishu_mail {
+        mail_sources.push(src);
+    }
+    let mail_path = mail_accounts_store::mail_accounts_path_from(&cli.feishu_token);
+    mail_sources.extend(mail_accounts_store::build_generic_mail_sources(
+        &mail_path, cfg,
+    ));
+
     let caps = PromptCapabilities {
-        has_feishu_mail: mail_src.is_some(),
+        has_feishu_mail: !mail_sources.is_empty(),
         has_feishu_approval: appr_prov.is_some(),
     };
     let vision_support = invoice_agent::vision::parse_vision_override(
@@ -194,7 +206,8 @@ async fn run_agent(
         .with_vision_support(vision_support),
     );
     let mut registry = ToolRegistry::new();
-    register_builtin_tools(&mut registry, ledger, cfg, output_dir, mail_src, appr_prov);
+    register_builtin_tools(&mut registry, ledger, cfg, output_dir, None, appr_prov);
+    register_mail_sources(&mut registry, mail_sources);
     if vision_support == invoice_agent::vision::VisionSupport::Unsupported {
         let ocr = Arc::new(invoice_ingest::ocr::RapidOcrEngine::new("data/models/ocr"));
         register_ocr_fallback_tools(&mut registry, cfg, ocr);

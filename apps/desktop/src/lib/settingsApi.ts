@@ -4,6 +4,7 @@ import type {
   FeishuAuthPollResponse,
   FeishuAuthStartResponse,
   LlmDiscoverResponse,
+  MailAccountUpdate,
   SettingsPayload,
   UpdateSettingsRequest,
 } from "../types/settings";
@@ -49,6 +50,17 @@ export async function updateSettings(req: UpdateSettingsRequest): Promise<Settin
     body: JSON.stringify(req),
   });
   return parseJsonOrThrow<SettingsPayload>(res);
+}
+
+export async function testMailAccount(
+  account: MailAccountUpdate,
+): Promise<{ ok: boolean; message: string }> {
+  const res = await fetch("/api/mail/test", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(account),
+  });
+  return parseJsonOrThrow<{ ok: boolean; message: string }>(res);
 }
 
 export async function startFeishuQrAuth(creds?: {

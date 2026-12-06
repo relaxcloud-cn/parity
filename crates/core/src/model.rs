@@ -326,10 +326,106 @@ pub struct MailDetail {
     pub extracted_links: Vec<String>,
 }
 
+/// 通用邮箱接入协议（IMAP 推荐，POP3 可选兼容）
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum MailProtocol {
+    Imap,
+    Pop3,
+}
+
+impl MailProtocol {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Imap => "imap",
+            Self::Pop3 => "pop3",
+        }
+    }
+
+    pub const fn default_port(self, use_tls: bool) -> u16 {
+        match (self, use_tls) {
+            (Self::Imap, true) => 993,
+            (Self::Imap, false) => 143,
+            (Self::Pop3, true) => 995,
+            (Self::Pop3, false) => 110,
+        }
+    }
+}
+
+/// 单个通用邮箱账户配置（IMAP / POP3，本地安全存储）
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MailAccountConfig {
+    pub id: String,
+    pub label: String,
+    pub protocol: MailProtocol,
+    pub host: String,
+    pub port: u16,
+    #[serde(default = "default_true")]
+    pub use_tls: bool,
+    pub username: String,
+    #[serde(default)]
+    pub password: String,
+    #[serde(default)]
+    pub default_folder: Option<String>,
+    #[serde(default = "default_true")]
+    pub enabled: bool,
+}
+
+const fn default_true() -> bool {
+    true
+}
+
+/// 邮箱连接器元数据（供 Agent 识别多邮箱能力与文件夹支持）
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MailSourceMeta {
+    pub account_id: String,
+    pub label: String,
+    pub provider: String,
+    pub supports_folders: bool,
+    pub default_folder: Option<String>,
+}
+
 /// Agent-Native 发票来源连接器 Trait：支持按时间段/文件夹/关键词自由检索与按需拉取
 #[async_trait::async_trait]
 pub trait InvoiceSource: Send + Sync {
     fn name(&self) -> &'static str;
+
+    fn account_id(&self) -> String {
+        self.name().to_string()
+    }
+
+    fn label(&self) -> String {
+        self.name().to_string()
+    }
+
+    fn provider(&self) -> &'static str {
+        if self.name().contains("feishu") {
+            "feishu"
+        } else {
+            self.name()
+        }
+    }
+
+    fn supports_folders(&self) -> bool {
+        true
+    }
+
+    fn default_folder(&self) -> Option<String> {
+        None
+    }
+
+    fn meta(&self) -> MailSourceMeta {
+        MailSourceMeta {
+            account_id: self.account_id(),
+            label: self.label(),
+            provider: self.provider().to_string(),
+            supports_folders: self.supports_folders(),
+            default_folder: self.default_folder(),
+        }
+    }
+
     async fn search_messages(&self, query: &MailSearchQuery) -> anyhow::Result<Vec<MailSummary>>;
     async fn read_message(&self, message_id: &str) -> anyhow::Result<MailDetail>;
 }

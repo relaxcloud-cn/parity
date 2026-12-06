@@ -205,6 +205,18 @@ impl InvoiceSource for FeishuMailSource {
         "feishu_mail"
     }
 
+    fn account_id(&self) -> String {
+        "feishu".to_string()
+    }
+
+    fn label(&self) -> String {
+        "飞书企业邮箱".to_string()
+    }
+
+    fn provider(&self) -> &'static str {
+        "feishu"
+    }
+
     async fn search_messages(&self, query: &MailSearchQuery) -> anyhow::Result<Vec<MailSummary>> {
         let token = self.auth.valid_access_token(Utc::now()).await?;
         let folder_id = match &query.folder {

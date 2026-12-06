@@ -98,6 +98,7 @@ impl ServerState {
             |_| DesktopStatus {
                 has_llm: false,
                 has_feishu_mail: false,
+                has_mail_source: false,
                 has_feishu_approval: false,
                 db_path: self.db_path_str.clone(),
                 llm_model: String::new(),
@@ -124,7 +125,7 @@ impl ServerState {
         let memories = snapshot_memories(&self.ledger);
         let status = self.current_status();
         let caps = PromptCapabilities {
-            has_feishu_mail: status.has_feishu_mail,
+            has_feishu_mail: status.has_mail_source,
             has_feishu_approval: status.has_feishu_approval,
         };
         build_progressive_system_prompt_with_caps(&memories, &self.skill_catalog, caps)

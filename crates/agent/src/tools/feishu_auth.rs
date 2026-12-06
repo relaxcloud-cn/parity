@@ -1,0 +1,76 @@
+use serde_json::json;
+
+use crate::agui::{AgUiCard, CardType};
+
+const FEISHU_AUTH_ERROR_MARKERS: &[&str] = &[
+    "20064",
+    "20063",
+    "20026",
+    "20027",
+    "20003",
+    "20004",
+    "20005",
+    "99991663",
+    "99991668",
+    "99991671",
+    "99991672",
+    "99991677",
+    "401",
+    "403",
+    "unauthorized",
+    "not authenticated",
+    "access_denied",
+    "invalid_grant",
+    "token",
+    "permission",
+    "未授权",
+    "未连接",
+    "过期",
+];
+
+pub(crate) fn is_feishu_auth_error(msg: &str) -> bool {
+    let lower = msg.to_ascii_lowercase();
+    FEISHU_AUTH_ERROR_MARKERS
+        .iter()
+        .any(|marker| lower.contains(marker))
+}
+
+fn extract_error_code(msg: &str) -> Option<String> {
+    let marker = "code ";
+    let idx = msg.find(marker)?;
+    let rest = &msg[idx + marker.len()..];
+    let digits: String = rest.chars().take_while(char::is_ascii_digit).collect();
+    if digits.is_empty() {
+        None
+    } else {
+        Some(digits)
+    }
+}
+
+pub(crate) fn build_feishu_auth_card(
+    tool_call_id: &str,
+    failed_tool: &str,
+    scope_label: &str,
+    reason: &str,
+    not_connected: bool,
+) -> AgUiCard {
+    let title = if not_connected {
+        format!("连接飞书以{scope_label}")
+    } else {
+        format!("飞书授权已失效，请扫码重新连接以{scope_label}")
+    };
+    AgUiCard {
+        card_id: format!("card_feishu_auth_{tool_call_id}"),
+        tool_call_id: tool_call_id.to_string(),
+        card_type: CardType::FeishuAuth,
+        title,
+        payload: json!({
+            "failedTool": failed_tool,
+            "scopeLabel": scope_label,
+            "reason": reason,
+            "errorCode": extract_error_code(reason),
+            "notConnected": not_connected,
+            "autoStartQr": true,
+        }),
+    }
+}

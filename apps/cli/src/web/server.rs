@@ -24,7 +24,8 @@ use serde_json::Value;
 use crate::settings_store::DesktopStatus;
 use crate::web::batch::{
     ReimbursedRecordDto, SessionSummaryDto, post_delete_session, post_fx_convert,
-    post_rename_session, snapshot_batch_invoices, snapshot_reimbursed_ledger, snapshot_sessions,
+    post_rename_session, post_settle_session, snapshot_batch_invoices, snapshot_reimbursed_ledger,
+    snapshot_sessions,
 };
 use crate::web::feishu_approvals::{
     post_preview_feishu_approval, post_submit_feishu_approval, post_sync_feishu_approvals,
@@ -50,8 +51,8 @@ use crate::web::session::{
     resolve_artifact_path, seed_onboarding_timeline, snapshot_memories,
 };
 use crate::web::settings_api::{
-    disconnect_feishu, get_feishu_approval_templates, get_settings, poll_feishu_auth, put_settings,
-    start_feishu_auth,
+    disconnect_feishu, get_feishu_approval_templates, get_settings, poll_feishu_auth,
+    post_test_mail_account, put_settings, start_feishu_auth,
 };
 pub use crate::web::state::{ActiveSessionState, ServerState, WebServerConfig};
 use crate::web::stream::{
@@ -132,7 +133,7 @@ async fn post_new_session(
     let cfg = state.current_cfg();
     let status = state.current_status();
     let caps = PromptCapabilities {
-        has_feishu_mail: status.has_feishu_mail,
+        has_feishu_mail: status.has_mail_source,
         has_feishu_approval: status.has_feishu_approval,
     };
     let mut session = AgentSession::new(
@@ -306,7 +307,7 @@ pub async fn run_web_server(
         Arc::clone(&ocr_engine),
     );
     let caps = PromptCapabilities {
-        has_feishu_mail: status.has_feishu_mail,
+        has_feishu_mail: status.has_mail_source,
         has_feishu_approval: status.has_feishu_approval,
     };
     let active = load_or_init_active_session(&ledger, cfg, &memories, &skill_catalog, caps);
@@ -350,6 +351,7 @@ fn build_router(state: ServerState) -> Router {
         .route("/api/sessions", post(post_new_session))
         .route("/api/sessions/select", post(post_select_session))
         .route("/api/sessions/rename", post(post_rename_session))
+        .route("/api/sessions/settle", post(post_settle_session))
         .route("/api/sessions/delete", post(post_delete_session))
         .route("/api/sessions/{thread_id}/stream", get(get_session_stream))
         .route("/api/turn", post(post_turn))
@@ -379,6 +381,7 @@ fn build_router(state: ServerState) -> Router {
         )
         .route("/api/artifacts/{*path}", get(get_artifact))
         .route("/api/settings", get(get_settings).put(put_settings))
+        .route("/api/mail/test", post(post_test_mail_account))
         .route("/api/llm/discover", get(get_llm_discover))
         .route("/api/llm/models", post(post_llm_models))
         .route("/api/feishu/auth/start", post(start_feishu_auth))

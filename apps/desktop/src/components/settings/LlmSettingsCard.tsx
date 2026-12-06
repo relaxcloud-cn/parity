@@ -54,7 +54,7 @@ export function LlmSettingsCard({
       setApiKey("");
       setShowConfig(false);
       onUpdated(next);
-      onNotice("success", "智能核验引擎配置已保存并立即生效");
+      onNotice("success", "大模型配置已保存并立即生效");
     } catch (err) {
       onNotice("error", err instanceof Error ? err.message : "保存引擎配置失败");
     } finally {
@@ -86,7 +86,7 @@ export function LlmSettingsCard({
       <div className="flex items-center justify-between gap-2">
         <span className="flex items-center gap-2 text-[13.5px] font-semibold text-[#1d1d1f]">
           <Cpu className="h-4 w-4 text-[#5856d6]" />
-          智能核验引擎与本地台账
+          大模型配置与本地存储
         </span>
         <button
           type="button"
@@ -100,7 +100,7 @@ export function LlmSettingsCard({
 
       <div className="mt-3.5 divide-y divide-black/[0.05] rounded-2xl bg-[#f5f5f7]/75 px-4 text-[12px]">
         <div className="flex items-center justify-between py-2.5">
-          <span className="text-[#6e6e73]">智能核验引擎</span>
+          <span className="text-[#6e6e73]">大模型状态</span>
           <span className="inline-flex items-center gap-2">
             {ready && llm.model && (
               <span className="rounded-md bg-white px-2 py-0.5 text-[11px] text-[#6e6e73] ring-1 ring-black/[0.06]">
@@ -108,7 +108,7 @@ export function LlmSettingsCard({
               </span>
             )}
             <span className={ready ? "font-medium text-[#1d7a36]" : "font-medium text-[#d70015]"}>
-              {ready ? "核验引擎就绪" : "待配置核验引擎"}
+              {ready ? "大模型已就绪" : "待配置大模型"}
             </span>
           </span>
         </div>
@@ -118,7 +118,7 @@ export function LlmSettingsCard({
             本地台账存储
           </span>
           <span className="text-[11.5px] font-medium text-[#1d1d1f]">
-            {status ? "已启用本地持久化" : "未连接本地服务"}
+            {status ? "本机安全存储已就绪" : "未连接本机服务"}
           </span>
         </div>
       </div>

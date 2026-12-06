@@ -12,7 +12,32 @@ export function StudioDeliveryBar({
   const [marking, setMarking] = useState(false);
 
   const ready = invoices.filter((i) => i.status === "confirmed");
-  if (ready.length === 0) return null;
+  const submittedCount = invoices.filter((i) => i.status === "submitted").length;
+  const pendingCount = invoices.filter(
+    (i) =>
+      i.status === "pending" || i.status === "needs_input" || i.status === "duplicate_suspected",
+  ).length;
+
+  if (ready.length === 0) {
+    if (invoices.length === 0) return null;
+    return (
+      <div className="no-print flex items-center justify-between border-t border-black/[0.06] bg-[#fbfbfd] px-3.5 py-2.5 text-[11.5px] text-[#6e6e73]">
+        <span>
+          {pendingCount > 0
+            ? `还有 ${pendingCount} 笔待核验，确认可报销后可发起审批`
+            : `本批次 ${submittedCount} 笔票据已全部报销`}
+        </span>
+        <button
+          type="button"
+          disabled
+          className="inline-flex items-center gap-1 rounded-full bg-black/[0.06] px-2.5 py-1 text-[11px] font-medium text-[#86868b]"
+        >
+          <Send className="h-3 w-3" />
+          提交审批
+        </button>
+      </div>
+    );
+  }
 
   const totalCents = ready.reduce((sum, i) => sum + parseCents(i.amountYuan), 0);
   const hasFeishuApproval = Boolean(desktopStatus?.hasFeishuApproval);

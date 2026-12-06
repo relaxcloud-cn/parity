@@ -10,6 +10,7 @@ import {
   runAgentTurn,
   selectBackendSession,
   sendCardAction,
+  settleBackendSession,
   steerActiveTurn,
   subscribeSessionStream,
 } from "./agentBridge";
@@ -117,6 +118,27 @@ export function createSessionActions(set: StoreSet, get: StoreGet) {
         ),
       }));
       return true;
+    },
+
+    settleSession: async (threadId: string, settled: boolean) => {
+      const updated = await settleBackendSession(threadId, settled);
+      if (updated) {
+        set({ sessions: updated });
+        return true;
+      }
+      if (!isLiveBackend()) {
+        set((s) => ({
+          sessions: s.sessions.map((item) => {
+            if (item.threadId !== threadId) return item;
+            const { settledAt: _prev, ...rest } = item;
+            return settled
+              ? { ...rest, status: "settled", settledAt: new Date().toISOString().slice(0, 10) }
+              : { ...rest, status: "active" };
+          }),
+        }));
+        return true;
+      }
+      return false;
     },
 
     deleteSession: async (threadId: string) => {

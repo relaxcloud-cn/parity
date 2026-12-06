@@ -1,4 +1,4 @@
-import { ArrowRight, Check, Clock, FolderOpen, Pencil, Trash2, X } from "lucide-react";
+import { ArrowRight, Banknote, Check, Clock, FolderOpen, Pencil, Trash2, X } from "lucide-react";
 import { useState } from "react";
 import type { SessionSummary } from "../../types/agui";
 
@@ -13,6 +13,9 @@ function formatShortDate(iso: string): string {
 }
 
 function getBatchBadge(s: SessionSummary): { text: string; tone: string } {
+  if (s.settledAt) {
+    return { text: `已结清 · ${s.settledAt.slice(5)}`, tone: "bg-[#34c759]/18 text-[#1d7a36]" };
+  }
   const total = s.invoiceCount ?? 0;
   const submitted = s.submittedCount ?? 0;
   if (total === 0) {
@@ -72,15 +75,49 @@ function DeleteConfirmBox({
   );
 }
 
+function SettleToggleButton({
+  settled,
+  onClick,
+}: {
+  settled: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={(e) => {
+        e.stopPropagation();
+        onClick();
+      }}
+      className={`apple-ease inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10.5px] font-medium ${
+        settled
+          ? "bg-[#34c759]/15 text-[#1d7a36] hover:bg-black/[0.06] hover:text-[#6e6e73]"
+          : "border border-[#1d7a36]/30 bg-white text-[#1d7a36] hover:bg-[#34c759]/12"
+      }`}
+    >
+      <Banknote className="h-3 w-3" />
+      {settled ? "撤销核销" : "确认到账"}
+    </button>
+  );
+}
+
 interface BatchCardProps {
   session: SessionSummary;
   isCurrent: boolean;
   onOpen: (threadId: string) => void;
   onRename: (threadId: string, title: string) => Promise<boolean>;
+  onSettle: (threadId: string, settled: boolean) => Promise<boolean>;
   onDelete: (threadId: string) => Promise<boolean>;
 }
 
-export function BatchCard({ session, isCurrent, onOpen, onRename, onDelete }: BatchCardProps) {
+export function BatchCard({
+  session,
+  isCurrent,
+  onOpen,
+  onRename,
+  onSettle,
+  onDelete,
+}: BatchCardProps) {
   const [editing, setEditing] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -205,23 +242,35 @@ export function BatchCard({ session, isCurrent, onOpen, onRename, onDelete }: Ba
       </div>
 
       {!confirmDelete && (
-        <button
-          type="button"
-          onClick={() => onOpen(session.threadId)}
-          className="mt-4 flex w-full items-end justify-between border-t border-black/[0.05] pt-3 text-left"
-        >
-          <div className="apple-num flex items-center gap-3 text-[11.5px] text-[#6e6e73]">
-            <span>{totalCount} 张票据</span>
-            {confirmedCount > 0 && <span className="text-[#0071e3]">可报销 {confirmedCount}</span>}
-            {submittedCount > 0 && <span className="text-[#1d7a36]">已报销 {submittedCount}</span>}
+        <div className="mt-4 flex w-full items-center justify-between gap-2 border-t border-black/[0.05] pt-3">
+          <button
+            type="button"
+            onClick={() => onOpen(session.threadId)}
+            className="apple-num flex min-w-0 items-center gap-2.5 text-left text-[11.5px] text-[#6e6e73]"
+          >
+            <span>{totalCount} 张</span>
+            {confirmedCount > 0 && <span className="text-[#0071e3]">可报 {confirmedCount}</span>}
+            {submittedCount > 0 && <span className="text-[#1d7a36]">已报 {submittedCount}</span>}
+          </button>
+          <div className="flex shrink-0 items-center gap-2">
+            {(submittedCount > 0 || session.settledAt) && (
+              <SettleToggleButton
+                settled={Boolean(session.settledAt)}
+                onClick={() => void onSettle(session.threadId, !session.settledAt)}
+              />
+            )}
+            <button
+              type="button"
+              onClick={() => onOpen(session.threadId)}
+              className="flex items-center gap-1"
+            >
+              <span className="apple-num text-[14px] font-semibold text-[#1d1d1f]">
+                ¥{session.totalAmountYuan ?? "0.00"}
+              </span>
+              <ArrowRight className="h-3.5 w-3.5 text-[#86868b] transition-transform group-hover:translate-x-0.5 group-hover:text-[#0071e3]" />
+            </button>
           </div>
-          <div className="flex items-center gap-1.5">
-            <span className="apple-num text-[14px] font-semibold text-[#1d1d1f]">
-              ¥{session.totalAmountYuan ?? "0.00"}
-            </span>
-            <ArrowRight className="h-3.5 w-3.5 text-[#86868b] transition-transform group-hover:translate-x-0.5 group-hover:text-[#0071e3]" />
-          </div>
-        </button>
+        </div>
       )}
     </div>
   );

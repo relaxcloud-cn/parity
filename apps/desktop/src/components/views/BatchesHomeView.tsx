@@ -12,6 +12,7 @@ export function BatchesHomeView() {
     openBatch,
     createNewSession,
     renameSession,
+    settleSession,
     deleteSession,
     setActiveNav,
   } = useWorkbenchStore();
@@ -122,6 +123,7 @@ export function BatchesHomeView() {
             isCurrent={s.threadId === activeThreadId}
             onOpen={(id) => void openBatch(id)}
             onRename={renameSession}
+            onSettle={settleSession}
             onDelete={deleteSession}
           />
         ))}

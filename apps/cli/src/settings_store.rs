@@ -6,12 +6,18 @@ use invoice_core::model::{AppConfig, default_allowed_download_domains};
 use serde::{Deserialize, Serialize};
 
 use crate::feishu_cli::{env_or_dotenv, upsert_dotenv};
+use crate::mail_accounts_store::{
+    MailAccountDto, MailAccountUpdate, load_mail_accounts, mail_accounts_path_from,
+    save_mail_accounts_update, to_mail_account_dtos,
+};
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[allow(clippy::struct_excessive_bools)]
 pub struct DesktopStatus {
     pub has_llm: bool,
     pub has_feishu_mail: bool,
+    pub has_mail_source: bool,
     pub has_feishu_approval: bool,
     pub db_path: String,
     pub llm_model: String,
@@ -58,6 +64,7 @@ pub struct CompanySettingsDto {
 pub struct SettingsPayload {
     pub status: DesktopStatus,
     pub feishu: FeishuSettingsDto,
+    pub mail_accounts: Vec<MailAccountDto>,
     pub llm: LlmSettingsDto,
     pub profile: ProfileSettingsDto,
     pub company: CompanySettingsDto,
@@ -101,6 +108,7 @@ pub struct CompanySettingsUpdate {
 #[serde(rename_all = "camelCase")]
 pub struct UpdateSettingsRequest {
     pub feishu: Option<FeishuSettingsUpdate>,
+    pub mail_accounts: Option<Vec<MailAccountUpdate>>,
     pub llm: Option<LlmSettingsUpdate>,
     pub profile: Option<ProfileSettingsUpdate>,
     pub company: Option<CompanySettingsUpdate>,
@@ -136,6 +144,8 @@ pub fn build_settings_payload(
 ) -> SettingsPayload {
     let app_secret = env_or_dotenv(dotenv, "FEISHU_APP_SECRET").unwrap_or_default();
     let api_key = env_or_dotenv(dotenv, "OPENAI_API_KEY").unwrap_or_default();
+    let mail_path = mail_accounts_path_from(feishu_token_path);
+    let mail_accounts = to_mail_account_dtos(&load_mail_accounts(&mail_path));
 
     SettingsPayload {
         status,
@@ -147,6 +157,7 @@ pub fn build_settings_payload(
             user_open_id: env_or_dotenv(dotenv, "FEISHU_USER_OPEN_ID").unwrap_or_default(),
             token_expires_at: read_token_expiry(feishu_token_path),
         },
+        mail_accounts,
         llm: LlmSettingsDto {
             api_base: env_or_dotenv(dotenv, "OPENAI_API_BASE")
                 .unwrap_or_else(|| "https://api.openai.com/v1".to_string()),
@@ -222,6 +233,7 @@ fn collect_env_updates<'a>(
 pub fn apply_settings_update(
     env_file: &Path,
     config_path: &Path,
+    feishu_token_path: &Path,
     cfg: &mut AppConfig,
     req: &UpdateSettingsRequest,
 ) -> anyhow::Result<()> {
@@ -229,6 +241,11 @@ pub fn apply_settings_update(
     collect_env_updates(req, &mut env_updates);
     if !env_updates.is_empty() {
         upsert_dotenv(env_file, &env_updates)?;
+    }
+
+    if let Some(accounts) = &req.mail_accounts {
+        let mail_path = mail_accounts_path_from(feishu_token_path);
+        save_mail_accounts_update(&mail_path, accounts)?;
     }
 
     let mut cfg_dirty = false;
@@ -343,7 +360,8 @@ mod tests {
             ..Default::default()
         };
 
-        apply_settings_update(&env_path, &cfg_path, &mut cfg, &req).unwrap();
+        let token_path = dir.join("feishu_token.json");
+        apply_settings_update(&env_path, &cfg_path, &token_path, &mut cfg, &req).unwrap();
         let map = load_dotenv_map(&env_path);
         assert_eq!(
             map.get("OPENAI_API_KEY").map(String::as_str),

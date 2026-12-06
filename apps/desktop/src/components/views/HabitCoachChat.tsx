@@ -1,10 +1,16 @@
 import { ArrowUp, ClipboardList, Loader2, RotateCcw, Sparkles } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { applyHabitChanges, applyHabitEvent, streamHabitChat } from "../../lib/habitChatApi";
+import {
+  type FocusHabitContext,
+  applyHabitChanges,
+  applyHabitEvent,
+  streamHabitChat,
+} from "../../lib/habitChatApi";
 import { groupTimelineItems } from "../../lib/toolDisplay";
 import type { AgUiEvent, MemoryEntry, TimelineItem } from "../../types/agui";
 import { MarkdownContent } from "../MarkdownContent";
 import { TurnActivityBlock } from "../TurnActivityBlock";
+import { FocusedHabitBar } from "./FocusedHabitBar";
 import { HabitChangeProposalCard, type ProposedHabitChange } from "./HabitChangeProposalCard";
 import { HabitOnboardingCard, type HabitSurveyItem } from "./HabitOnboardingCard";
 
@@ -28,6 +34,8 @@ interface HabitCoachChatProps {
   onPendingProposalChange: (changes: ProposedHabitChange[]) => void;
   draftOverrides?: Record<string, string>;
   onDraftChange?: (key: string, content: string) => void;
+  focusedHabit?: FocusHabitContext | null;
+  onClearFocus?: () => void;
   onTriggerDiscover: () => void;
 }
 
@@ -37,13 +45,13 @@ function buildInitialGreeting(
   justOnboarded: boolean,
 ): string {
   if (!hasLlm) {
-    return "请先前往左侧「偏好设置」完成智能引擎配置，即可在此通过对话建立与维护报销规则。";
+    return "请先前往左侧「偏好设置」完成智能引擎配置，即可在此通过对话建立与维护报销习惯。";
   }
   if (memoriesCount === 0) {
-    const prefix = justOnboarded ? "智能引擎已就绪。" : "欢迎使用报销规则配置。";
-    return `${prefix}您可填写下方快速配置表单（均为选填，可随时跳过），或直接在此输入您的报销口径。`;
+    const prefix = justOnboarded ? "智能引擎已就绪。" : "欢迎使用报销习惯配置。";
+    return `${prefix}您可填写下方快速配置表单（均为选填，可随时跳过），或直接在此输入您的报销偏好与习惯。`;
   }
-  return "当前为独立报销规则会话（与工作台核验隔离）。您可直接指令新增、拆分、修改或删除左侧规则，确认后即时生效。";
+  return "当前为独立报销习惯会话（与工作台核验隔离）。您可直接指令新增、拆分、修改或删除左侧习惯，确认后即时生效。";
 }
 
 function makeWelcomeItem(text: string): TimelineItem {
@@ -60,6 +68,8 @@ export function HabitCoachChat({
   onPendingProposalChange,
   draftOverrides,
   onDraftChange,
+  focusedHabit,
+  onClearFocus,
   onTriggerDiscover,
 }: HabitCoachChatProps) {
   const [showSurvey, setShowSurvey] = useState(() => {
@@ -76,6 +86,14 @@ export function HabitCoachChat({
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    if (!focusedHabit) return;
+    window.setTimeout(() => {
+      inputRef.current?.focus();
+    }, 0);
+  }, [focusedHabit]);
 
   useEffect(() => {
     setTimeline((prev) =>
@@ -111,7 +129,7 @@ export function HabitCoachChat({
   const sendText = async (raw: string) => {
     const text = raw.trim();
     if (!text || sending) return;
-    if (text === "基于历史票据自动分析规则") onTriggerDiscover();
+    if (text === "基于历史票据自动分析习惯") onTriggerDiscover();
 
     const nextTimeline: TimelineItem[] = [
       ...timeline,
@@ -128,7 +146,7 @@ export function HabitCoachChat({
             (m.kind === "user" || m.kind === "assistant") && m.text.trim().length > 0,
         )
         .map((m) => ({ role: m.kind, content: m.text }));
-      await streamHabitChat(payloadMessages, handleStreamEvent);
+      await streamHabitChat(payloadMessages, handleStreamEvent, focusedHabit);
     } catch {
       setTimeline((prev) => [
         ...prev,
@@ -189,7 +207,7 @@ export function HabitCoachChat({
     setShowSurvey(false);
     setTimeline((prev) => [
       ...prev,
-      makeWelcomeItem(`已保存 **${saved} 条** 报销规则并同步至左侧，后续核验将自动适用。`),
+      makeWelcomeItem(`已保存 **${saved} 条** 报销习惯并同步至左侧，后续核验将自动适用。`),
     ]);
   };
 
@@ -203,15 +221,15 @@ export function HabitCoachChat({
     setTimeline((prev) => [
       ...prev,
       makeWelcomeItem(
-        "已跳过初始化配置。后续核验过程中，系统将结合历史票据自动归纳规则建议；如需补充，可随时点击右上角「快速配置」重新打开。",
+        "已跳过初始化配置。后续核验过程中，系统将结合历史票据自动归纳习惯建议；如需补充，可随时点击右上角「快速配置」重新打开。",
       ),
     ]);
   };
 
   const quickPrompts =
     memoriesCount === 0
-      ? ["引导我逐项配置报销规则", "基于历史票据自动分析规则"]
-      : ["梳理并规范现有报销规则", "调整加班打车时间段口径"];
+      ? ["引导我逐项配置报销习惯", "基于历史票据自动分析习惯"]
+      : ["梳理并规范现有报销习惯", "调整加班打车时间段口径"];
 
   const hasActiveStream = timeline.some((i) => i.kind === "assistant" && i.streaming);
 
@@ -223,8 +241,8 @@ export function HabitCoachChat({
             <Sparkles className="h-3.5 w-3.5" />
           </span>
           <div>
-            <div className="text-[13px] font-semibold text-[#1d1d1f]">报销规则助手</div>
-            <div className="text-[10.5px] text-[#86868b]">独立规则会话 · 实时同步生效</div>
+            <div className="text-[13px] font-semibold text-[#1d1d1f]">报销习惯助手</div>
+            <div className="text-[10.5px] text-[#86868b]">独立习惯会话 · 实时同步生效</div>
           </div>
         </div>
         <div className="flex items-center gap-1">
@@ -331,8 +349,17 @@ export function HabitCoachChat({
       </div>
 
       <div className="border-t border-black/[0.05] bg-white p-3">
+        {focusedHabit && (
+          <FocusedHabitBar
+            habit={focusedHabit}
+            canQuickRun={hasLlm && !sending}
+            onQuickAction={(p) => void sendText(p)}
+            {...(onClearFocus ? { onClear: onClearFocus } : {})}
+          />
+        )}
         <div className="flex items-end gap-2 rounded-2xl border border-black/[0.09] bg-[#f9f9fb] px-3 py-2 focus-within:border-[#0071e3]/50 focus-within:bg-white">
           <textarea
+            ref={inputRef}
             rows={2}
             value={draft}
             disabled={!hasLlm || sending}
@@ -344,9 +371,11 @@ export function HabitCoachChat({
               }
             }}
             placeholder={
-              hasLlm
-                ? "输入报销规则调整指令，例如：区分客户拜访与加班交通口径…"
-                : "请先前往「偏好设置」完成智能引擎配置…"
+              !hasLlm
+                ? "请先前往「偏好设置」完成智能引擎配置…"
+                : focusedHabit
+                  ? `直接说想怎么改「${focusedHabit.label}」…`
+                  : "输入报销习惯调整指令，例如：区分客户拜访与加班交通口径…"
             }
             className="max-h-28 flex-1 resize-none bg-transparent text-[12.5px] leading-relaxed text-[#1d1d1f] outline-none placeholder:text-[#86868b] disabled:opacity-50"
           />
