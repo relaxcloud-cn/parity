@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import type { ComponentType } from "react";
 import { useShallow } from "zustand/react/shallow";
+import { useThemeStore } from "../lib/theme";
 import { useWorkbenchStore } from "../lib/useWorkbenchStore";
 import type { NavSection } from "../types/agui";
 
@@ -27,7 +28,19 @@ const PRIMARY_ITEMS: NavItem[] = [
   { key: "usage", label: "运行开销", icon: Activity },
 ];
 
+function navButtonClass(isP5r: boolean, active: boolean): string {
+  if (isP5r) {
+    return active
+      ? "-skew-x-6 rounded-[3px] bg-[var(--color-accent)] text-white shadow-[3px_3px_0px_rgba(17,17,20,0.55)]"
+      : "rounded-[3px] text-secondary transition-transform hover:-skew-x-3 hover:bg-muted hover:text-primary";
+  }
+  return active
+    ? "rounded-lg bg-card text-accent shadow-xs ring-1 ring-border"
+    : "rounded-lg text-secondary hover:bg-muted hover:text-primary";
+}
+
 export function NavRail() {
+  const isP5r = useThemeStore((s) => s.themeId === "p5r");
   const { activeNav, setActiveNav, pendingSuggestionCount } = useWorkbenchStore(
     useShallow((s) => ({
       activeNav: s.activeNav,
@@ -45,20 +58,20 @@ export function NavRail() {
         key={item.key}
         type="button"
         onClick={() => setActiveNav(item.key)}
-        className={`relative flex w-[62px] flex-col items-center gap-1 rounded-lg py-2 transition-colors ${
-          active
-            ? "bg-card text-accent shadow-xs ring-1 ring-border"
-            : "text-secondary hover:bg-muted hover:text-primary"
-        }`}
+        className={`relative flex w-[62px] flex-col items-center gap-1 py-2 transition-all ${navButtonClass(isP5r, active)}`}
       >
         <Icon className="h-[17px] w-[17px]" />
-        <Text
-          size="xsm"
-          weight={active ? "semibold" : "medium"}
-          color={active ? "accent" : "secondary"}
-        >
-          {item.label}
-        </Text>
+        {isP5r && active ? (
+          <span className="text-[11px] font-extrabold tracking-wide text-white">{item.label}</span>
+        ) : (
+          <Text
+            size="xsm"
+            weight={active ? "semibold" : "medium"}
+            color={active ? "accent" : "secondary"}
+          >
+            {item.label}
+          </Text>
+        )}
         {badge > 0 && (
           <span className="absolute top-1 right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--color-error)] px-1 text-[10px] font-semibold leading-none text-[var(--color-on-error)]">
             {badge > 9 ? "9+" : String(badge)}

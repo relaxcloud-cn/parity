@@ -8,15 +8,18 @@ import { StudioPane } from "./components/StudioPane";
 import { TopBar } from "./components/TopBar";
 import { OriginalFilePreviewModal } from "./components/sheets/OriginalFilePreviewModal";
 import { AnimatedContent } from "./components/ui/AnimatedContent";
+import { P5RStageBackdrop } from "./components/ui/P5RStageBackdrop";
 import { ApprovalHistoryView } from "./components/views/ApprovalHistoryView";
 import { BatchesHomeView } from "./components/views/BatchesHomeView";
 import { MemoryView } from "./components/views/MemoryView";
 import { SettingsView } from "./components/views/SettingsView";
 import { UsageMonitorView } from "./components/views/UsageMonitorView";
 import { subscribeCloudInvoiceDownloaded } from "./lib/cloudDownload";
+import { useThemeStore } from "./lib/theme";
 import { useWorkbenchStore } from "./lib/useWorkbenchStore";
 
 export function App() {
+  const themeId = useThemeStore((s) => s.themeId);
   const { activeNav, running, hydrateFromBackend, refreshPendingSuggestions, startPrompt } =
     useWorkbenchStore(
       useShallow((s) => ({
@@ -52,36 +55,39 @@ export function App() {
   }, [running, refreshPendingSuggestions]);
 
   return (
-    <div className="print-reset flex h-screen flex-col overflow-hidden bg-body text-primary">
-      <TopBar />
+    <div className="print-reset relative flex h-screen flex-col overflow-hidden bg-body text-primary">
+      {themeId === "p5r" && <P5RStageBackdrop />}
+      <div className="print-reset relative z-10 flex h-full flex-col overflow-hidden">
+        <TopBar />
 
-      <div className="print-reset flex flex-1 overflow-hidden">
-        <NavRail />
+        <div className="print-reset flex flex-1 overflow-hidden">
+          <NavRail />
 
-        <main className="print-reset min-w-0 flex-1 overflow-hidden p-3 pl-1">
-          <AnimatePresence mode="wait" initial={false}>
-            <AnimatedContent
-              key={activeNav}
-              distance={6}
-              duration={0.18}
-              scale={0.996}
-              className="print-reset h-full"
-            >
-              {activeNav === "batches" && <BatchesHomeView />}
-              {activeNav === "workbench" && (
-                <div className="print-reset grid h-full grid-cols-[29fr_43fr_28fr] gap-3 overflow-hidden">
-                  <SourcesPane />
-                  <AgentStreamPane />
-                  <StudioPane />
-                </div>
-              )}
-              {activeNav === "approvals" && <ApprovalHistoryView />}
-              {activeNav === "memory" && <MemoryView />}
-              {activeNav === "usage" && <UsageMonitorView />}
-              {activeNav === "settings" && <SettingsView />}
-            </AnimatedContent>
-          </AnimatePresence>
-        </main>
+          <main className="print-reset min-w-0 flex-1 overflow-hidden p-3 pl-1">
+            <AnimatePresence mode="wait" initial={false}>
+              <AnimatedContent
+                key={activeNav}
+                distance={6}
+                duration={0.18}
+                scale={0.996}
+                className="print-reset h-full"
+              >
+                {activeNav === "batches" && <BatchesHomeView />}
+                {activeNav === "workbench" && (
+                  <div className="print-reset grid h-full grid-cols-[29fr_43fr_28fr] gap-3 overflow-hidden">
+                    <SourcesPane />
+                    <AgentStreamPane />
+                    <StudioPane />
+                  </div>
+                )}
+                {activeNav === "approvals" && <ApprovalHistoryView />}
+                {activeNav === "memory" && <MemoryView />}
+                {activeNav === "usage" && <UsageMonitorView />}
+                {activeNav === "settings" && <SettingsView />}
+              </AnimatedContent>
+            </AnimatePresence>
+          </main>
+        </div>
       </div>
       <OriginalFilePreviewModal />
     </div>
