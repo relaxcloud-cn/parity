@@ -80,12 +80,59 @@ impl DedupCheckTool {
     }
 }
 
+fn load_dedup_inputs(
+    guard: &Ledger,
+    batch_id: Option<&str>,
+) -> Result<(Vec<invoice_core::model::Invoice>, Vec<HistoricalApproval>), AgentError> {
+    let invs = match batch_id {
+        Some(bid) => guard.list_invoices_by_batch(bid, None),
+        None => guard.list_invoices(None),
+    }
+    .map_err(|e| AgentError::ToolExecution {
+        tool: "dedup_check".to_string(),
+        message: e.to_string(),
+    })?;
+    let mut hist = guard
+        .list_historical_approvals()
+        .map_err(|e| AgentError::ToolExecution {
+            tool: "dedup_check".to_string(),
+            message: e.to_string(),
+        })?;
+    // 跨批次共享已报销台账防重：将其他批次已提交（Submitted）的票据纳入历史审批台账
+    if let Ok(submitted) = guard.list_invoices(Some(InvoiceStatus::Submitted)) {
+        for sub in submitted {
+            if batch_id.is_some_and(|b| sub.batch_id.as_deref() == Some(b)) {
+                continue;
+            }
+            let inst_id = sub
+                .approval_instance_id
+                .clone()
+                .unwrap_or_else(|| format!("reimbursed:{}", sub.id));
+            if !hist.iter().any(|h| h.instance_id == inst_id) {
+                hist.push(HistoricalApproval {
+                    instance_id: inst_id,
+                    provider: "reimbursed_ledger".to_string(),
+                    title: format!("已报销台账 · {}", sub.seller_name),
+                    status: "APPROVED".to_string(),
+                    submitted_at: sub.created_at,
+                    amount_cents: sub.amount_cents,
+                    invoice_number: sub.invoice_number.clone(),
+                    business_fingerprint: Some(sub.business_fingerprint.clone()),
+                    summary: sub.description.clone(),
+                });
+            }
+        }
+    }
+    Ok((invs, hist))
+}
+
 #[async_trait]
 impl AgentTool for DedupCheckTool {
     fn spec(&self) -> ToolSpec {
         ToolSpec {
             name: "dedup_check".to_string(),
-            description: "结合历史审批记录执行发票号强主键与业务指纹双层防重对账".to_string(),
+            description: "对本批次已通过 ledger_upsert 登记入账的票据执行发票号强主键与业务指纹双层防重对账（请先调用 ledger_upsert 入账，再调用本工具；若本批次尚无已入账票据将返回 checked_count=0）"
+                .to_string(),
             parameters_schema: json!({ "type": "object" }),
             permission: ToolPermission::ReadOnly,
         }
@@ -102,51 +149,19 @@ impl AgentTool for DedupCheckTool {
                 tool: "dedup_check".to_string(),
                 message: "ledger lock poisoned".to_string(),
             })?;
-            let invs = match ctx.batch_id() {
-                Some(bid) => guard.list_invoices_by_batch(bid, None),
-                None => guard.list_invoices(None),
-            }
-            .map_err(|e| AgentError::ToolExecution {
-                tool: "dedup_check".to_string(),
-                message: e.to_string(),
-            })?;
-            let mut hist =
-                guard
-                    .list_historical_approvals()
-                    .map_err(|e| AgentError::ToolExecution {
-                        tool: "dedup_check".to_string(),
-                        message: e.to_string(),
-                    })?;
-            // 跨批次共享已报销台账防重：将其他批次已提交（Submitted）的票据纳入历史审批底库
-            if let Ok(submitted) = guard.list_invoices(Some(InvoiceStatus::Submitted)) {
-                for sub in submitted {
-                    if ctx
-                        .batch_id()
-                        .is_some_and(|b| sub.batch_id.as_deref() == Some(b))
-                    {
-                        continue;
-                    }
-                    let inst_id = sub
-                        .approval_instance_id
-                        .clone()
-                        .unwrap_or_else(|| format!("reimbursed:{}", sub.id));
-                    if !hist.iter().any(|h| h.instance_id == inst_id) {
-                        hist.push(HistoricalApproval {
-                            instance_id: inst_id,
-                            provider: "reimbursed_ledger".to_string(),
-                            title: format!("已报销台账 · {}", sub.seller_name),
-                            status: "APPROVED".to_string(),
-                            submitted_at: sub.created_at,
-                            amount_cents: sub.amount_cents,
-                            invoice_number: sub.invoice_number.clone(),
-                            business_fingerprint: Some(sub.business_fingerprint.clone()),
-                            summary: sub.description.clone(),
-                        });
-                    }
-                }
-            }
-            (invs, hist)
+            load_dedup_inputs(&guard, ctx.batch_id())?
         };
+
+        if candidates.is_empty() {
+            return Ok(ToolOutcome::Completed(json!({
+                "checked_count": 0,
+                "history_count": history.len(),
+                "match_count": 0,
+                "downgraded_count": 0,
+                "matches": [],
+                "warning": "本批次尚无任何已入账票据（checked_count=0），本次对账未检查任何发票！严禁向用户宣称“防重核验通过”，请先调用 ledger_upsert 登记候选票据后再执行防重对账。",
+            })));
+        }
 
         let matches = reconcile_invoices(&candidates, &history);
         let mut downgraded_count = 0usize;
@@ -175,6 +190,8 @@ impl AgentTool for DedupCheckTool {
             }
         }
         Ok(ToolOutcome::Completed(json!({
+            "checked_count": candidates.len(),
+            "history_count": history.len(),
             "match_count": matches.len(),
             "downgraded_count": downgraded_count,
             "matches": matches,
