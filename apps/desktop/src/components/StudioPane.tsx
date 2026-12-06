@@ -57,6 +57,7 @@ export function StudioPane() {
   return (
     <>
       <aside
+        style={{ contain: "layout style paint" }}
         className={`apple-surface flex h-full flex-col overflow-hidden rounded-[20px] ${
           previewMode === "sheet" && !printModalOpen ? "print-reset" : "no-print"
         }`}

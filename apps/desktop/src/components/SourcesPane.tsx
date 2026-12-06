@@ -1,8 +1,10 @@
-import { Check, FileSpreadsheet, ReceiptText, SlidersHorizontal } from "lucide-react";
+import { AtSign, Check, FileSpreadsheet, ReceiptText, SlidersHorizontal } from "lucide-react";
+import { useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { type LedgerFilter, useWorkbenchStore } from "../lib/useWorkbenchStore";
 import type { InvoiceCategory, InvoiceRow, InvoiceStatus } from "../types/agui";
 import { ExcludedInvoicesDrawer } from "./ExcludedInvoicesDrawer";
+import { SourceContextMenu, type SourceContextMenuState } from "./SourceContextMenu";
 import { SourcesActionBar } from "./SourcesActionBar";
 import { fmtCents, parseCents } from "./sheets/sheetFormat";
 
@@ -82,6 +84,8 @@ export function SourcesPane() {
     selectedInvoiceId,
     selectInvoice,
     openInvoiceSheet,
+    openOriginalPreview,
+    requestMentionInvoice,
     updateInvoice,
   } = useWorkbenchStore(
     useShallow((s) => ({
@@ -91,9 +95,12 @@ export function SourcesPane() {
       selectedInvoiceId: s.selectedInvoiceId,
       selectInvoice: s.selectInvoice,
       openInvoiceSheet: s.openInvoiceSheet,
+      openOriginalPreview: s.openOriginalPreview,
+      requestMentionInvoice: s.requestMentionInvoice,
       updateInvoice: s.updateInvoice,
     })),
   );
+  const [ctxMenu, setCtxMenu] = useState<SourceContextMenuState | null>(null);
   const activeInvoices = invoices.filter((r) => r.status !== "skipped_duplicate");
   const excludedInvoices = invoices.filter((r) => r.status === "skipped_duplicate");
   const visible = activeInvoices.filter((r) => matchesFilter(r, filter));
@@ -106,7 +113,10 @@ export function SourcesPane() {
   const reimbursableCents = confirmedCents + submittedCents;
 
   return (
-    <section className="no-print apple-surface flex h-full flex-col overflow-hidden rounded-[20px]">
+    <section
+      style={{ contain: "layout style paint" }}
+      className="no-print apple-surface flex h-full flex-col overflow-hidden rounded-[20px]"
+    >
       <div className="flex items-center justify-between border-b border-black/[0.05] px-4 py-3.5">
         <span className="inline-flex items-center gap-2 text-[13px] font-semibold tracking-[-0.01em] text-[#1d1d1f]">
           <ReceiptText className="h-4 w-4 text-[#6e6e73]" />
@@ -153,7 +163,12 @@ export function SourcesPane() {
           return (
             <div
               key={row.id}
-              className={`group apple-ease rounded-[14px] border px-3 py-2.5 ${
+              onContextMenu={(e) => {
+                e.preventDefault();
+                selectInvoice(row.id);
+                setCtxMenu({ row, x: e.clientX, y: e.clientY });
+              }}
+              className={`group rounded-[14px] border px-3 py-2.5 ${
                 selected
                   ? "border-[#0071e3]/30 bg-[#0071e3]/[0.06]"
                   : "border-transparent bg-transparent hover:bg-black/[0.03]"
@@ -202,10 +217,19 @@ export function SourcesPane() {
               </button>
 
               <div
-                className={`mt-2 flex items-center gap-1.5 pl-3.5 transition-opacity ${
+                className={`mt-2 flex flex-wrap items-center gap-1.5 pl-3.5 ${
                   selected ? "opacity-100" : "opacity-0 group-hover:opacity-100"
                 }`}
               >
+                <button
+                  type="button"
+                  onClick={() => requestMentionInvoice(row)}
+                  title="在中间对话中 @ 提及此票以修改描述或归类"
+                  className="apple-ease inline-flex items-center gap-0.5 rounded-full border border-[#0071e3]/25 bg-[#0071e3]/[0.07] px-2 py-0.5 text-[10.5px] font-medium text-[#0055b3] hover:bg-[#0071e3]/15"
+                >
+                  <AtSign className="h-2.5 w-2.5" />
+                  提及
+                </button>
                 <button
                   type="button"
                   onClick={() => selectInvoice(row.id)}
@@ -269,7 +293,28 @@ export function SourcesPane() {
             {readyCount} / {billableInvoices.length} 份
           </span>
         </div>
+        <div className="text-[10px] text-[#a1a1a6]">右键票据可 @提及、预览原件或快捷切换状态</div>
       </div>
+
+      <SourceContextMenu
+        menu={ctxMenu}
+        onClose={() => setCtxMenu(null)}
+        onMention={(row) => requestMentionInvoice(row)}
+        onEdit={(id) => selectInvoice(id)}
+        onPreviewOriginal={(id) => openOriginalPreview(id)}
+        onOpenSheet={(row) => {
+          selectInvoice(row.id);
+          openInvoiceSheet(row.category);
+        }}
+        onChangeStatus={(id, status) => {
+          selectInvoice(id);
+          void updateInvoice({ id, status });
+        }}
+        onChangeRole={(id, role) => {
+          selectInvoice(id);
+          void updateInvoice({ id, role });
+        }}
+      />
     </section>
   );
 }
