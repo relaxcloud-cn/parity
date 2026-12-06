@@ -50,7 +50,9 @@ export interface WorkbenchStore {
   pendingMentionInvoice: InvoiceRow | null;
   pendingSuggestionCount: number;
   running: boolean;
+  sidebarCollapsed: boolean;
   setActiveNav: (nav: NavSection) => void;
+  toggleSidebar: () => void;
   requestMentionInvoice: (row: InvoiceRow | null) => void;
   setConfig: (config: AppConfigSummary) => void;
   setDesktopStatus: (status: DesktopStatus) => void;
@@ -107,8 +109,18 @@ function readInitialNav(): NavSection {
   return "batches";
 }
 
+const SIDEBAR_KEY = "parity_sidebar_collapsed";
+function readInitialSidebarCollapsed(): boolean {
+  try {
+    return window.localStorage.getItem(SIDEBAR_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
 export const useWorkbenchStore = create<WorkbenchStore>((set, get) => ({
   activeNav: readInitialNav(),
+  sidebarCollapsed: readInitialSidebarCollapsed(),
   timeline: [],
   activeThreadId: null,
   activeSessionTitle: "当前报销核验",
@@ -134,6 +146,16 @@ export const useWorkbenchStore = create<WorkbenchStore>((set, get) => ({
   running: false,
 
   setActiveNav: (activeNav) => set({ activeNav }),
+  toggleSidebar: () =>
+    set((s) => {
+      const next = !s.sidebarCollapsed;
+      try {
+        window.localStorage.setItem(SIDEBAR_KEY, next ? "1" : "0");
+      } catch {
+        // ignore
+      }
+      return { sidebarCollapsed: next };
+    }),
   requestMentionInvoice: (pendingMentionInvoice) => set({ pendingMentionInvoice }),
   setConfig: (config) => set({ config }),
   setDesktopStatus: (desktopStatus) => set({ desktopStatus }),

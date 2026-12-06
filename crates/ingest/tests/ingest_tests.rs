@@ -133,9 +133,21 @@ fn browser_spa_helpers_detect_verification_and_document_links() {
     ));
 
     let preview = strip_html_for_preview(
-        "<html><head><style>.a{color:red}</style><script>var x=1;</script></head><body><h1>电子发票</h1><p>价税合计 ¥88.50</p></body></html>",
+        "<html><head><style>.a{color:red}</style><script>var x=1;</script></head><body><h1>电子发票</h1><p>价税合计&nbsp;&yen;88.50</p><a href=\"https://fp.keruyun.com/dl/demo.pdf\">点击下载</a></body></html>",
     );
     assert!(preview.contains("电子发票"));
-    assert!(preview.contains("88.50"));
+    assert!(preview.contains("¥88.50"));
+    assert!(preview.contains("https://fp.keruyun.com/dl/demo.pdf"));
     assert!(!preview.contains("var x=1"));
+
+    // 邮件开头有大量冗长宣传/免责声明时，业务聚焦截断必须保住尾部金额、发票号与下载链接
+    let noise = "尊敬的客户感谢您的光临欢迎下次再来本邮件由系统自动发送请勿直接回复。".repeat(60);
+    let noisy_html = format!(
+        "<div>{noise}</div><p>发票号码：26120000001234567890</p><p>价税合计 ¥268.00</p><a href=\"https://fp.keruyun.com/dl/dining.pdf\">下载电子发票</a>"
+    );
+    let focused = strip_html_for_preview(&noisy_html);
+    assert!(focused.chars().count() <= 1500);
+    assert!(focused.contains("26120000001234567890"));
+    assert!(focused.contains("¥268.00"));
+    assert!(focused.contains("https://fp.keruyun.com/dl/dining.pdf"));
 }

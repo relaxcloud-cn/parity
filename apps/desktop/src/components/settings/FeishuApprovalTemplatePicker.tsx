@@ -15,6 +15,9 @@ interface Props {
   onNotice: (kind: "success" | "error", text: string) => void;
 }
 
+let cachedTemplates: DiscoveredApprovalTemplate[] = [];
+let cachedOpenId: string | undefined;
+
 export function FeishuApprovalTemplatePicker({
   connected,
   currentCode,
@@ -22,13 +25,15 @@ export function FeishuApprovalTemplatePicker({
   onUpdated,
   onNotice,
 }: Props) {
-  const [templates, setTemplates] = useState<DiscoveredApprovalTemplate[]>([]);
-  const [expanded, setExpanded] = useState(!currentCode);
+  const [templates, setTemplates] = useState<DiscoveredApprovalTemplate[]>(cachedTemplates);
+  const [manualExpanded, setManualExpanded] = useState(false);
   const [loading, setLoading] = useState(false);
   const [savingCode, setSavingCode] = useState<string | null>(null);
   const [grantUrl, setGrantUrl] = useState<string | null>(null);
   const [hint, setHint] = useState<string | null>(null);
-  const [discoveredOpenId, setDiscoveredOpenId] = useState<string | undefined>(undefined);
+  const [discoveredOpenId, setDiscoveredOpenId] = useState<string | undefined>(cachedOpenId);
+
+  const isExpanded = manualExpanded || !currentCode;
 
   const loadTemplates = useCallback(async () => {
     if (!connected) return;
@@ -37,13 +42,16 @@ export function FeishuApprovalTemplatePicker({
     setGrantUrl(null);
     try {
       const res = await fetchFeishuApprovalTemplates();
+      cachedOpenId = res.userOpenId;
       setDiscoveredOpenId(res.userOpenId);
       if (!res.ok) {
         setHint(res.message ?? "未能拉取审批模板");
         setGrantUrl(res.grantUrl ?? null);
+        cachedTemplates = [];
         setTemplates([]);
         return;
       }
+      cachedTemplates = res.templates;
       setTemplates(res.templates);
       if (res.templates.length === 0) {
         setHint("暂未从近期审批记录中发现报销模板，可在下方「配置应用凭证」中手动填入模板编号。");
@@ -56,8 +64,10 @@ export function FeishuApprovalTemplatePicker({
   }, [connected]);
 
   useEffect(() => {
-    if (connected) void loadTemplates();
-  }, [connected, loadTemplates]);
+    if (connected && isExpanded && cachedTemplates.length === 0) {
+      void loadTemplates();
+    }
+  }, [connected, isExpanded, loadTemplates]);
 
   const selectTemplate = async (tpl: DiscoveredApprovalTemplate) => {
     setSavingCode(tpl.approvalCode);
@@ -67,7 +77,7 @@ export function FeishuApprovalTemplatePicker({
         : { approvalCode: tpl.approvalCode };
       const next = await updateSettings({ feishu: feishuPatch });
       onUpdated(next);
-      setExpanded(false);
+      setManualExpanded(false);
       onNotice("success", `已绑定飞书审批模板「${tpl.approvalName}」`);
     } catch (err) {
       onNotice("error", err instanceof Error ? err.message : "绑定审批模板失败");
@@ -79,7 +89,7 @@ export function FeishuApprovalTemplatePicker({
   if (!connected) return null;
 
   const selectedTpl = templates.find((t) => t.approvalCode === currentCode);
-  if (currentCode && !expanded) {
+  if (currentCode && !manualExpanded) {
     return (
       <div className="mt-3 flex items-center justify-between gap-2 rounded-2xl border border-border bg-muted px-3.5 py-2.5 text-[12px]">
         <span className="inline-flex items-center gap-2 text-primary">
@@ -90,7 +100,7 @@ export function FeishuApprovalTemplatePicker({
         <button
           type="button"
           disabled={disabled}
-          onClick={() => setExpanded(true)}
+          onClick={() => setManualExpanded(true)}
           className="rounded-full bg-card px-2.5 py-1 text-[11px] font-medium text-accent shadow-xs hover:bg-accent-muted"
         >
           更换模板
@@ -106,23 +116,34 @@ export function FeishuApprovalTemplatePicker({
           <FileSpreadsheet className="h-3.5 w-3.5 text-accent" />
           自动发现飞书报销审批模板
         </span>
-        <button
-          type="button"
-          disabled={disabled || loading}
-          onClick={() => void loadTemplates()}
-          className="inline-flex items-center gap-1 rounded-full bg-card px-2.5 py-1 text-[11px] font-medium text-secondary shadow-xs hover:bg-muted disabled:opacity-45"
-        >
-          {loading ? (
-            <Loader2 className="h-3 w-3 animate-spin text-accent" />
-          ) : (
-            <RefreshCw className="h-3 w-3" />
+        <div className="flex items-center gap-1.5">
+          {currentCode && (
+            <button
+              type="button"
+              onClick={() => setManualExpanded(false)}
+              className="rounded-full px-2 py-1 text-[11px] font-medium text-secondary hover:bg-card"
+            >
+              收起
+            </button>
           )}
-          {loading ? "拉取中…" : "重新拉取"}
-        </button>
+          <button
+            type="button"
+            disabled={disabled || loading}
+            onClick={() => void loadTemplates()}
+            className="inline-flex items-center gap-1 rounded-full bg-card px-2.5 py-1 text-[11px] font-medium text-secondary shadow-xs hover:bg-muted disabled:opacity-45"
+          >
+            {loading ? (
+              <Loader2 className="h-3 w-3 animate-spin text-accent" />
+            ) : (
+              <RefreshCw className="h-3 w-3" />
+            )}
+            {loading ? "拉取中…" : "重新拉取"}
+          </button>
+        </div>
       </div>
 
       {hint && (
-        <div className="mt-2.5 rounded-xl border border-warning bg-[#fffaf0] px-3 py-2.5 text-[11.5px] text-[#8a4600]">
+        <div className="mt-2.5 rounded-xl border border-warning bg-warning-muted px-3 py-2.5 text-[11.5px] text-warning">
           <p className="leading-relaxed">{hint}</p>
           {grantUrl && (
             <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -130,7 +151,7 @@ export function FeishuApprovalTemplatePicker({
                 href={grantUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="transition-colors inline-flex items-center gap-1 rounded-full bg-accent-bg px-3 py-1 text-[11px] font-medium text-white hover:bg-accent-bg"
+                className="transition-colors inline-flex items-center gap-1 rounded-full bg-accent-bg px-3 py-1 text-[11px] font-medium text-on-accent hover:opacity-90"
               >
                 <ExternalLink className="h-3 w-3" />
                 一键去飞书开放平台开通权限

@@ -49,3 +49,47 @@ impl Default for WorkflowPreferences {
         }
     }
 }
+
+/// 内置常见电子发票、餐饮开票、铁路、网约车与差旅平台下载白名单（防 SSRF 同时免去手动配置）
+pub const DEFAULT_ALLOWED_DOWNLOAD_DOMAINS: &[&str] = &[
+    "jss.com.cn",
+    "nuonuo.com",
+    "of1.cn",
+    "nnfp.cn",
+    "51fapiao.cn",
+    "51fapiao.com",
+    "baiwang.com",
+    "bwfapiao.com",
+    "vpiaotong.com",
+    "aisino.com",
+    "ele-cloud.com",
+    "yonyoucloud.com",
+    "piaozone.com",
+    "fapiao.com",
+    "fapiao.cn",
+    "efapiao.cn",
+    "wetax.com.cn",
+    "keruyun.com",
+    "chinaums.com",
+    "chinatax.gov.cn",
+    "12306.cn",
+    "didiglobal.com",
+    "didichuxing.com",
+    "caocao.cn",
+    "t3go.cn",
+    "amap.com",
+    "ctrip.com",
+    "qunar.com",
+    "meituan.com",
+    "dianping.com",
+    "jd.com",
+    "alipay.com",
+    "weixin.qq.com",
+];
+
+pub fn default_allowed_download_domains() -> Vec<String> {
+    DEFAULT_ALLOWED_DOWNLOAD_DOMAINS
+        .iter()
+        .map(|d| (*d).to_string())
+        .collect()
+}

@@ -3,6 +3,7 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use chrono::{Duration, NaiveDate, Utc};
 use invoice_core::model::{InvoiceSource, MailSearchQuery};
+use invoice_ingest::browser_fetch::focus_invoice_text;
 use serde_json::{Value, json};
 
 use crate::agui::AgUiCard;
@@ -463,6 +464,7 @@ impl AgentTool for MailReadTool {
                 "attachments": detail.attachments,
                 "whitelisted_links": detail.extracted_links,
                 "has_untrusted_body": detail.untrusted_snippet.is_some(),
+                "untrusted_preview": detail.attachments.is_empty().then(|| detail.untrusted_snippet.as_deref().map(str::trim).filter(|s| !s.is_empty()).map(|s| focus_invoice_text(s, 500))).flatten(),
             }))),
             Err(err) => {
                 let msg = err.to_string();

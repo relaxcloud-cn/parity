@@ -1,7 +1,7 @@
 import { HStack } from "@astryxdesign/core/Stack";
 import { StatusDot } from "@astryxdesign/core/StatusDot";
 import { Text } from "@astryxdesign/core/Text";
-import { Moon, Sun } from "lucide-react";
+import { Moon, PanelLeftClose, PanelLeftOpen, Sun } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { isTauriRuntime } from "../lib/agentBridge";
 import { useThemeStore } from "../lib/theme";
@@ -19,13 +19,40 @@ const SECTION_TITLE: Record<NavSection, string> = {
   settings: "偏好设置",
 };
 
+function SidebarToggleButton({
+  collapsed,
+  onToggle,
+}: { collapsed: boolean; onToggle: () => void }) {
+  const label = collapsed ? "展开侧边栏" : "收起侧边栏";
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      title={label}
+      aria-label={label}
+      className="flex h-7 w-7 items-center justify-center rounded-md text-secondary transition-colors hover:bg-muted hover:text-primary"
+    >
+      {collapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
+    </button>
+  );
+}
+
 export function TopBar() {
-  const { activeNav, activeSessionTitle, setActiveNav, desktopStatus } = useWorkbenchStore(
+  const {
+    activeNav,
+    activeSessionTitle,
+    setActiveNav,
+    desktopStatus,
+    sidebarCollapsed,
+    toggleSidebar,
+  } = useWorkbenchStore(
     useShallow((s) => ({
       activeNav: s.activeNav,
       activeSessionTitle: s.activeSessionTitle,
       setActiveNav: s.setActiveNav,
       desktopStatus: s.desktopStatus,
+      sidebarCollapsed: s.sidebarCollapsed,
+      toggleSidebar: s.toggleSidebar,
     })),
   );
   const colorMode = useThemeStore((s) => s.colorMode);
@@ -38,8 +65,9 @@ export function TopBar() {
   const nextMode = colorMode === "dark" ? "light" : "dark";
 
   return (
-    <header className="no-print z-10 flex h-12 shrink-0 items-center justify-between border-b border-border bg-surface px-4">
+    <header className="no-print z-10 flex h-11 shrink-0 items-center justify-between px-4">
       <HStack align="center" gap={2}>
+        <SidebarToggleButton collapsed={sidebarCollapsed} onToggle={toggleSidebar} />
         <button
           type="button"
           onClick={() => setActiveNav("batches")}

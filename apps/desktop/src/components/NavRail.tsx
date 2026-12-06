@@ -1,5 +1,3 @@
-import { VStack } from "@astryxdesign/core/Stack";
-import { Text } from "@astryxdesign/core/Text";
 import {
   Activity,
   BookMarked,
@@ -35,17 +33,18 @@ function navButtonClass(isP5r: boolean, active: boolean): string {
       : "rounded-[3px] text-secondary transition-transform hover:-skew-x-3 hover:bg-muted hover:text-primary";
   }
   return active
-    ? "rounded-lg bg-card text-accent shadow-xs ring-1 ring-border"
+    ? "rounded-lg bg-accent-muted text-accent font-medium"
     : "rounded-lg text-secondary hover:bg-muted hover:text-primary";
 }
 
 export function NavRail() {
   const isP5r = useThemeStore((s) => s.themeId === "p5r");
-  const { activeNav, setActiveNav, pendingSuggestionCount } = useWorkbenchStore(
+  const { activeNav, setActiveNav, pendingSuggestionCount, sidebarCollapsed } = useWorkbenchStore(
     useShallow((s) => ({
       activeNav: s.activeNav,
       setActiveNav: s.setActiveNav,
       pendingSuggestionCount: s.pendingSuggestionCount,
+      sidebarCollapsed: s.sidebarCollapsed,
     })),
   );
 
@@ -53,28 +52,40 @@ export function NavRail() {
     const Icon = item.icon;
     const active = activeNav === item.key;
     const badge = item.key === "memory" && pendingSuggestionCount > 0 ? pendingSuggestionCount : 0;
+    const badgeText = badge > 9 ? "9+" : String(badge);
+
+    if (sidebarCollapsed) {
+      return (
+        <button
+          key={item.key}
+          type="button"
+          title={item.label}
+          aria-label={item.label}
+          onClick={() => setActiveNav(item.key)}
+          className={`relative flex h-9 w-9 items-center justify-center transition-colors ${navButtonClass(isP5r, active)}`}
+        >
+          <Icon className="h-[17px] w-[17px] shrink-0" />
+          {badge > 0 && (
+            <span className="absolute top-0.5 right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--color-error)] px-1 text-[9.5px] font-semibold leading-none text-[var(--color-on-error)]">
+              {badgeText}
+            </span>
+          )}
+        </button>
+      );
+    }
+
     return (
       <button
         key={item.key}
         type="button"
         onClick={() => setActiveNav(item.key)}
-        className={`relative flex w-[62px] flex-col items-center gap-1 py-2 transition-all ${navButtonClass(isP5r, active)}`}
+        className={`flex w-full items-center gap-2.5 px-2.5 py-2 text-left text-[12.5px] transition-colors ${navButtonClass(isP5r, active)}`}
       >
-        <Icon className="h-[17px] w-[17px]" />
-        {isP5r && active ? (
-          <span className="text-[11px] font-extrabold tracking-wide text-white">{item.label}</span>
-        ) : (
-          <Text
-            size="xsm"
-            weight={active ? "semibold" : "medium"}
-            color={active ? "accent" : "secondary"}
-          >
-            {item.label}
-          </Text>
-        )}
+        <Icon className="h-[16px] w-[16px] shrink-0" />
+        <span className="min-w-0 flex-1 truncate">{item.label}</span>
         {badge > 0 && (
-          <span className="absolute top-1 right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--color-error)] px-1 text-[10px] font-semibold leading-none text-[var(--color-on-error)]">
-            {badge > 9 ? "9+" : String(badge)}
+          <span className="flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-[var(--color-error)] px-1 text-[10px] font-semibold leading-none text-[var(--color-on-error)]">
+            {badgeText}
           </span>
         )}
       </button>
@@ -82,11 +93,17 @@ export function NavRail() {
   };
 
   return (
-    <nav className="no-print flex w-[76px] shrink-0 flex-col items-center justify-between py-3">
-      <VStack align="center" gap={1}>
+    <nav
+      className={`no-print flex shrink-0 flex-col justify-between pt-1 pb-3 transition-[width] duration-200 ease-out ${
+        sidebarCollapsed ? "w-[56px] items-center px-2" : "w-[172px] px-2.5"
+      }`}
+    >
+      <div className={`flex flex-col gap-1 ${sidebarCollapsed ? "items-center" : "w-full"}`}>
         {PRIMARY_ITEMS.map(renderBtn)}
-      </VStack>
-      <div>{renderBtn({ key: "settings", label: "偏好设置", icon: SlidersHorizontal })}</div>
+      </div>
+      <div className={sidebarCollapsed ? "flex justify-center" : "w-full"}>
+        {renderBtn({ key: "settings", label: "偏好设置", icon: SlidersHorizontal })}
+      </div>
     </nav>
   );
 }

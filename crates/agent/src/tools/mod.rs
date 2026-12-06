@@ -8,6 +8,7 @@ pub mod feishu_auth;
 pub mod file_tools;
 pub mod fx_tools;
 pub mod habit_tools;
+mod ingest_merge;
 pub mod ingest_tools;
 pub mod ledger_tools;
 pub mod mail_tools;

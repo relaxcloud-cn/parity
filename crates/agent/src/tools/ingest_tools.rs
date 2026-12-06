@@ -4,12 +4,10 @@ use std::sync::{Arc, Mutex};
 use async_trait::async_trait;
 use chrono::{NaiveDate, Utc};
 use invoice_core::db::Ledger;
-use invoice_core::dedup::reconcile_invoices;
 use invoice_core::fingerprint::compute_business_fingerprint;
 use invoice_core::model::{
-    AppConfig, DedupMatch, EntertainmentMeta, HistoricalApproval, Invoice, InvoiceCategory,
-    InvoiceRole, InvoiceStatus, InvoiceVendorKind, RailTicketMeta, SubstituteMeta,
-    TaxiItineraryMeta,
+    AppConfig, EntertainmentMeta, Invoice, InvoiceCategory, InvoiceRole, InvoiceStatus,
+    InvoiceVendorKind, RailTicketMeta, SubstituteMeta, TaxiItineraryMeta,
 };
 use invoice_core::verifier::verify_invoice;
 use invoice_ingest::fetcher::fetch_whitelisted_invoice;
@@ -17,6 +15,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use uuid::Uuid;
 
+use super::ingest_merge::{find_historical_duplicate, merge_existing_invoice};
 use crate::error::AgentError;
 use crate::tool::{AgentTool, ToolContext, ToolOutcome, ToolPermission, ToolSpec};
 
@@ -218,7 +217,10 @@ impl AgentTool for LedgerUpsertTool {
                     "category": { "type": "string", "enum": ["daily", "travel", "entertainment", "needs_review"] },
                     "project_name": { "type": "string" },
                     "status": { "type": "string", "enum": ["pending", "needs_input", "confirmed", "skipped_duplicate", "submitted"] },
-                    "description": { "type": "string" },
+                    "description": {
+                        "type": "string",
+                        "description": "最终用于打印贴票单与提交审批的正式费用事由/摘要（简洁、客观、规范）。若命中 <memory> 中的客户、地标或项目映射，必须写出具体客户/项目名称（如「拜访XX客户市内交通」「XX项目差旅交通」），严禁笼统泛写为「拜访客户」「因公外出」；严禁写入「疑似」「存疑」「可能」「待确认」「请确认」「建议归入」「私人行程」等核验推理措辞（核验疑点仅在 show_card 卡片或对话中说明）。"
+                    },
                     "file_path": { "type": "string" },
                     "rail_meta": {
                         "type": "object",
@@ -274,6 +276,10 @@ impl AgentTool for LedgerUpsertTool {
             .get("id")
             .and_then(Value::as_str)
             .is_some_and(|s| Uuid::parse_str(s).is_ok());
+        let has_explicit_status = args
+            .get("status")
+            .and_then(Value::as_str)
+            .is_some_and(|s| !s.trim().is_empty());
         let allow_duplicate = args
             .get("allow_duplicate")
             .and_then(Value::as_bool)
@@ -289,7 +295,7 @@ impl AgentTool for LedgerUpsertTool {
             message: "ledger lock poisoned".to_string(),
         })?;
 
-        merge_existing_invoice(&guard, &mut inv, has_explicit_id);
+        merge_existing_invoice(&guard, &mut inv, has_explicit_id, has_explicit_status);
 
         let duplicate_hit = if !allow_duplicate
             && !matches!(
@@ -325,27 +331,7 @@ impl AgentTool for LedgerUpsertTool {
             });
         }
 
-        let required_action = if duplicate_hit.is_some() {
-            Some(
-                "该票据命中全局已报销防重底库！必须立即调用 show_card 发射 duplicate_alert 卡片交由用户确认，严禁直接报销或静默跳过。",
-            )
-        } else if inv.role == InvoiceRole::UninvoicedExpense {
-            Some(
-                "已登记为无票待替票支出（不计入对外贴票单汇总）。请引导用户上传或指定替票（role=substitute），严禁擅自拿正常报销票冲抵；有了替票后调用 show_card 发射 substitute_match 卡片确认。",
-            )
-        } else if inv.role == InvoiceRole::Substitute {
-            Some(
-                "已录入为替票（role=substitute）。若本批次已有待冲抵的无票支出（role=uninvoiced_expense），请立即调用 show_card 发射 substitute_match 卡片由用户确认报销金额口径（默认按实付，可选按票面）与原消费事由。",
-            )
-        } else if inv.category == InvoiceCategory::NeedsReview
-            || (inv.category == InvoiceCategory::Travel && inv.project_name.is_none())
-        {
-            Some(
-                "若归类或关联项目尚不明确，请优先调用 show_card 发射 classify_confirm 卡片交由用户确认，并在确认后调用 memory_save 沉淀规则。",
-            )
-        } else {
-            None
-        };
+        let required_action = next_required_action(&inv, duplicate_hit.is_some());
 
         Ok(ToolOutcome::Completed(json!({
             "invoice_id": inv.id.to_string(),
@@ -358,127 +344,26 @@ impl AgentTool for LedgerUpsertTool {
     }
 }
 
-fn is_generic_skip_desc(desc: &str) -> bool {
-    let trimmed = desc.trim();
-    if trimmed.is_empty() {
-        return true;
-    }
-    let short = trimmed.chars().count() <= 24;
-    short
-        && (trimmed.contains("跳过")
-            || trimmed.contains("已排除")
-            || trimmed.contains("重复票据")
-            || trimmed.contains("重复报销"))
-}
-
-fn merge_existing_invoice(guard: &Ledger, inv: &mut Invoice, has_explicit_id: bool) {
-    let same_batch_prev = if has_explicit_id {
-        guard.get_invoice(inv.id).ok().flatten()
+fn next_required_action(inv: &Invoice, has_duplicate: bool) -> Option<&'static str> {
+    if has_duplicate {
+        Some(
+            "该票据命中全局已报销防重底库！必须立即调用 show_card 发射 duplicate_alert 卡片交由用户确认，严禁直接报销或静默跳过。",
+        )
+    } else if inv.role == InvoiceRole::UninvoicedExpense {
+        Some(
+            "已登记为无票待替票支出（不计入对外贴票单汇总）。请引导用户上传或指定替票（role=substitute），严禁擅自拿正常报销票冲抵；有了替票后调用 show_card 发射 substitute_match 卡片确认。",
+        )
+    } else if inv.role == InvoiceRole::Substitute {
+        Some(
+            "已录入为替票（role=substitute）。若本批次已有待冲抵的无票支出（role=uninvoiced_expense），请立即调用 show_card 发射 substitute_match 卡片由用户确认报销金额口径（默认按实付，可选按票面）与原消费事由。",
+        )
+    } else if inv.category == InvoiceCategory::NeedsReview
+        || (inv.category == InvoiceCategory::Travel && inv.project_name.is_none())
+    {
+        Some(
+            "若归类或关联项目尚不明确，请优先调用 show_card 发射 classify_confirm 卡片交由用户确认，并在确认后调用 memory_save 沉淀规则。",
+        )
     } else {
-        inv.batch_id.as_deref().and_then(|bid| {
-            guard
-                .list_invoices_by_batch(bid, None)
-                .ok()?
-                .into_iter()
-                .find(|e| {
-                    (inv.invoice_number.is_some() && e.invoice_number == inv.invoice_number)
-                        || e.business_fingerprint == inv.business_fingerprint
-                })
-        })
-    };
-    let (prev, adopt_id) = match same_batch_prev {
-        Some(p) => (p, true),
-        None if inv.status == InvoiceStatus::SkippedDuplicate => {
-            let Some(hist) = guard.list_invoices(None).ok().and_then(|list| {
-                list.into_iter().find(|e| {
-                    e.batch_id != inv.batch_id
-                        && !is_generic_skip_desc(&e.description)
-                        && ((inv.invoice_number.is_some()
-                            && e.invoice_number == inv.invoice_number)
-                            || (e.seller_name == inv.seller_name
-                                && e.amount_cents == inv.amount_cents))
-                })
-            }) else {
-                return;
-            };
-            (hist, false)
-        }
-        None => return,
-    };
-
-    if adopt_id {
-        inv.id = prev.id;
-        inv.batch_id = inv.batch_id.take().or(prev.batch_id);
-        inv.approval_instance_id = inv
-            .approval_instance_id
-            .take()
-            .or(prev.approval_instance_id);
+        None
     }
-    if (inv.source_ref.trim().is_empty() || inv.source_ref == "agent_upsert")
-        && !prev.source_ref.trim().is_empty()
-    {
-        inv.source_ref = prev.source_ref;
-    }
-    if inv.vendor_kind == InvoiceVendorKind::GenericVat {
-        inv.vendor_kind = prev.vendor_kind;
-    }
-    inv.invoice_number = inv.invoice_number.take().or(prev.invoice_number);
-    inv.invoice_code = inv.invoice_code.take().or(prev.invoice_code);
-    inv.issue_date = inv.issue_date.or(prev.issue_date);
-    inv.service_date = inv.service_date.or(prev.service_date);
-    inv.tax_cents = inv.tax_cents.or(prev.tax_cents);
-    inv.buyer_name = inv.buyer_name.take().or(prev.buyer_name);
-    inv.buyer_tax_id = inv.buyer_tax_id.take().or(prev.buyer_tax_id);
-    inv.item_name = inv.item_name.take().or(prev.item_name);
-    if inv.category == InvoiceCategory::NeedsReview {
-        inv.category = prev.category;
-    }
-    inv.project_name = inv.project_name.take().or(prev.project_name);
-    if inv.file_path.trim().is_empty() {
-        inv.file_path = prev.file_path;
-    }
-    inv.taxi_meta = inv.taxi_meta.take().or(prev.taxi_meta);
-    inv.rail_meta = inv.rail_meta.take().or(prev.rail_meta);
-    inv.entertainment_meta = inv.entertainment_meta.take().or(prev.entertainment_meta);
-    inv.substitute_meta = inv.substitute_meta.take().or(prev.substitute_meta);
-    if !prev.description.trim().is_empty()
-        && !is_generic_skip_desc(&prev.description)
-        && (inv.description.trim().is_empty()
-            || (inv.status == InvoiceStatus::SkippedDuplicate
-                && is_generic_skip_desc(&inv.description)))
-    {
-        inv.description = prev.description;
-    }
-    inv.business_fingerprint = compute_business_fingerprint(inv);
-}
-
-fn find_historical_duplicate(guard: &Ledger, inv: &Invoice) -> Option<DedupMatch> {
-    let mut history = guard.list_historical_approvals().unwrap_or_default();
-    if let Ok(submitted) = guard.list_invoices(Some(InvoiceStatus::Submitted)) {
-        for sub in submitted {
-            if inv.batch_id.as_deref() == sub.batch_id.as_deref() && sub.id == inv.id {
-                continue;
-            }
-            let inst_id = sub
-                .approval_instance_id
-                .clone()
-                .unwrap_or_else(|| format!("reimbursed:{}", sub.id));
-            if !history.iter().any(|h| h.instance_id == inst_id) {
-                history.push(HistoricalApproval {
-                    instance_id: inst_id,
-                    provider: "reimbursed_ledger".to_string(),
-                    title: format!("已报销台账 · {}", sub.seller_name),
-                    status: "APPROVED".to_string(),
-                    submitted_at: sub.created_at,
-                    amount_cents: sub.amount_cents,
-                    invoice_number: sub.invoice_number.clone(),
-                    business_fingerprint: Some(sub.business_fingerprint.clone()),
-                    summary: sub.description.clone(),
-                });
-            }
-        }
-    }
-    reconcile_invoices(std::slice::from_ref(inv), &history)
-        .into_iter()
-        .next()
 }

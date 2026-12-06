@@ -129,10 +129,13 @@ function toAppConfigSummary(payload: SettingsPayload): AppConfigSummary {
   };
 }
 
+let cachedSettings: SettingsPayload | null = null;
+
 export function SettingsView() {
   const { desktopStatus, memories, hydrateFromBackend, setConfig, setDesktopStatus, setActiveNav } =
     useWorkbenchStore();
-  const [settings, setSettings] = useState<SettingsPayload>(EMPTY_SETTINGS);
+  const [settings, setSettings] = useState<SettingsPayload>(cachedSettings ?? EMPTY_SETTINGS);
+  const [ready, setReady] = useState(cachedSettings !== null);
   const [activeTab, setActiveTab] = useState<SettingsTab>("connections");
   const themeId = useThemeStore((s) => s.themeId);
   const [issue, setIssue] = useState<ConnectionIssue>("none");
@@ -141,11 +144,14 @@ export function SettingsView() {
   const loadSettings = useCallback(async () => {
     try {
       const data = normalizeSettings(await fetchSettings());
+      cachedSettings = data;
       setSettings(data);
+      setReady(true);
       setConfig(toAppConfigSummary(data));
       setDesktopStatus(data.status);
       setIssue("none");
     } catch (err) {
+      setReady(true);
       if (err instanceof SettingsApiError && err.status === 404) {
         setIssue("outdated");
       } else {
@@ -171,6 +177,7 @@ export function SettingsView() {
   const handleUpdated = useCallback(
     (rawNext: SettingsPayload) => {
       const next = normalizeSettings(rawNext);
+      cachedSettings = next;
       const wasLlmReady = Boolean(desktopStatus?.hasLlm || settings.status.hasLlm);
       setSettings(next);
       setConfig(toAppConfigSummary(next));
@@ -315,7 +322,7 @@ export function SettingsView() {
                 }
                 setActiveNav("memory");
               }}
-              className="transition-colors inline-flex shrink-0 items-center gap-1 rounded-full bg-accent-bg px-3.5 py-1.5 text-[11.5px] font-medium text-white hover:bg-accent-bg"
+              className="transition-colors inline-flex shrink-0 items-center gap-1 rounded-full bg-accent-bg px-3.5 py-1.5 text-[11.5px] font-medium text-on-accent hover:opacity-90"
             >
               配置报销习惯
               <ArrowRight className="h-3.5 w-3.5" />
@@ -323,7 +330,7 @@ export function SettingsView() {
           </div>
         )}
 
-        {activeTab === "connections" && (
+        {ready && activeTab === "connections" && (
           <>
             <FeishuSettingsCard
               status={activeStatus}
@@ -334,7 +341,7 @@ export function SettingsView() {
               onNotice={showNotice}
             />
             <MailAccountsSettingsCard
-              accounts={settings.mailAccounts ?? []}
+              accounts={settings.mailAccounts}
               disabled={disabled}
               onUpdated={handleUpdated}
               onNotice={showNotice}

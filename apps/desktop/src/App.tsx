@@ -63,7 +63,7 @@ export function App() {
         <div className="print-reset flex flex-1 overflow-hidden">
           <NavRail />
 
-          <main className="print-reset min-w-0 flex-1 overflow-hidden p-3 pl-1">
+          <main className="print-reset min-w-0 flex-1 overflow-hidden pt-1 pr-3 pb-3 pl-1">
             <AnimatePresence mode="wait" initial={false}>
               <AnimatedContent
                 key={activeNav}

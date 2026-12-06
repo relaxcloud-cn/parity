@@ -21,7 +21,71 @@ fn fixed_ts() -> DateTime<Utc> {
         .with_timezone(&Utc)
 }
 
+fn mock_feishu_message_response(first_line: &str) -> Option<String> {
+    if first_line.contains("/messages/msg_oct") {
+        Some(
+            json!({
+                "code": 0,
+                "data": {
+                    "message": {
+                        "message_id": "msg_oct",
+                        "folder_id": "fld_inv",
+                        "subject": "10月旧票",
+                        "head_from": { "mail_address": "rail@example.com", "name": "铁路" },
+                        "internal_date": "1791590400000",
+                        "body_plain_text": "",
+                        "attachments": [{ "id": "att_0", "filename": "old.ofd" }]
+                    }
+                }
+            })
+            .to_string(),
+        )
+    } else if first_line.contains("/messages/msg_nov") {
+        Some(
+            json!({
+                "code": 0,
+                "data": {
+                    "message": {
+                        "message_id": "msg_nov",
+                        "folder_id": "fld_inv",
+                        "subject": "您的电子发票已开具",
+                        "head_from": { "mail_address": "noreply@example.com", "name": "发票平台" },
+                        "internal_date": "1794700800000",
+                        "body_plain_text": "请下载：https://nnfp.jss.com.cn/abc，忽略 https://evil.example.org/x",
+                        "attachments": [{ "id": "att_1", "filename": "ticket.ofd" }]
+                    }
+                }
+            })
+            .to_string(),
+        )
+    } else if first_line.contains("/messages/msg_dining_html") {
+        Some(
+            json!({
+                "code": 0,
+                "data": {
+                    "message": {
+                        "message_id": "msg_dining_html",
+                        "folder_id": "fld_inv",
+                        "subject": "示例餐饮店电子发票通知",
+                        "head_from": { "mail_address": "bill@keruyun.com", "name": "餐饮开票" },
+                        "internal_date": "1794873600000",
+                        "body_plain_text": "",
+                        "body_html": "<html><body><p>示例餐饮店 价税合计 ¥268.00</p><a href=\"https://fp.keruyun.com/dl/abc.pdf\">下载发票</a></body></html>",
+                        "attachments": []
+                    }
+                }
+            })
+            .to_string(),
+        )
+    } else {
+        None
+    }
+}
+
 fn mock_feishu_response(first_line: &str) -> String {
+    if let Some(msg_resp) = mock_feishu_message_response(first_line) {
+        return msg_resp;
+    }
     if first_line.contains("/authen/v2/oauth/token") {
         json!({
             "code": 0,
@@ -33,41 +97,12 @@ fn mock_feishu_response(first_line: &str) -> String {
     } else if first_line.contains("/folders") {
         json!({
             "code": 0,
-            "data": { "items": [{ "id": "fld_inv", "name": "invoices" }] }
+            "data": { "items": [
+                { "id": "fld_inv", "name": "invoices" },
+                { "id": "fld_dining", "name": "dining" }
+            ] }
         })
         .to_string()
-    } else if first_line.contains("/messages/msg_oct") {
-        json!({
-            "code": 0,
-            "data": {
-                "message": {
-                    "message_id": "msg_oct",
-                    "folder_id": "fld_inv",
-                    "subject": "10月旧票",
-                    "head_from": { "mail_address": "rail@example.com", "name": "铁路" },
-                    "internal_date": "1791590400000",
-                    "body_plain_text": "",
-                    "attachments": [{ "id": "att_0", "filename": "old.ofd" }]
-                }
-            }
-        })
-        .to_string()
-    } else if first_line.contains("/messages/msg_nov") {
-        json!({
-                    "code": 0,
-                    "data": {
-                        "message": {
-                            "message_id": "msg_nov",
-                            "folder_id": "fld_inv",
-                            "subject": "您的电子发票已开具",
-                            "head_from": { "mail_address": "noreply@example.com", "name": "发票平台" },
-                            "internal_date": "1794700800000",
-                            "body_plain_text": "请下载：https://nnfp.jss.com.cn/abc，忽略 https://evil.example.org/x",
-                            "attachments": [{ "id": "att_1", "filename": "ticket.ofd" }]
-                        }
-                    }
-                })
-                .to_string()
     } else if first_line.contains("/messages") {
         if !first_line.contains("folder_id=") && !first_line.contains("label_id=") {
             json!({
@@ -75,11 +110,31 @@ fn mock_feishu_response(first_line: &str) -> String {
                         "msg": "folder_id and label_id selector is invalid: must pass either folder_id or label_id"
                     })
                     .to_string()
+        } else if first_line.contains("page_token=p2") {
+            json!({
+                "code": 0,
+                "data": {
+                    "items": ["msg_dining_html"],
+                    "has_more": false
+                }
+            })
+            .to_string()
+        } else if first_line.contains("folder_id=fld_dining") {
+            json!({
+                "code": 0,
+                "data": {
+                    "items": ["msg_nov"],
+                    "has_more": true,
+                    "page_token": "p2"
+                }
+            })
+            .to_string()
         } else {
             json!({
                 "code": 0,
                 "data": {
-                    "items": ["msg_oct", "msg_nov"]
+                    "items": ["msg_oct", "msg_nov"],
+                    "has_more": false
                 }
             })
             .to_string()
@@ -336,4 +391,48 @@ async fn feishu_auth_persists_rotated_token_and_serializes_concurrent_refreshes(
     assert_eq!(hits.load(Ordering::SeqCst), 1);
 
     let _ = std::fs::remove_file(&tok_path);
+}
+
+#[tokio::test]
+async fn feishu_mail_paginates_and_extracts_html_only_dining_invoice() {
+    let hits = Arc::new(AtomicUsize::new(0));
+    let base_url = spawn_mock_feishu_server(Arc::clone(&hits)).await;
+
+    let mut creds = FeishuCredentials::new("demo_app_id", "demo_secret");
+    creds.base_url = base_url;
+    let tok = OAuthToken {
+        access_token: "fresh_tok_123".to_string(),
+        refresh_token: "fresh_ref_456".to_string(),
+        expires_at: fixed_ts() + Duration::hours(2),
+    };
+    let auth = Arc::new(FeishuAuth::new(creds, Some(tok)));
+    let mail = FeishuMailSource::new(
+        auth,
+        invoice_core::model::default_allowed_download_domains(),
+    );
+
+    let list = mail
+        .search_messages(&MailSearchQuery {
+            folder: Some("dining".to_string()),
+            query: None,
+            received_after: Some(NaiveDate::from_ymd_opt(2026, 11, 1).unwrap()),
+            received_before: Some(NaiveDate::from_ymd_opt(2026, 11, 30).unwrap()),
+            limit: 50,
+        })
+        .await
+        .unwrap();
+
+    assert!(
+        list.iter().any(|m| m.message_id == "msg_dining_html"),
+        "second-page dining invoice should be retrieved via page_token"
+    );
+
+    let detail = mail.read_message("msg_dining_html").await.unwrap();
+    let snippet = detail.untrusted_snippet.unwrap_or_default();
+    assert!(snippet.contains("示例餐饮店"));
+    assert!(snippet.contains("268.00"));
+    assert_eq!(
+        detail.extracted_links,
+        vec!["https://fp.keruyun.com/dl/abc.pdf".to_string()]
+    );
 }

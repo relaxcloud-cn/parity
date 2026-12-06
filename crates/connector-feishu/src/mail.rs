@@ -6,6 +6,7 @@ use base64::Engine;
 use base64::engine::general_purpose::{STANDARD, URL_SAFE, URL_SAFE_NO_PAD};
 use chrono::{DateTime, Utc};
 use invoice_core::model::{InvoiceSource, MailDetail, MailSearchQuery, MailSummary, RawAttachment};
+use invoice_ingest::browser_fetch::strip_html_for_preview;
 use invoice_ingest::url_guard::extract_whitelisted_links;
 use serde::Deserialize;
 
@@ -33,10 +34,16 @@ struct FolderItem {
     name: String,
 }
 
+const MAX_FEISHU_MAIL_PAGES: usize = 10;
+
 #[derive(Debug, Deserialize)]
 struct MessageIdsData {
     #[serde(default)]
     items: Vec<String>,
+    #[serde(default)]
+    page_token: Option<String>,
+    #[serde(default)]
+    has_more: bool,
 }
 
 #[derive(Debug, Deserialize)]
@@ -164,6 +171,44 @@ impl FeishuMailSource {
             .map(|d| d.message)
             .ok_or_else(|| FeishuError::InvalidResponse("missing message data".to_string()))
     }
+
+    async fn fetch_message_id_page(
+        &self,
+        token: &str,
+        folder_id: &str,
+        page_size: &str,
+        page_token: Option<&str>,
+    ) -> Result<MessageIdsData, FeishuError> {
+        let url = format!(
+            "{}/open-apis/mail/v1/user_mailboxes/me/messages",
+            self.auth.base_url()
+        );
+        let mut params = vec![("page_size", page_size), ("folder_id", folder_id)];
+        if let Some(pt) = page_token.filter(|s| !s.is_empty()) {
+            params.push(("page_token", pt));
+        }
+        let env: ApiEnvelope<MessageIdsData> = self
+            .auth
+            .http()
+            .get(url)
+            .bearer_auth(token)
+            .query(&params)
+            .send()
+            .await?
+            .json()
+            .await?;
+        if env.code != 0 {
+            return Err(FeishuError::Api {
+                code: env.code,
+                msg: env.msg,
+            });
+        }
+        Ok(env.data.unwrap_or(MessageIdsData {
+            items: Vec::new(),
+            page_token: None,
+            has_more: false,
+        }))
+    }
 }
 
 fn parse_ms_utc(raw: &str) -> DateTime<Utc> {
@@ -228,64 +273,49 @@ impl InvoiceSource for FeishuMailSource {
 
         let limit = if query.limit == 0 { 20 } else { query.limit };
         let page_size = limit.min(20).to_string();
-        let url = format!(
-            "{}/open-apis/mail/v1/user_mailboxes/me/messages",
-            self.auth.base_url()
-        );
-        let params = [
-            ("page_size", page_size.as_str()),
-            ("folder_id", folder_id.as_str()),
-        ];
-
-        let env: ApiEnvelope<MessageIdsData> = self
-            .auth
-            .http()
-            .get(url)
-            .bearer_auth(&token)
-            .query(&params)
-            .send()
-            .await?
-            .json()
-            .await?;
-
-        if env.code != 0 {
-            return Err(FeishuError::Api {
-                code: env.code,
-                msg: env.msg,
-            }
-            .into());
-        }
-
         let kw = query.query.as_deref().map(str::to_ascii_lowercase);
-        let ids = env
-            .data
-            .unwrap_or(MessageIdsData { items: Vec::new() })
-            .items;
         let mut results = Vec::new();
+        let mut page_token: Option<String> = None;
 
-        for id in ids {
-            let msg = self.fetch_message_body(&token, &id).await?;
-            let summary = MailSummary {
-                message_id: msg.message_id,
-                folder: msg.folder_id,
-                subject: msg.subject,
-                sender: format_sender(&msg.head_from),
-                received_at: parse_ms_utc(&msg.internal_date),
-                has_attachments: !msg.attachments.is_empty(),
-            };
-            let d = summary.received_at.date_naive();
-            let date_ok = query.received_after.is_none_or(|a| d >= a)
-                && query.received_before.is_none_or(|b| d <= b);
-            let kw_ok = kw.as_ref().is_none_or(|k| {
-                summary.subject.to_ascii_lowercase().contains(k)
-                    || summary.sender.to_ascii_lowercase().contains(k)
-            });
-            if date_ok && kw_ok {
-                results.push(summary);
-                if results.len() >= limit {
-                    break;
+        for _ in 0..MAX_FEISHU_MAIL_PAGES {
+            let page = self
+                .fetch_message_id_page(&token, &folder_id, &page_size, page_token.as_deref())
+                .await?;
+            if page.items.is_empty() {
+                break;
+            }
+            let mut page_has_recent = false;
+            for id in page.items {
+                let msg = self.fetch_message_body(&token, &id).await?;
+                let summary = MailSummary {
+                    message_id: msg.message_id,
+                    folder: msg.folder_id,
+                    subject: msg.subject,
+                    sender: format_sender(&msg.head_from),
+                    received_at: parse_ms_utc(&msg.internal_date),
+                    has_attachments: !msg.attachments.is_empty(),
+                };
+                let d = summary.received_at.date_naive();
+                if query.received_after.is_none_or(|a| d >= a) {
+                    page_has_recent = true;
+                }
+                let date_ok = query.received_after.is_none_or(|a| d >= a)
+                    && query.received_before.is_none_or(|b| d <= b);
+                let kw_ok = kw.as_ref().is_none_or(|k| {
+                    summary.subject.to_ascii_lowercase().contains(k)
+                        || summary.sender.to_ascii_lowercase().contains(k)
+                });
+                if date_ok && kw_ok {
+                    results.push(summary);
+                    if results.len() >= limit {
+                        return Ok(results);
+                    }
                 }
             }
+            if !page.has_more || page.page_token.is_none() || !page_has_recent {
+                break;
+            }
+            page_token = page.page_token;
         }
 
         Ok(results)
@@ -328,6 +358,12 @@ impl InvoiceSource for FeishuMailSource {
             })
             .collect();
 
+        let snippet = if plain.trim().is_empty() && !html.trim().is_empty() {
+            strip_html_for_preview(&html)
+        } else {
+            plain
+        };
+
         Ok(MailDetail {
             summary: MailSummary {
                 message_id: msg.message_id,
@@ -337,7 +373,7 @@ impl InvoiceSource for FeishuMailSource {
                 received_at: parse_ms_utc(&msg.internal_date),
                 has_attachments: !attachments.is_empty(),
             },
-            untrusted_snippet: Some(plain),
+            untrusted_snippet: Some(snippet),
             attachments,
             extracted_links,
         })

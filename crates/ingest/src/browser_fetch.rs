@@ -79,19 +79,143 @@ pub fn is_likely_document_link(url: &str) -> bool {
         || lower.contains("/download")
 }
 
-/// 去除 script/style 与 HTML 标签，提取前 N 字符可读文本摘要
+fn is_invoice_signal_line(line: &str) -> bool {
+    let lower = line.to_ascii_lowercase();
+    if lower.contains("https://")
+        || line.contains('¥')
+        || line.contains('￥')
+        || lower.contains("cny")
+        || lower.contains("usd")
+    {
+        return true;
+    }
+    let keywords = [
+        "发票",
+        "价税合计",
+        "金额",
+        "税额",
+        "销方",
+        "销售方",
+        "开票",
+        "餐饮",
+        "下载",
+        "提取码",
+        "校验码",
+        "单号",
+        "行程",
+        "实付",
+        "收据",
+    ];
+    if keywords.iter().any(|k| line.contains(k)) {
+        return true;
+    }
+    let mut digits = 0usize;
+    for ch in line.chars() {
+        if ch.is_ascii_digit() {
+            digits += 1;
+            if digits >= 8 {
+                return true;
+            }
+        } else {
+            digits = 0;
+        }
+    }
+    false
+}
+
+fn push_bounded_line(
+    out: &mut String,
+    used_chars: &mut usize,
+    line: &str,
+    max_chars: usize,
+) -> bool {
+    let len = line.chars().count();
+    let sep = usize::from(!out.is_empty());
+    if *used_chars + sep + len <= max_chars {
+        if !out.is_empty() {
+            out.push('\n');
+        }
+        out.push_str(line);
+        *used_chars += sep + len;
+        true
+    } else if out.is_empty() {
+        let sliced: String = line.chars().take(max_chars).collect();
+        out.push_str(&sliced);
+        *used_chars = max_chars;
+        false
+    } else {
+        false
+    }
+}
+
+/// 业务感知截断：优先保留含金额、发票号、下载链接与财务关键词的高信号行，避免被邮件页眉/免责声明挤掉
+#[must_use]
+pub fn focus_invoice_text(text: &str, max_chars: usize) -> String {
+    if text.chars().count() <= max_chars {
+        return text.to_string();
+    }
+    let lines: Vec<&str> = text
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .collect();
+    let mut out = String::new();
+    let mut used_chars = 0usize;
+
+    for line in &lines {
+        if is_invoice_signal_line(line)
+            && !push_bounded_line(&mut out, &mut used_chars, line, max_chars)
+        {
+            break;
+        }
+    }
+    if out.is_empty() {
+        for line in &lines {
+            if !push_bounded_line(&mut out, &mut used_chars, line, max_chars) {
+                break;
+            }
+        }
+    }
+    out
+}
+
+/// 去除 script/style 与多余 HTML 标签，保留块级换行、`<a href="https://...">` 链接与实体，并按票据信号优先截断
 #[must_use]
 pub fn strip_html_for_preview(html: &str) -> String {
     let cleaned = Regex::new(r"(?is)<(script|style|noscript)[^>]*>.*?</(script|style|noscript)>")
         .map_or_else(
             |_| html.to_string(),
-            |re| re.replace_all(html, " ").into_owned(),
+            |re| re.replace_all(html, "\n").into_owned(),
         );
-    let no_tags = Regex::new(r"(?s)<[^>]+>").map_or(cleaned.clone(), |re| {
-        re.replace_all(&cleaned, " ").into_owned()
-    });
-    let collapsed = no_tags.split_whitespace().collect::<Vec<_>>().join(" ");
-    collapsed.chars().take(MAX_PREVIEW_CHARS).collect()
+    let with_links =
+        Regex::new(r#"(?is)<a\b[^>]*\bhref\s*=\s*["'](https://[^"'\s<>]+)["'][^>]*>(.*?)</a>"#)
+            .map_or_else(
+                |_| cleaned.clone(),
+                |re| re.replace_all(&cleaned, " $2 ($1) ").into_owned(),
+            );
+    let with_breaks = Regex::new(r"(?i)</?(p|div|tr|li|br|h[1-6]|section|table)[^>]*>")
+        .map_or_else(
+            |_| with_links.clone(),
+            |re| re.replace_all(&with_links, "\n").into_owned(),
+        );
+    let no_tags = Regex::new(r"(?s)<[^>]+>").map_or_else(
+        |_| with_breaks.clone(),
+        |re| re.replace_all(&with_breaks, " ").into_owned(),
+    );
+    let decoded = no_tags
+        .replace("&nbsp;", " ")
+        .replace("&amp;", "&")
+        .replace("&yen;", "¥")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"");
+    let normalized = decoded
+        .lines()
+        .map(|l| l.split_whitespace().collect::<Vec<_>>().join(" "))
+        .filter(|l| !l.is_empty())
+        .collect::<Vec<_>>()
+        .join("\n");
+    focus_invoice_text(&normalized, MAX_PREVIEW_CHARS)
 }
 
 /// 使用本机 Chromium 无头模式渲染 SPA 发票页并提取白名单直链与文本摘要

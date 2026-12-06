@@ -100,51 +100,94 @@ pub fn apply_duplicate_card_decision(state: &ServerState, action: &mut CardActio
     updated > 0
 }
 
-type ClassifyItem = (String, InvoiceCategory, Option<String>, Option<String>);
+struct ClassifyDecision {
+    invoice_id: String,
+    category: Option<InvoiceCategory>,
+    exclude: bool,
+    project_name: Option<String>,
+    adjusted_amount_cents: Option<i64>,
+    note: Option<String>,
+    location: Option<String>,
+    purpose: Option<String>,
+}
 
-fn parse_classify_action_items(action: &CardAction) -> Vec<ClassifyItem> {
+fn opt_trimmed_str(obj: &Value, key: &str) -> Option<String> {
+    obj.get(key)
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+}
+
+fn parse_positive_yuan_cents(raw: &str) -> Option<i64> {
+    let cleaned = raw
+        .trim()
+        .trim_start_matches(['¥', '￥', ','])
+        .replace(',', "");
+    if cleaned.is_empty() || cleaned.starts_with('-') {
+        return None;
+    }
+    let mut parts = cleaned.split('.');
+    let yuan_str = parts.next()?;
+    let frac_str = parts.next().unwrap_or("");
+    if parts.next().is_some()
+        || yuan_str.is_empty()
+        || !yuan_str.chars().all(|c| c.is_ascii_digit())
+    {
+        return None;
+    }
+    if !frac_str.chars().all(|c| c.is_ascii_digit()) || frac_str.len() > 2 {
+        return None;
+    }
+    let yuan: i64 = yuan_str.parse().ok()?;
+    let frac: i64 = match frac_str.len() {
+        0 => 0,
+        1 => frac_str.parse::<i64>().ok()? * 10,
+        _ => frac_str.parse::<i64>().ok()?,
+    };
+    let cents = yuan.checked_mul(100)?.checked_add(frac)?;
+    (cents > 0).then_some(cents)
+}
+
+fn parse_one_classify_obj(v: &Value) -> Option<ClassifyDecision> {
+    let invoice_id = opt_trimmed_str(v, "invoiceId")?;
+    let raw_cat = v.get("category").and_then(Value::as_str).map(str::trim);
+    let exclude =
+        v.get("exclude").and_then(Value::as_bool).unwrap_or(false) || raw_cat == Some("exclude");
+    let category = raw_cat.and_then(parse_category);
+    if !exclude && category.is_none() {
+        return None;
+    }
+    let adjusted_amount_cents =
+        opt_trimmed_str(v, "adjustedAmountYuan").and_then(|s| parse_positive_yuan_cents(&s));
+    Some(ClassifyDecision {
+        invoice_id,
+        category,
+        exclude,
+        project_name: opt_trimmed_str(v, "projectName"),
+        adjusted_amount_cents,
+        note: opt_trimmed_str(v, "note"),
+        location: opt_trimmed_str(v, "location"),
+        purpose: opt_trimmed_str(v, "purpose"),
+    })
+}
+
+fn parse_classify_action_items(action: &CardAction) -> Vec<ClassifyDecision> {
     match action.action.as_str() {
         "confirm_classify_batch" => action
             .payload
             .get("items")
             .and_then(Value::as_array)
-            .map(|arr| {
-                arr.iter()
-                    .filter_map(|v| {
-                        let id = v.get("invoiceId").and_then(Value::as_str)?.trim();
-                        let cat = parse_category(v.get("category").and_then(Value::as_str)?)?;
-                        Some((id.to_string(), cat, None, None))
-                    })
-                    .collect()
-            })
+            .map(|arr| arr.iter().filter_map(parse_one_classify_obj).collect())
             .unwrap_or_default(),
-        "confirm_classify" => {
-            let opt_str = |k: &str| {
-                action
-                    .payload
-                    .get(k)
-                    .and_then(Value::as_str)
-                    .map(str::trim)
-                    .filter(|s| !s.is_empty())
-                    .map(str::to_string)
-            };
-            let (Some(id), Some(cat)) = (
-                opt_str("invoiceId"),
-                action
-                    .payload
-                    .get("category")
-                    .and_then(Value::as_str)
-                    .and_then(parse_category),
-            ) else {
-                return Vec::new();
-            };
-            vec![(id, cat, opt_str("location"), opt_str("purpose"))]
-        }
+        "confirm_classify" => parse_one_classify_obj(&action.payload)
+            .into_iter()
+            .collect(),
         _ => Vec::new(),
     }
 }
 
-/// 确定性批量落库归类确认卡片决策（单笔与批量），省去 LLM 逐笔改账本
+/// 确定性批量落库归类确认卡片决策（单笔与批量，含不报销、核减金额、项目与用户说明）
 pub fn apply_classify_card_decision(state: &ServerState, action: &mut CardAction) -> bool {
     let items = parse_classify_action_items(action);
     if items.is_empty() {
@@ -155,26 +198,51 @@ pub fn apply_classify_card_decision(state: &ServerState, action: &mut CardAction
     };
     let now = Utc::now();
     let mut updated = 0usize;
-    for (raw_id, cat, loc, purpose) in items {
-        if let Ok(uuid) = Uuid::parse_str(&raw_id)
+    let mut has_notes = false;
+    for item in items {
+        if item.note.is_some() {
+            has_notes = true;
+        }
+        if let Ok(uuid) = Uuid::parse_str(&item.invoice_id)
             && let Ok(Some(mut inv)) = guard.get_invoice(uuid)
         {
-            inv.category = cat;
-            inv.status = InvoiceStatus::Confirmed;
-            if cat == InvoiceCategory::Entertainment && (loc.is_some() || purpose.is_some()) {
-                let mut meta = inv.entertainment_meta.unwrap_or(EntertainmentMeta {
-                    client_name: None,
-                    location: None,
-                    purpose: None,
-                    sub_type: "meal".to_string(),
-                });
-                if loc.is_some() {
-                    meta.location = loc;
+            if item.exclude {
+                inv.status = InvoiceStatus::SkippedDuplicate;
+            } else if let Some(cat) = item.category {
+                inv.category = cat;
+                inv.status = InvoiceStatus::Confirmed;
+                if let Some(proj) = item.project_name {
+                    inv.project_name = Some(proj);
                 }
-                if purpose.is_some() {
-                    meta.purpose = purpose;
+                if let Some(cents) = item.adjusted_amount_cents {
+                    inv.amount_cents = cents;
                 }
-                inv.entertainment_meta = Some(meta);
+                if cat == InvoiceCategory::Entertainment
+                    && (item.location.is_some() || item.purpose.is_some())
+                {
+                    let mut meta = inv.entertainment_meta.unwrap_or(EntertainmentMeta {
+                        client_name: None,
+                        location: None,
+                        purpose: None,
+                        sub_type: "meal".to_string(),
+                    });
+                    if item.location.is_some() {
+                        meta.location = item.location;
+                    }
+                    if item.purpose.is_some() {
+                        meta.purpose = item.purpose;
+                    }
+                    inv.entertainment_meta = Some(meta);
+                }
+            }
+            if let Some(note) = item.note
+                && !inv.description.contains(&note)
+            {
+                inv.description = if inv.description.trim().is_empty() {
+                    note
+                } else {
+                    format!("{}（{}）", inv.description.trim(), note)
+                };
             }
             if guard.upsert_invoice(&inv, now).is_ok() {
                 updated += 1;
@@ -182,10 +250,12 @@ pub fn apply_classify_card_decision(state: &ServerState, action: &mut CardAction
         }
     }
     if updated > 0 {
-        stamp_already_updated(
-            action,
-            "后端已直接完成上述票据的分类与确认入账，严禁再对这些票据重复调用 ledger_upsert；如所有票据均已处理完毕，请直接简洁汇报完成或按需生成贴票单。",
-        );
+        let guidance = if has_notes {
+            "后端已直接完成上述票据的分类、不报销排除、金额核减与备注落库，严禁再对这些票据重复调用 ledger_upsert；请务必阅读 payload 中的用户补充说明（note），若有新的报销规则或长期习惯澄清可按需保存记忆并简洁回应。"
+        } else {
+            "后端已直接完成上述票据的分类、不报销排除与确认入账，严禁再对这些票据重复调用 ledger_upsert；如所有票据均已处理完毕，请直接简洁汇报完成。"
+        };
+        stamp_already_updated(action, guidance);
     }
     updated > 0
 }
