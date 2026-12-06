@@ -13,7 +13,7 @@ interface Props {
 type Decision = "skip_duplicate" | "keep_reimburse";
 
 export function DuplicateAlertCard({ card, onAction, onInspectInvoice }: Props) {
-  const { openOriginalPreview } = useWorkbenchStore();
+  const openOriginalPreview = useWorkbenchStore((s) => s.openOriginalPreview);
   const items = extractDuplicateItems(card);
   const isBatch = items.length > 1;
   const [decisions, setDecisions] = useState<Record<string, Decision>>(() =>

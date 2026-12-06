@@ -9,6 +9,7 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useShallow } from "zustand/react/shallow";
 import {
   type ApprovalPreviewField,
   type ApprovalPreviewPayload,
@@ -89,7 +90,12 @@ function FieldPreviewRow({
 }
 
 export function ApprovalPreviewModal({ open, onClose }: Props) {
-  const { hydrateFromBackend, setActiveNav } = useWorkbenchStore();
+  const { hydrateFromBackend, setActiveNav } = useWorkbenchStore(
+    useShallow((s) => ({
+      hydrateFromBackend: s.hydrateFromBackend,
+      setActiveNav: s.setActiveNav,
+    })),
+  );
   const [preview, setPreview] = useState<ApprovalPreviewPayload | null>(null);
   const [fields, setFields] = useState<ApprovalPreviewField[]>([]);
   const [loading, setLoading] = useState(false);

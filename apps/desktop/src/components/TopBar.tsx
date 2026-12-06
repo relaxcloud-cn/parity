@@ -1,4 +1,5 @@
 import { ShieldCheck } from "lucide-react";
+import { useShallow } from "zustand/react/shallow";
 import { isTauriRuntime } from "../lib/agentBridge";
 import { useWorkbenchStore } from "../lib/useWorkbenchStore";
 import type { NavSection } from "../types/agui";
@@ -14,7 +15,14 @@ const SECTION_TITLE: Record<NavSection, string> = {
 };
 
 export function TopBar() {
-  const { activeNav, activeSessionTitle, setActiveNav, desktopStatus } = useWorkbenchStore();
+  const { activeNav, activeSessionTitle, setActiveNav, desktopStatus } = useWorkbenchStore(
+    useShallow((s) => ({
+      activeNav: s.activeNav,
+      activeSessionTitle: s.activeSessionTitle,
+      setActiveNav: s.setActiveNav,
+      desktopStatus: s.desktopStatus,
+    })),
+  );
   const isTauri = isTauriRuntime();
   const runtimeLabel = isTauri ? "桌面端" : desktopStatus ? "服务已连接" : "演示模式";
   const llmReady = Boolean(desktopStatus?.hasLlm);

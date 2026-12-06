@@ -7,6 +7,7 @@ import {
   Send,
   Sparkles,
 } from "lucide-react";
+import { useShallow } from "zustand/react/shallow";
 import { useWorkbenchStore } from "../lib/useWorkbenchStore";
 
 export function NextStepBar() {
@@ -20,7 +21,19 @@ export function NextStepBar() {
     updateInvoiceStatus,
     openPrintPreview,
     setPreviewMode,
-  } = useWorkbenchStore();
+  } = useWorkbenchStore(
+    useShallow((s) => ({
+      invoices: s.invoices,
+      artifacts: s.artifacts,
+      running: s.running,
+      timeline: s.timeline,
+      desktopStatus: s.desktopStatus,
+      startPrompt: s.startPrompt,
+      updateInvoiceStatus: s.updateInvoiceStatus,
+      openPrintPreview: s.openPrintPreview,
+      setPreviewMode: s.setPreviewMode,
+    })),
+  );
 
   if (running) return null;
   const last = timeline[timeline.length - 1];

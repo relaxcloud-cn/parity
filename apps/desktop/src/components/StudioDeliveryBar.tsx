@@ -1,5 +1,6 @@
 import { Check, Loader2, Send, Settings } from "lucide-react";
 import { useState } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { useWorkbenchStore } from "../lib/useWorkbenchStore";
 import { fmtCents, parseCents } from "./sheets/sheetFormat";
 
@@ -8,7 +9,14 @@ export function StudioDeliveryBar({
 }: {
   onOpenApprovalPreview: () => void;
 }) {
-  const { invoices, desktopStatus, updateInvoiceStatus, setActiveNav } = useWorkbenchStore();
+  const { invoices, desktopStatus, updateInvoiceStatus, setActiveNav } = useWorkbenchStore(
+    useShallow((s) => ({
+      invoices: s.invoices,
+      desktopStatus: s.desktopStatus,
+      updateInvoiceStatus: s.updateInvoiceStatus,
+      setActiveNav: s.setActiveNav,
+    })),
+  );
   const [marking, setMarking] = useState(false);
 
   const ready = invoices.filter((i) => i.status === "confirmed");

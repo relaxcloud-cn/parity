@@ -7,6 +7,7 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import type { ComponentType } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { useWorkbenchStore } from "../lib/useWorkbenchStore";
 import type { NavSection } from "../types/agui";
 
@@ -25,7 +26,13 @@ const PRIMARY_ITEMS: NavItem[] = [
 ];
 
 export function NavRail() {
-  const { activeNav, setActiveNav, pendingSuggestionCount } = useWorkbenchStore();
+  const { activeNav, setActiveNav, pendingSuggestionCount } = useWorkbenchStore(
+    useShallow((s) => ({
+      activeNav: s.activeNav,
+      setActiveNav: s.setActiveNav,
+      pendingSuggestionCount: s.pendingSuggestionCount,
+    })),
+  );
 
   const renderBtn = (item: NavItem) => {
     const Icon = item.icon;

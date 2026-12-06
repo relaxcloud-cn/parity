@@ -17,12 +17,14 @@ const CATEGORIES: { value: InvoiceCategory; label: string }[] = [
 ];
 
 export function ClassifyConfirmCard({ card, onAction, onInspectInvoice }: Props) {
-  const { invoices, openOriginalPreview } = useWorkbenchStore();
+  const invoices = useWorkbenchStore((s) => s.invoices);
+  const openOriginalPreview = useWorkbenchStore((s) => s.openOriginalPreview);
   const items = extractClassifyItems(card, invoices);
   const inspect = (id: string) => {
-    if (!id) return;
-    onInspectInvoice?.(id);
-    openOriginalPreview([id]);
+    if (id) {
+      onInspectInvoice?.(id);
+      openOriginalPreview([id]);
+    }
   };
   const isBatch = items.length > 1;
   const [selected, setSelected] = useState<Record<string, InvoiceCategory>>(() =>
@@ -32,13 +34,11 @@ export function ClassifyConfirmCard({ card, onAction, onInspectInvoice }: Props)
     Object.fromEntries(items.map((it) => [it.key, it.projectName])),
   );
   const [ent, setEnt] = useState({ location: "", purpose: "" });
-
   const single = items[0];
   const singleCat = single ? (selected[single.key] ?? "daily") : "daily";
   const singleLabel = CATEGORIES.find((c) => c.value === singleCat)?.label ?? "已确认";
-
-  const submitSingle = () => {
-    if (!single) return;
+  const submitSingle = () =>
+    single &&
     onAction(
       {
         card_id: card.card_id,
@@ -47,8 +47,6 @@ export function ClassifyConfirmCard({ card, onAction, onInspectInvoice }: Props)
       },
       `已归入${singleLabel}`,
     );
-  };
-
   const submitBatch = () => {
     const resolved = items.map((it) => {
       const proj = (projects[it.key] ?? "").trim();

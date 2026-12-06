@@ -1,10 +1,17 @@
 import { FolderInput, Loader2, RefreshCw } from "lucide-react";
 import { useRef, useState } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { UPLOAD_ACCEPT, uploadLocalFiles } from "../lib/uploadApi";
 import { useWorkbenchStore } from "../lib/useWorkbenchStore";
 
 export function SourcesActionBar() {
-  const { desktopStatus, running, startPrompt } = useWorkbenchStore();
+  const { desktopStatus, running, startPrompt } = useWorkbenchStore(
+    useShallow((s) => ({
+      desktopStatus: s.desktopStatus,
+      running: s.running,
+      startPrompt: s.startPrompt,
+    })),
+  );
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [uploading, setUploading] = useState(false);
 

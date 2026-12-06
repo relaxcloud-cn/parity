@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { AgentStreamPane } from "./components/AgentStreamPane";
 import { NavRail } from "./components/NavRail";
 import { SourcesPane } from "./components/SourcesPane";
@@ -13,7 +14,14 @@ import { UsageMonitorView } from "./components/views/UsageMonitorView";
 import { useWorkbenchStore } from "./lib/useWorkbenchStore";
 
 export function App() {
-  const { activeNav, running, hydrateFromBackend, refreshPendingSuggestions } = useWorkbenchStore();
+  const { activeNav, running, hydrateFromBackend, refreshPendingSuggestions } = useWorkbenchStore(
+    useShallow((s) => ({
+      activeNav: s.activeNav,
+      running: s.running,
+      hydrateFromBackend: s.hydrateFromBackend,
+      refreshPendingSuggestions: s.refreshPendingSuggestions,
+    })),
+  );
 
   useEffect(() => {
     void hydrateFromBackend();

@@ -10,6 +10,7 @@ import {
   ZoomOut,
 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { type PrintAttachmentPage, fetchInvoicePrintPages } from "../../lib/agentBridge";
 import { useWorkbenchStore } from "../../lib/useWorkbenchStore";
 
@@ -85,7 +86,12 @@ function PreviewCanvas({
 }
 
 export function OriginalFilePreviewModal() {
-  const { previewOriginalInvoiceIds, closeOriginalPreview } = useWorkbenchStore();
+  const { previewOriginalInvoiceIds, closeOriginalPreview } = useWorkbenchStore(
+    useShallow((s) => ({
+      previewOriginalInvoiceIds: s.previewOriginalInvoiceIds,
+      closeOriginalPreview: s.closeOriginalPreview,
+    })),
+  );
   const [pages, setPages] = useState<PrintAttachmentPage[]>([]);
   const [loading, setLoading] = useState(false);
   const [activeIdx, setActiveIdx] = useState(0);

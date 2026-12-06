@@ -1,5 +1,6 @@
 import { Download, FileSpreadsheet, Package, Paperclip, Printer, X } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { type SheetTab, useWorkbenchStore } from "../../lib/useWorkbenchStore";
 import { EditableReimbursementSheet } from "./EditableReimbursementSheet";
 import {
@@ -23,7 +24,18 @@ export function PrintPreviewModal() {
     printModalOpen,
     setPrintModalOpen,
     startPrompt,
-  } = useWorkbenchStore();
+  } = useWorkbenchStore(
+    useShallow((s) => ({
+      invoices: s.invoices,
+      config: s.config,
+      artifacts: s.artifacts,
+      sheetTab: s.sheetTab,
+      setSheetTab: s.setSheetTab,
+      printModalOpen: s.printModalOpen,
+      setPrintModalOpen: s.setPrintModalOpen,
+      startPrompt: s.startPrompt,
+    })),
+  );
   const [includeOriginals, setIncludeOriginals] = useState(true);
   const [layout, setLayout] = useState<PrintLayoutMode>("2up");
   const [attachmentPages, setAttachmentPages] = useState(0);
