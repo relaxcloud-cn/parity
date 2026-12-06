@@ -54,7 +54,7 @@ export function HabitCoachComposer({
               ? "请先前往「偏好设置」完成智能引擎配置…"
               : focusedHabit
                 ? `直接说想怎么改「${focusedHabit.label}」…`
-                : "输入报销习惯调整指令，例如：区分客户拜访与加班交通口径…"
+                : "输入报销记忆调整指令，例如：区分客户拜访与加班交通口径…"
           }
           className="max-h-28 flex-1 resize-none bg-transparent text-[12.5px] leading-relaxed text-primary outline-none placeholder:text-secondary disabled:opacity-50"
         />

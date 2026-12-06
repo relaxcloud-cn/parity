@@ -45,13 +45,13 @@ function buildInitialGreeting(
   justOnboarded: boolean,
 ): string {
   if (!hasLlm) {
-    return "请先前往左侧「偏好设置」完成智能引擎配置，即可在此通过对话建立与维护报销习惯。";
+    return "请先前往左侧「偏好设置」完成智能引擎配置，即可在此通过对话建立与维护报销记忆。";
   }
   if (memoriesCount === 0) {
-    const prefix = justOnboarded ? "智能引擎已就绪。" : "欢迎使用报销习惯配置。";
+    const prefix = justOnboarded ? "智能引擎已就绪。" : "欢迎使用报销记忆配置。";
     return `${prefix}您可填写下方快速配置表单（均为选填，可随时跳过），或直接在此输入您的报销偏好与习惯。`;
   }
-  return "当前为独立报销习惯会话（与工作台核验隔离）。您可直接指令新增、拆分、修改或删除左侧习惯，确认后即时生效。";
+  return "当前为独立报销记忆会话（与工作台核验隔离）。您可直接指令新增、拆分、修改或删除左侧记忆，确认后即时生效。";
 }
 
 function makeWelcomeItem(text: string): TimelineItem {
@@ -183,7 +183,7 @@ export function HabitCoachChat({
           ? {
               ...item,
               state: "resolved",
-              resolutionLabel: `已确认应用 ${selected.length} 项报销习惯调整`,
+              resolutionLabel: `已确认应用 ${selected.length} 项报销记忆调整`,
             }
           : item,
       ),
@@ -213,7 +213,7 @@ export function HabitCoachChat({
     setShowSurvey(false);
     setTimeline((prev) => [
       ...prev,
-      makeWelcomeItem(`已保存 **${saved} 条** 报销习惯并同步至左侧，后续核验将自动适用。`),
+      makeWelcomeItem(`已保存 **${saved} 条** 报销记忆并同步至左侧，后续核验将自动适用。`),
     ]);
   };
 
@@ -234,8 +234,8 @@ export function HabitCoachChat({
 
   const quickPrompts =
     memoriesCount === 0
-      ? ["引导我逐项配置报销习惯", "基于历史票据自动分析习惯"]
-      : ["梳理并规范现有报销习惯", "调整加班打车时间段口径"];
+      ? ["引导我逐项配置报销记忆", "基于历史票据自动提炼记忆"]
+      : ["梳理并规范现有报销记忆", "调整加班打车时间段口径"];
 
   const hasActiveStream = timeline.some((i) => i.kind === "assistant" && i.streaming);
 
@@ -247,7 +247,7 @@ export function HabitCoachChat({
             <Sparkles className="h-3.5 w-3.5" />
           </span>
           <div>
-            <div className="text-[13px] font-semibold text-primary">报销习惯助手</div>
+            <div className="text-[13px] font-semibold text-primary">报销记忆助手</div>
             <div className="text-[10.5px] text-secondary">独立习惯会话 · 实时同步生效</div>
           </div>
         </div>

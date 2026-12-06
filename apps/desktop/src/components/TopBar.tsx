@@ -14,7 +14,7 @@ const SECTION_TITLE: Record<NavSection, string> = {
   workbench: "报销工作台",
   batches: "报销批次",
   approvals: "已报销台账",
-  memory: "报销规则",
+  memory: "报销记忆",
   usage: "运行监控与开销",
   settings: "偏好设置",
 };

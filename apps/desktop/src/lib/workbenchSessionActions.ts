@@ -184,7 +184,16 @@ export function createSessionActions(set: StoreSet, get: StoreGet) {
       set((s) => ({
         timeline: [...s.timeline, { kind: "user", id: `${mode}_${Date.now()}`, text: trimmed }],
       }));
-      await steerActiveTurn(trimmed, mode);
+      const steered = await steerActiveTurn(trimmed, mode);
+      if (!steered) {
+        set({ running: true });
+        try {
+          await runAgentTurn(trimmed, (ev) => get().applyEvent(ev), []);
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err);
+          get().applyEvent({ type: "RUN_ERROR", run_id: "ipc_err", message: msg });
+        }
+      }
     },
 
     abortTurn: async () => {

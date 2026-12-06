@@ -164,16 +164,25 @@ pub async fn post_turn_steer(
     if trimmed.is_empty() {
         return Json(json!({ "ok": false, "error": "empty message" }));
     }
+    let is_active = state
+        .live_run
+        .lock()
+        .map(|mut live| {
+            if !live.active {
+                return false;
+            }
+            live.current_phase = "已收到中途纠偏指令，即将转向".to_string();
+            true
+        })
+        .unwrap_or(false);
+    if !is_active {
+        return Json(json!({ "ok": false, "active": false }));
+    }
     let is_follow_up = req.mode.as_deref() == Some("follow_up");
     if is_follow_up {
         state.steering.follow_up(trimmed);
     } else {
         state.steering.steer(trimmed);
-    }
-    if let Ok(mut live) = state.live_run.lock()
-        && live.active
-    {
-        live.current_phase = "已收到中途纠偏指令，即将转向".to_string();
     }
     Json(json!({
         "ok": true,

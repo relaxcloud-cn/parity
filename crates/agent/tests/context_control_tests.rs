@@ -433,3 +433,46 @@ async fn mid_batch_abort_backfills_synthetic_tool_results_so_session_stays_valid
         .expect("resume ok");
     assert!(matches!(resumed, RunStatus::Completed { .. }));
 }
+
+#[tokio::test]
+async fn steering_queued_during_text_only_step_is_not_dropped() {
+    let steering = SteeringHandle::new();
+    let st_clone = steering.clone();
+    let llm = Arc::new(ScriptedLlm::new(vec![
+        Box::new(move |_| {
+            st_clone.steer("这笔行程属于团队建设费用");
+            LlmResponse {
+                usage: None,
+                content: Some("上一笔已处理完毕。".to_string()),
+                tool_calls: vec![],
+            }
+        }),
+        Box::new(|msgs| {
+            assert!(
+                msgs.iter()
+                    .any(|m| m.role == Role::User && m.content.contains("团队建设费用")),
+                "steering queued during final text step must be drained before RunFinished"
+            );
+            LlmResponse {
+                usage: None,
+                content: Some("已收到并更新为团队建设费用。".to_string()),
+                tool_calls: vec![],
+            }
+        }),
+    ]));
+
+    let runtime = AgentRuntime::new(llm, ToolRegistry::new()).with_steering(steering);
+    let mut session = AgentSession::new("system", 6);
+    let status = runtime
+        .start_turn(&mut session, "请修正第一笔摘要", &NoopSink)
+        .await
+        .expect("turn ok");
+
+    assert_eq!(
+        status,
+        RunStatus::Completed {
+            final_message: "已收到并更新为团队建设费用。".to_string()
+        }
+    );
+    assert_eq!(session.step_count, 2);
+}

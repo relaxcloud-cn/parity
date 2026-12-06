@@ -9,7 +9,7 @@ import { HabitSuggestionsPanel } from "./HabitSuggestionsPanel";
 import { MemoryListItem } from "./MemoryListItem";
 
 const NEW_HABIT_OPTIONS = [
-  { key: "custom", label: "自定义报销习惯" },
+  { key: "custom", label: "自定义报销记忆" },
   ...Object.entries(ALL_RULE_LABELS).map(([key, label]) => ({ key, label })),
 ];
 
@@ -176,7 +176,7 @@ export function MemoryView() {
       <div className="flex h-full flex-col gap-3 overflow-hidden pr-1">
         <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
           <div className="flex items-center gap-2.5">
-            <h2 className="text-[19px] font-semibold tracking-[-0.02em] text-primary">报销习惯</h2>
+            <h2 className="text-[19px] font-semibold tracking-[-0.02em] text-primary">报销记忆</h2>
             <span className="tabular-nums rounded-full bg-muted px-2.5 py-0.5 text-[11px] font-medium text-secondary">
               {memories.length} 条生效
             </span>
@@ -198,7 +198,7 @@ export function MemoryView() {
               }`}
             >
               <MessageSquare className="h-3 w-3" />
-              {coachOpen ? "收起助手" : "习惯助手"}
+              {coachOpen ? "收起助手" : "记忆助手"}
             </button>
             <button
               type="button"
@@ -207,7 +207,7 @@ export function MemoryView() {
               className="transition-colors inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-[11.5px] font-medium text-secondary hover:bg-muted active:scale-[0.98] disabled:opacity-50"
             >
               <RefreshCw className={`h-3 w-3 ${isSpinning ? "animate-spin" : ""}`} />
-              {discovering ? "分析中…" : "分析历史习惯"}
+              {discovering ? "分析中…" : "提炼历史记忆"}
             </button>
             <button
               type="button"
@@ -215,7 +215,7 @@ export function MemoryView() {
               className="transition-opacity inline-flex items-center gap-1 rounded-full bg-accent-bg px-3.5 py-1.5 text-[11.5px] font-medium text-on-accent hover:opacity-90 active:scale-[0.98]"
             >
               {addingNew ? <X className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
-              {addingNew ? "收起" : "新增习惯"}
+              {addingNew ? "收起" : "新增记忆"}
             </button>
           </div>
         </div>
@@ -224,7 +224,7 @@ export function MemoryView() {
           {addingNew && (
             <div className="rounded-[18px] border border-accent bg-card p-4 shadow-[0_2px_10px_rgba(59,91,219,0.06)]">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-[12px] font-semibold text-primary">新增报销习惯</span>
+                <span className="text-[12px] font-semibold text-primary">新增报销记忆</span>
                 <select
                   value={newKey}
                   onChange={(e) => setNewKey(e.target.value)}
@@ -258,7 +258,7 @@ export function MemoryView() {
                   onClick={() => void handleCreateHabit()}
                   className="rounded-full bg-accent-bg px-3.5 py-1 text-[11.5px] font-medium text-white hover:bg-accent-bg disabled:opacity-40"
                 >
-                  保存习惯
+                  保存记忆
                 </button>
               </div>
             </div>
@@ -289,7 +289,7 @@ export function MemoryView() {
                 <AutoGrowTextarea
                   value={draftOverrides[item.key] ?? item.content ?? ""}
                   onChange={(val) => handleEditPendingDraft(item.key, val)}
-                  placeholder="可直接编辑待确认的新增习惯…"
+                  placeholder="可直接编辑待确认的新增记忆…"
                   className="text-[13px] leading-relaxed text-primary"
                 />
               </div>
@@ -298,7 +298,7 @@ export function MemoryView() {
 
           {memories.length === 0 && pendingNewItems.length === 0 ? (
             <div className="border border-border bg-card shadow-xs rounded-[18px] border border-dashed border-border px-6 py-12 text-center text-[13px] text-secondary">
-              暂无已生效的报销习惯。点击右上角「新增习惯」，或在右侧对话中直接告诉助手你的报销偏好。
+              暂无已生效的报销记忆。点击右上角「新增记忆」，或在右侧对话中直接告诉助手你的办公地、客户与归类口径。
             </div>
           ) : (
             memories.map((item) => {

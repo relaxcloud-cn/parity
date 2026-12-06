@@ -157,6 +157,7 @@ export function StudioPane() {
                           icon={<Download size={13} />}
                           label="明细表"
                           href={xlsxFile.url}
+                          target="_blank"
                         />
                       )}
                       {zipFile && (
@@ -166,6 +167,7 @@ export function StudioPane() {
                           icon={<Download size={13} />}
                           label="归档包"
                           href={zipFile.url}
+                          target="_blank"
                         />
                       )}
                     </HStack>
@@ -178,7 +180,7 @@ export function StudioPane() {
           <StudioDeliveryBar
             onOpenApprovalPreview={() => {
               void startPrompt(
-                "请结合公司飞书报销模板与我的历史报销习惯，把当前批次已确认票据自动拆单填报，并生成多单预览供我核对提交。",
+                "请结合公司飞书报销模板与我的报销记忆，把当前批次已确认票据自动拆单填报，并生成多单预览供我核对提交。",
               );
             }}
           />

@@ -136,7 +136,9 @@ export async function steerActiveTurn(
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ message, mode }),
     });
-    return res.ok;
+    if (!res.ok) return false;
+    const data = (await res.json()) as { ok?: boolean };
+    return data.ok === true;
   } catch {
     return false;
   }
@@ -150,7 +152,9 @@ export async function abortActiveTurn(reason?: string): Promise<boolean> {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ reason }),
     });
-    return res.ok;
+    if (!res.ok) return false;
+    const data = (await res.json()) as { ok?: boolean };
+    return data.ok === true;
   } catch {
     return false;
   }

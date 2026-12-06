@@ -91,7 +91,7 @@ export function HabitOnboardingCard({ onSubmit, onSkip }: HabitOnboardingCardPro
           </span>
           <div>
             <div className="text-[12.5px] font-semibold text-primary">
-              快速初始化报销习惯（均为选填）
+              快速初始化报销记忆（均为选填）
             </div>
             <div className="text-[11px] text-secondary">
               留空或跳过不影响使用，后续核验将自动归纳习惯建议

@@ -115,7 +115,7 @@ export function HabitSuggestionsPanel({
           <Sparkles className={`h-3.5 w-3.5 text-accent ${discovering ? "animate-pulse" : ""}`} />
           <span>
             {discovering && suggestions.length === 0
-              ? "正在从历史票据中分析报销习惯…"
+              ? "正在从历史票据中提炼报销记忆…"
               : `待确认建议（${suggestions.length} 条）`}
           </span>
           {suggestions.length > 0 &&

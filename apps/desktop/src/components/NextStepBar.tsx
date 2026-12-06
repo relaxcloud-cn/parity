@@ -68,6 +68,7 @@ function ConfirmedDeliveryActions({
           label="下载归档包（ZIP）"
           icon={<Download className="h-3 w-3" />}
           href={latestZip.url}
+          target="_blank"
         />
       ) : (
         <Button

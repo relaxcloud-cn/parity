@@ -123,7 +123,7 @@ export function BatchKickoffCard({
               size="sm"
               value={projectName}
               onChange={setProjectName}
-              placeholder="如：华东交付项目（留空按报销规则自动归类）"
+              placeholder="如：华东交付项目（留空按报销记忆自动归类）"
             />
             {projectHints.length > 0 && (
               <HStack wrap="wrap" gap={1}>

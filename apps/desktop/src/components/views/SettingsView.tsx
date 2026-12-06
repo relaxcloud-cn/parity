@@ -324,7 +324,7 @@ export function SettingsView() {
               }}
               className="transition-colors inline-flex shrink-0 items-center gap-1 rounded-full bg-accent-bg px-3.5 py-1.5 text-[11.5px] font-medium text-on-accent hover:opacity-90"
             >
-              配置报销习惯
+              配置报销记忆
               <ArrowRight className="h-3.5 w-3.5" />
             </button>
           </div>

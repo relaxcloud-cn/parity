@@ -6,7 +6,6 @@ import { MoreMenu } from "@astryxdesign/core/MoreMenu";
 import { HStack, VStack } from "@astryxdesign/core/Stack";
 import { StatusDot } from "@astryxdesign/core/StatusDot";
 import { Text } from "@astryxdesign/core/Text";
-import { Tooltip } from "@astryxdesign/core/Tooltip";
 import { AtSign } from "lucide-react";
 import { memo, useMemo } from "react";
 import { useWorkbenchStore } from "../lib/useWorkbenchStore";
@@ -143,24 +142,27 @@ export const SourceInvoiceRow = memo(function SourceInvoiceRow({
               <HStack vAlign="center" gap={0.5} style={{ flexShrink: 0 }}>
                 {meta.highlightBadge && <Badge variant={meta.badge} label={meta.label} />}
                 <div
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onMouseUp={(e) => e.stopPropagation()}
+                  onClick={(e) => e.stopPropagation()}
+                  onKeyDown={(e) => e.stopPropagation()}
                   className={
                     selected
                       ? "flex items-center gap-0.5 opacity-100 transition-opacity"
                       : "flex items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"
                   }
                 >
-                  <Tooltip content="在对话中 @ 提及" placement="above">
-                    <IconButton
-                      size="sm"
-                      variant="ghost"
-                      label="在对话中 @ 提及"
-                      icon={<AtSign size={13} />}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onMention(row);
-                      }}
-                    />
-                  </Tooltip>
+                  <IconButton
+                    size="sm"
+                    variant="ghost"
+                    label="在对话中 @ 提及"
+                    tooltip="在对话中 @ 提及"
+                    icon={<AtSign size={13} />}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onMention(row);
+                    }}
+                  />
                   <MoreMenu
                     items={menuItems}
                     size="sm"

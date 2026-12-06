@@ -101,6 +101,8 @@ export function ChatComposer({
   const [selectedIndex, setSelectedIndex] = useState(0);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const inputRef = useRef(input);
+  inputRef.current = input;
   const pendingMentionInvoice = useWorkbenchStore((s) => s.pendingMentionInvoice);
   const requestMentionInvoice = useWorkbenchStore((s) => s.requestMentionInvoice);
 
@@ -109,18 +111,19 @@ export function ChatComposer({
     const row = pendingMentionInvoice;
     requestMentionInvoice(null);
     const token = `${formatMentionToken(row)} `;
-    setInput((prev) => {
-      const sep = prev.length > 0 && !/\s$/.test(prev) ? " " : "";
-      const next = `${prev}${sep}${token}`;
-      setCursorPos(next.length);
-      return next;
-    });
-    setMentionedInvoices((prev) => (prev.some((x) => x.id === row.id) ? prev : [...prev, row]));
+    const prev = inputRef.current;
+    const sep = prev.length > 0 && !/\s$/.test(prev) ? " " : "";
+    const next = `${prev}${sep}${token}`;
+    inputRef.current = next;
+    setInput(next);
+    setCursorPos(next.length);
+    setMenuDismissed(true);
+    setMentionedInvoices((list) => (list.some((x) => x.id === row.id) ? list : [...list, row]));
     requestAnimationFrame(() => {
       const el = textareaRef.current;
       if (!el) return;
       el.focus();
-      el.setSelectionRange(el.value.length, el.value.length);
+      el.setSelectionRange(next.length, next.length);
       autoResizeTextarea(el);
     });
   }, [pendingMentionInvoice, requestMentionInvoice]);

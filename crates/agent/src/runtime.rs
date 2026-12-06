@@ -336,10 +336,14 @@ impl AgentRuntime {
             ));
 
             if response.tool_calls.is_empty() {
-                if let Some(st) = &self.steering
-                    && self.inject_queue(session, &st.drain_follow_ups(), "follow_up_injected")
-                {
-                    continue;
+                if let Some(st) = &self.steering {
+                    let steered =
+                        self.inject_queue(session, &st.drain_steering(), "steering_injected");
+                    let followed =
+                        self.inject_queue(session, &st.drain_follow_ups(), "follow_up_injected");
+                    if steered || followed {
+                        continue;
+                    }
                 }
                 session.status = RunStatus::Completed {
                     final_message: assistant_text,

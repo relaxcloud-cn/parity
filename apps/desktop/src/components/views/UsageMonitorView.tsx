@@ -13,14 +13,14 @@ const STATUS_BADGE: Record<string, { label: string; cls: string }> = {
 
 const AGENT_BADGE: Record<string, { label: string; cls: string }> = {
   invoice_auditor: { label: "报销核验助手", cls: "bg-accent-muted text-accent" },
-  habit_coach: { label: "报销习惯助手", cls: "bg-[#4f46e5]/10 text-[#4338ca]" },
+  habit_coach: { label: "报销记忆助手", cls: "bg-[#4f46e5]/10 text-[#4338ca]" },
   habit_distiller: { label: "历史台账巡检", cls: "bg-warning-muted text-warning" },
 };
 
 const AGENT_FILTERS = [
   { id: "all", label: "全部" },
   { id: "invoice_auditor", label: "报销核验助手" },
-  { id: "habit_coach", label: "报销习惯助手" },
+  { id: "habit_coach", label: "报销记忆助手" },
   { id: "habit_distiller", label: "历史台账巡检" },
 ];
 

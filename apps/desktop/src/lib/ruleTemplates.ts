@@ -110,5 +110,5 @@ export function labelForHabitKey(key: string): string {
   if (k.includes("overtime") || k.includes("taxi")) return "加班打车习惯";
   if (k.includes("dining") || k.includes("entertain")) return "餐饮与招待习惯";
   if (k.includes("commute") || k.includes("metro")) return "市内交通习惯";
-  return "个人报销习惯";
+  return "个人报销记忆";
 }

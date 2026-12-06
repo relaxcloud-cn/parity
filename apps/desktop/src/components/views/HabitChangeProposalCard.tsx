@@ -130,7 +130,7 @@ export function HabitChangeProposalCard({
 }: HabitChangeProposalCardProps) {
   const changes = useMemo(() => parseChanges(card), [card]);
   const summary =
-    typeof card.payload.summary === "string" ? card.payload.summary : "请确认以下报销习惯调整";
+    typeof card.payload.summary === "string" ? card.payload.summary : "请确认以下报销记忆调整";
   const [selectedIdx, setSelectedIdx] = useState<Set<number>>(
     () => new Set(changes.map((_, idx) => idx)),
   );
