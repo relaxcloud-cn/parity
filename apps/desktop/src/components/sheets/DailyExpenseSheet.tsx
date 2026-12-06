@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useWorkbenchStore } from "../../lib/useWorkbenchStore";
 import type { AppConfigSummary, InvoiceRow } from "../../types/agui";
 import { AutoGrowTextarea } from "./AutoGrowTextarea";
 import { fmtCents, parseCents, toChineseCapital, todayIso } from "./sheetFormat";
@@ -10,6 +11,7 @@ interface Props {
 
 interface DailyRow {
   id: string;
+  invoiceId: string | null;
   purpose: string;
   amount: string;
 }
@@ -20,11 +22,12 @@ const TH = "border border-black bg-[#fafafa] px-2 py-1.5 text-center font-semibo
 const TD = "border border-black px-2 py-1.5 align-middle";
 
 export function DailyExpenseSheet({ invoices, config }: Props) {
+  const updateInvoice = useWorkbenchStore((s) => s.updateInvoice);
   const [name, setName] = useState(config?.profile.name ?? "");
   const [dept, setDept] = useState(config?.profile.department ?? "");
   const [date, setDate] = useState(todayIso());
   const [rows, setRows] = useState<DailyRow[]>(() =>
-    ["d0", "d1", "d2", "d3"].map((id) => ({ id, purpose: "", amount: "" })),
+    ["d0", "d1", "d2", "d3"].map((id) => ({ id, invoiceId: null, purpose: "", amount: "" })),
   );
 
   useEffect(() => {
@@ -35,14 +38,25 @@ export function DailyExpenseSheet({ invoices, config }: Props) {
   }, [config]);
 
   useEffect(() => {
+    const count = Math.max(4, invoices.length);
     setRows(
-      ["d0", "d1", "d2", "d3"].map((id, idx) => ({
-        id,
+      Array.from({ length: count }, (_, idx) => ({
+        id: invoices[idx]?.id ?? `d${idx}`,
+        invoiceId: invoices[idx]?.id ?? null,
         purpose: invoices[idx]?.description ?? "",
         amount: invoices[idx]?.amountYuan ?? "",
       })),
     );
   }, [invoices]);
+
+  const commitPurpose = (row: DailyRow) => {
+    if (!row.invoiceId) return;
+    const orig = invoices.find((i) => i.id === row.invoiceId);
+    const trimmed = row.purpose.trim();
+    if (orig && trimmed && trimmed !== orig.description.trim()) {
+      void updateInvoice({ id: row.invoiceId, description: trimmed });
+    }
+  };
 
   const totalCents = rows.reduce((s, r) => s + parseCents(r.amount), 0);
 
@@ -103,6 +117,7 @@ export function DailyExpenseSheet({ invoices, config }: Props) {
                       prev.map((r) => (r.id === row.id ? { ...r, purpose: val } : r)),
                     )
                   }
+                  onBlur={() => commitPurpose(row)}
                 />
               </td>
               <td colSpan={2} className={TD}>

@@ -424,14 +424,9 @@ impl ApprovalProvider for FeishuApprovalProvider {
             return Ok(format!("DRY_RUN:batch:{}", invoices.len()));
         }
 
-        let user_token = self.auth.valid_access_token(Utc::now()).await.ok();
-        let primary_token = match user_token.as_deref() {
-            Some(tok) => tok.to_string(),
-            None => self.auth.tenant_access_token().await?,
-        };
-        let file_codes = self
-            .upload_invoice_attachments(&primary_token, invoices)
-            .await;
+        // 飞书官方 POST /open-apis/approval/v4/instances 与文件上传接口仅支持 tenant_access_token
+        let token = self.auth.tenant_access_token().await?;
+        let file_codes = self.upload_invoice_attachments(&token, invoices).await;
         let form = if let Some(custom) = form_override_json.map(str::trim).filter(|s| !s.is_empty())
         {
             custom.to_string()
@@ -446,39 +441,20 @@ impl ApprovalProvider for FeishuApprovalProvider {
         };
 
         let url = format!("{}/open-apis/approval/v4/instances", self.auth.base_url());
-        let body = json!({
-            "approval_code": self.approval_code,
-            "open_id": self.user_open_id,
-            "form": form,
-        });
-        let mut env: ApiEnvelope<CreateInstanceData> = self
+        let env: ApiEnvelope<CreateInstanceData> = self
             .auth
             .http()
-            .post(&url)
-            .bearer_auth(&primary_token)
-            .json(&body)
+            .post(url)
+            .bearer_auth(&token)
+            .json(&json!({
+                "approval_code": self.approval_code,
+                "open_id": self.user_open_id,
+                "form": form,
+            }))
             .send()
             .await?
             .json()
             .await?;
-
-        // 若用户身份凭证不被当前租户/应用配置接受，自动回退应用身份凭证尝试一次
-        if env.code != 0
-            && user_token.is_some()
-            && let Ok(tenant_tok) = self.auth.tenant_access_token().await
-            && let Ok(resp) = self
-                .auth
-                .http()
-                .post(&url)
-                .bearer_auth(&tenant_tok)
-                .json(&body)
-                .send()
-                .await
-            && let Ok(fallback) = resp.json::<ApiEnvelope<CreateInstanceData>>().await
-            && fallback.code == 0
-        {
-            env = fallback;
-        }
 
         if env.code != 0 {
             return Err(FeishuError::Api {

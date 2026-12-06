@@ -1,7 +1,24 @@
 import { useEffect, useState } from "react";
+import { useWorkbenchStore } from "../../lib/useWorkbenchStore";
 import type { AppConfigSummary, InvoiceRow } from "../../types/agui";
 import { AutoGrowTextarea } from "./AutoGrowTextarea";
 import { extractRouteDest, fmtCents, parseCents, toChineseCapital } from "./sheetFormat";
+
+type TravelColumn = "flight" | "train" | "taxi" | "lodging";
+
+function classifyTravelColumn(inv: InvoiceRow): TravelColumn {
+  const text = `${inv.vendor} ${inv.description}`.toLowerCase();
+  if (
+    /滴滴|高德|曹操|t3|优步|uber|打车|网约车|市内交通|快车|专车|出租/.test(text) &&
+    !/铁路|12306|高铁|动车/.test(text)
+  ) {
+    return "taxi";
+  }
+  if (/铁路|12306|铁道|高铁|动车|火车|车次/.test(text)) return "train";
+  if (/航空|机票|航班|飞机|airlines|airways/.test(text)) return "flight";
+  if (/酒店|宾馆|旅馆|住宿|房费|hotel|inn/.test(text)) return "lodging";
+  return "taxi";
+}
 
 interface Props {
   invoices: InvoiceRow[];
@@ -45,7 +62,29 @@ const FIELDS = [
   "allowance",
 ] as const;
 
+function fmtNonZero(cents: number): string {
+  return cents > 0 ? fmtCents(cents) : "";
+}
+
+function buildTravelSummaryRow(invoices: InvoiceRow[]): TravelRow {
+  const first = invoices[0];
+  const sums = { flight: 0, train: 0, taxi: 0, lodging: 0 };
+  for (const inv of invoices) {
+    sums[classifyTravelColumn(inv)] += parseCents(inv.amountYuan);
+  }
+  return {
+    ...EMPTY_ROW("t0"),
+    destination: first ? extractRouteDest(first.description) : "",
+    dateRange: first?.serviceDate ?? "",
+    flight: fmtNonZero(sums.flight),
+    train: fmtNonZero(sums.train),
+    taxi: fmtNonZero(sums.taxi),
+    lodging: fmtNonZero(sums.lodging),
+  };
+}
+
 export function TravelExpenseSheet({ invoices, config }: Props) {
+  const updateInvoice = useWorkbenchStore((s) => s.updateInvoice);
   const [name, setName] = useState(config?.profile.name ?? "");
   const [dept, setDept] = useState(config?.profile.department ?? "");
   const [title, setTitle] = useState(config?.profile.title ?? "");
@@ -64,24 +103,20 @@ export function TravelExpenseSheet({ invoices, config }: Props) {
 
   useEffect(() => {
     if (invoices.length === 0) return;
-    const first = invoices[0];
-    setProjectName(first?.projectName ?? "通用出差");
+    setProjectName(invoices[0]?.projectName ?? "通用出差");
     setAttachments(String(invoices.reduce((s, i) => s + (i.hasItinerary ? 2 : 1), 0)));
-    const trainSum = invoices
-      .filter((i) => i.vendor.includes("铁路") || i.description.includes("→"))
-      .reduce((s, i) => s + parseCents(i.amountYuan), 0);
-    const otherSum = invoices.reduce((s, i) => s + parseCents(i.amountYuan), 0) - trainSum;
-    setRows([
-      {
-        ...EMPTY_ROW("t0"),
-        destination: first ? extractRouteDest(first.description) : "",
-        dateRange: first?.serviceDate ?? "",
-        train: trainSum > 0 ? fmtCents(trainSum) : "",
-        taxi: otherSum > 0 ? fmtCents(otherSum) : "",
-      },
-      EMPTY_ROW("t1"),
-    ]);
+    setRows([buildTravelSummaryRow(invoices), EMPTY_ROW("t1")]);
   }, [invoices]);
+
+  const commitProjectName = () => {
+    const trimmed = projectName.trim();
+    if (!trimmed) return;
+    for (const inv of invoices) {
+      if ((inv.projectName ?? "").trim() !== trimmed) {
+        void updateInvoice({ id: inv.id, projectName: trimmed });
+      }
+    }
+  };
 
   const totalCents = rows.reduce(
     (s, r) =>
@@ -137,7 +172,11 @@ export function TravelExpenseSheet({ invoices, config }: Props) {
           <tr>
             <td className={TH}>项目名称</td>
             <td colSpan={6} className={TD}>
-              <AutoGrowTextarea value={projectName} onChange={setProjectName} />
+              <AutoGrowTextarea
+                value={projectName}
+                onChange={setProjectName}
+                onBlur={commitProjectName}
+              />
             </td>
           </tr>
           <tr>
