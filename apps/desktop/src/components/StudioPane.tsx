@@ -58,7 +58,7 @@ export function StudioPane() {
           style={{ contain: "layout style paint" }}
           className={previewMode === "sheet" && !printModalOpen ? "print-reset" : "no-print"}
         >
-          <VStack paddingInline={3} paddingBlock={2.5} className="no-print">
+          <VStack paddingInline={3} paddingBlock={2} className="no-print">
             <SegmentedControl
               label="工作区视图"
               size="sm"
@@ -141,7 +141,7 @@ export function StudioPane() {
                   <HStack
                     hAlign="between"
                     vAlign="center"
-                    paddingInline={3.5}
+                    paddingInline={3}
                     paddingBlock={1.5}
                     className="no-print"
                   >

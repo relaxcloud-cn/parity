@@ -184,9 +184,11 @@ export function SourcesPane() {
             menu={ctxMenu}
             onClose={() => setCtxMenu(null)}
             onMention={requestMentionInvoice}
+            onEdit={selectInvoice}
             onPreviewOriginal={(id) => openOriginalPreview(id)}
-            onOpenSheet={openInvoiceSheet}
-            onUpdateStatus={(id, status) => void updateInvoice({ id, status })}
+            onOpenSheet={(row) => openInvoiceSheet(row.category)}
+            onChangeStatus={(id, status) => void updateInvoice({ id, status })}
+            onChangeRole={(id, role) => void updateInvoice({ id, role })}
           />
         )}
       </VStack>

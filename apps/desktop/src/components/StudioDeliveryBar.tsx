@@ -35,7 +35,7 @@ export function StudioDeliveryBar({
     return (
       <>
         <Divider />
-        <HStack hAlign="between" vAlign="center" paddingInline={4} paddingBlock={2.5} gap={2}>
+        <HStack hAlign="between" vAlign="center" paddingInline={4} paddingBlock={2} gap={2}>
           <Text type="supporting" color="secondary">
             {pendingCount > 0
               ? `还有 ${pendingCount} 笔待核验，确认可报销后可发起审批`
