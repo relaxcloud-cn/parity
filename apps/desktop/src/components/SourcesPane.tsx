@@ -1,6 +1,8 @@
 import { Check, FileSpreadsheet, ReceiptText, SlidersHorizontal } from "lucide-react";
 import { type LedgerFilter, useWorkbenchStore } from "../lib/useWorkbenchStore";
 import type { InvoiceCategory, InvoiceRow, InvoiceStatus } from "../types/agui";
+import { ExcludedInvoicesDrawer } from "./ExcludedInvoicesDrawer";
+import { fmtCents, parseCents } from "./sheets/sheetFormat";
 
 const FILTERS: { key: LedgerFilter; label: string }[] = [
   { key: "all", label: "全部" },
@@ -48,7 +50,7 @@ const STATUS_META: Record<InvoiceStatus, { label: string; dot: string; badge: st
 function matchesFilter(row: InvoiceRow, filter: LedgerFilter): boolean {
   if (filter === "all") return true;
   if (filter === "duplicate") {
-    return row.status === "duplicate_suspected" || row.status === "skipped_duplicate";
+    return row.status === "duplicate_suspected";
   }
   if (filter === "confirmed") {
     return row.status === "confirmed" || row.status === "submitted";
@@ -80,11 +82,16 @@ export function SourcesPane() {
     openInvoiceSheet,
     updateInvoice,
   } = useWorkbenchStore();
-  const visible = invoices.filter((r) => matchesFilter(r, filter));
-  const readyCount = invoices.filter(
-    (r) =>
-      r.role !== "uninvoiced_expense" && (r.status === "confirmed" || r.status === "submitted"),
-  ).length;
+  const activeInvoices = invoices.filter((r) => r.status !== "skipped_duplicate");
+  const excludedInvoices = invoices.filter((r) => r.status === "skipped_duplicate");
+  const visible = activeInvoices.filter((r) => matchesFilter(r, filter));
+  const billableInvoices = activeInvoices.filter((r) => r.role !== "uninvoiced_expense");
+  const confirmedRows = billableInvoices.filter((r) => r.status === "confirmed");
+  const submittedRows = billableInvoices.filter((r) => r.status === "submitted");
+  const readyCount = confirmedRows.length + submittedRows.length;
+  const confirmedCents = confirmedRows.reduce((s, r) => s + parseCents(r.amountYuan), 0);
+  const submittedCents = submittedRows.reduce((s, r) => s + parseCents(r.amountYuan), 0);
+  const reimbursableCents = confirmedCents + submittedCents;
 
   return (
     <section className="no-print apple-surface flex h-full flex-col overflow-hidden rounded-[20px]">
@@ -94,7 +101,7 @@ export function SourcesPane() {
           票据清单
         </span>
         <span className="apple-num rounded-full bg-black/[0.05] px-2.5 py-0.5 text-[11px] font-medium text-[#6e6e73]">
-          共 {invoices.length} 份
+          共 {activeInvoices.length} 份
         </span>
       </div>
 
@@ -120,7 +127,9 @@ export function SourcesPane() {
       <div className="flex-1 space-y-1.5 overflow-y-auto p-2.5">
         {visible.length === 0 && (
           <div className="mt-6 rounded-2xl border border-dashed border-black/[0.08] bg-[#f5f5f7]/60 px-5 py-7 text-center text-[12px] leading-relaxed text-[#6e6e73]">
-            当前筛选条件下暂无票据。点击上方「同步并核验票据」或在中间发起核验。
+            {excludedInvoices.length > 0 && filter === "all"
+              ? `当前无待报销票据（已自动收起 ${excludedInvoices.length} 份已排除重复票）`
+              : "当前筛选条件下暂无票据。点击上方「同步并核验票据」或在中间发起核验。"}
           </div>
         )}
         {visible.map((row) => {
@@ -219,13 +228,33 @@ export function SourcesPane() {
             </div>
           );
         })}
+        <ExcludedInvoicesDrawer
+          items={excludedInvoices}
+          selectedId={selectedInvoiceId}
+          onSelect={selectInvoice}
+          onRestore={(id) => {
+            selectInvoice(id);
+            void updateInvoice({ id, status: "confirmed" });
+          }}
+        />
       </div>
 
-      <div className="flex items-center justify-between border-t border-black/[0.05] bg-[#fbfbfd] px-4 py-2.5 text-[11.5px] text-[#6e6e73]">
-        <span>可报销 / 已提交</span>
-        <span className="apple-num font-semibold text-[#1d1d1f]">
-          {readyCount} / {invoices.length} 份
-        </span>
+      <div className="space-y-1 border-t border-black/[0.05] bg-[#fbfbfd] px-4 py-2.5 text-[11.5px] text-[#6e6e73]">
+        <div className="flex items-baseline justify-between">
+          <span className="font-medium text-[#1d1d1f]">当前可报销总额</span>
+          <span className="apple-num text-[15px] font-semibold tracking-[-0.01em] text-[#1d7a36]">
+            ¥{fmtCents(reimbursableCents)}
+          </span>
+        </div>
+        <div className="apple-num flex items-center justify-between text-[11px] text-[#86868b]">
+          <span>
+            待提交 ¥{fmtCents(confirmedCents)}
+            {submittedCents > 0 ? ` · 已提交 ¥${fmtCents(submittedCents)}` : ""}
+          </span>
+          <span>
+            {readyCount} / {billableInvoices.length} 份
+          </span>
+        </div>
       </div>
     </section>
   );
