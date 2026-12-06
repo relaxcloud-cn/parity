@@ -4,6 +4,7 @@ set -euo pipefail
 echo "[pre-commit] Running size & privacy guardrails..."
 ./scripts/check-size.sh
 ./scripts/check-privacy.sh
+./scripts/check-no-custom-css.sh
 
 if git diff --cached --name-only | grep -q '\.rs$'; then
   echo "[pre-commit] Checking Rust format & clippy..."

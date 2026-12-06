@@ -21,6 +21,10 @@ check-size:
 check-privacy:
     ./scripts/check-privacy.sh
 
+# 禁止手写 CSS（仅允许 Astryx defineTheme 生成文件与 index.css 打印规则）
+check-no-custom-css:
+    ./scripts/check-no-custom-css.sh
+
 # 运行 Rust 静态检查（fmt + clippy -D warnings）
 lint-rust:
     cargo fmt --all -- --check
@@ -35,7 +39,7 @@ lint-web:
     fi
 
 # 全量 Lint 门禁
-lint: check-size check-privacy lint-rust lint-web
+lint: check-size check-privacy check-no-custom-css lint-rust lint-web
 
 # 运行全部测试
 test:
