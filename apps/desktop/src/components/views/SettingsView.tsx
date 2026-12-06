@@ -23,6 +23,65 @@ import {
 
 let cachedSettings: SettingsPayload | null = null;
 
+function markHabitJustOnboarded() {
+  try {
+    window.sessionStorage.setItem("habit_just_onboarded", "1");
+  } catch {
+    // ignore
+  }
+}
+
+function SettingsBanners({
+  issue,
+  notice,
+  onRefresh,
+}: {
+  issue: ConnectionIssue;
+  notice: { kind: "success" | "error"; text: string } | null;
+  onRefresh: () => void;
+}) {
+  return (
+    <>
+      {issue !== "none" && (
+        <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#b45309]/20 bg-[#fff8f0] px-4 py-2.5 text-[12px] text-warning">
+          <div className="flex items-center gap-2">
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            <span>
+              {issue === "outdated"
+                ? "本地服务正在运行旧版本，暂不支持在线保存设置。请重启本地服务后点击右侧刷新。"
+                : "尚未连接到本地服务，设置项暂为只读模式。启动本地服务后点击右侧刷新。"}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={onRefresh}
+            className="shrink-0 rounded-full border border-[#b45309]/25 bg-card px-2.5 py-1 text-[11px] font-medium text-warning hover:bg-[#fff3e6]"
+          >
+            重新检测
+          </button>
+        </div>
+      )}
+
+      {notice && (
+        <div
+          className={`flex items-center gap-2 rounded-2xl px-4 py-2.5 text-[12px] ${
+            notice.kind === "success"
+              ? "border border-[#15803d]/20 bg-[#f0faf3] text-success"
+              : "border border-[#dc2626]/20 bg-[#fff2f2] text-error"
+          }`}
+        >
+          {notice.kind === "success" ? (
+            <CheckCircle2 className="h-4 w-4 shrink-0" />
+          ) : (
+            <AlertCircle className="h-4 w-4 shrink-0" />
+          )}
+          <span>{notice.text}</span>
+        </div>
+      )}
+    </>
+  );
+}
+
 export function SettingsView() {
   const { desktopStatus, memories, hydrateFromBackend, setConfig, setDesktopStatus, setActiveNav } =
     useWorkbenchStore();
@@ -77,11 +136,7 @@ export function SettingsView() {
       setIssue("none");
       // 首次接好大模型且尚未建立报销习惯时，主动引导进入习惯对话访谈
       if (!wasLlmReady && next.status.hasLlm && memories.length === 0) {
-        try {
-          window.sessionStorage.setItem("habit_just_onboarded", "1");
-        } catch {
-          // ignore
-        }
+        markHabitJustOnboarded();
         setActiveNav("memory");
       }
     },
@@ -159,42 +214,7 @@ export function SettingsView() {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col gap-3.5 overflow-y-auto pr-1 pb-6">
-        {issue !== "none" && (
-          <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#b45309]/20 bg-[#fff8f0] px-4 py-2.5 text-[12px] text-warning">
-            <div className="flex items-center gap-2">
-              <AlertCircle className="h-4 w-4 shrink-0" />
-              <span>
-                {issue === "outdated"
-                  ? "本地服务正在运行旧版本，暂不支持在线保存设置。请重启本地服务后点击右侧刷新。"
-                  : "尚未连接到本地服务，设置项暂为只读模式。启动本地服务后点击右侧刷新。"}
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={handleRefresh}
-              className="shrink-0 rounded-full border border-[#b45309]/25 bg-card px-2.5 py-1 text-[11px] font-medium text-warning hover:bg-[#fff3e6]"
-            >
-              重新检测
-            </button>
-          </div>
-        )}
-
-        {notice && (
-          <div
-            className={`flex items-center gap-2 rounded-2xl px-4 py-2.5 text-[12px] ${
-              notice.kind === "success"
-                ? "border border-[#15803d]/20 bg-[#f0faf3] text-success"
-                : "border border-[#dc2626]/20 bg-[#fff2f2] text-error"
-            }`}
-          >
-            {notice.kind === "success" ? (
-              <CheckCircle2 className="h-4 w-4 shrink-0" />
-            ) : (
-              <AlertCircle className="h-4 w-4 shrink-0" />
-            )}
-            <span>{notice.text}</span>
-          </div>
-        )}
+        <SettingsBanners issue={issue} notice={notice} onRefresh={handleRefresh} />
 
         {activeStatus?.hasLlm && memories.length === 0 && (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-accent bg-accent-muted px-4 py-3 text-[12.5px]">
@@ -207,11 +227,7 @@ export function SettingsView() {
             <button
               type="button"
               onClick={() => {
-                try {
-                  window.sessionStorage.setItem("habit_just_onboarded", "1");
-                } catch {
-                  // ignore
-                }
+                markHabitJustOnboarded();
                 setActiveNav("memory");
               }}
               className="transition-colors inline-flex shrink-0 items-center gap-1 rounded-full bg-accent-bg px-3.5 py-1.5 text-[11.5px] font-medium text-on-accent hover:opacity-90"

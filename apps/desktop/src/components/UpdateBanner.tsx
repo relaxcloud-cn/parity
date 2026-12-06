@@ -14,6 +14,30 @@ import {
   installAppUpdate,
 } from "../lib/updaterApi";
 
+function formatProgressText(
+  installing: boolean,
+  progress: UpdateProgress | null,
+  fallback: string,
+): string {
+  if (!installing) return fallback;
+  if (progress?.stage === "installing") return "正在安装更新并准备重启…";
+  if (progress?.totalBytes && progress.totalBytes > 0) {
+    const pct = Math.min(100, Math.round((progress.downloadedBytes / progress.totalBytes) * 100));
+    return `正在下载更新包（${pct}%）…`;
+  }
+  return "正在下载更新包…";
+}
+
+function getInstallButtonLabel(installing: boolean, canAutoInstall: boolean): string {
+  if (installing) return "更新中…";
+  return canAutoInstall ? "立即更新并重启" : "前往 Release 下载";
+}
+
+function getInstallButtonIcon(installing: boolean, canAutoInstall: boolean) {
+  if (installing) return <RefreshCw size={13} />;
+  return canAutoInstall ? <Download size={13} /> : <ExternalLink size={13} />;
+}
+
 export function UpdateBanner() {
   const [update, setUpdate] = useState<AppUpdateInfo | null>(null);
   const [dismissed, setDismissed] = useState(false);
@@ -42,11 +66,6 @@ export function UpdateBanner() {
   }, []);
 
   if (!update || !update.available || dismissed) return null;
-
-  const pct =
-    progress?.totalBytes && progress.totalBytes > 0
-      ? Math.min(100, Math.round((progress.downloadedBytes / progress.totalBytes) * 100))
-      : null;
 
   const handleInstall = async () => {
     if (!update.canAutoInstall) {
@@ -91,13 +110,11 @@ export function UpdateBanner() {
           </HStack>
 
           <Text type="supporting" color="secondary" maxLines={2}>
-            {installing
-              ? progress?.stage === "installing"
-                ? "正在安装更新并准备重启…"
-                : pct !== null
-                  ? `正在下载更新包（${pct}%）…`
-                  : "正在下载更新包…"
-              : update.notes?.trim() || `当前版本 v${update.currentVersion}，点击即可升级。`}
+            {formatProgressText(
+              installing,
+              progress,
+              update.notes?.trim() || `当前版本 v${update.currentVersion}，点击即可升级。`,
+            )}
           </Text>
 
           {error && (
@@ -111,22 +128,8 @@ export function UpdateBanner() {
               size="sm"
               variant="primary"
               isLoading={installing}
-              label={
-                installing
-                  ? "更新中…"
-                  : update.canAutoInstall
-                    ? "立即更新并重启"
-                    : "前往 Release 下载"
-              }
-              icon={
-                installing ? (
-                  <RefreshCw size={13} />
-                ) : update.canAutoInstall ? (
-                  <Download size={13} />
-                ) : (
-                  <ExternalLink size={13} />
-                )
-              }
+              label={getInstallButtonLabel(installing, update.canAutoInstall)}
+              icon={getInstallButtonIcon(installing, update.canAutoInstall)}
               onClick={() => void handleInstall()}
             />
           </HStack>

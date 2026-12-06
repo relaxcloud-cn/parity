@@ -21,6 +21,25 @@ interface Props {
   onNotice: (kind: "success" | "error", text: string) => void;
 }
 
+function formatUpdateMessage(
+  installing: boolean,
+  progress: UpdateProgress | null,
+  notes: string | undefined,
+): string {
+  if (!installing) return notes?.trim() || "点击右侧按钮即可下载并升级。";
+  if (progress?.stage === "installing") return "正在安装更新并准备重启…";
+  if (progress?.totalBytes && progress.totalBytes > 0) {
+    const pct = Math.min(100, Math.round((progress.downloadedBytes / progress.totalBytes) * 100));
+    return `正在下载更新包（${pct}%）…`;
+  }
+  return "正在下载更新包…";
+}
+
+function getUpdateActionLabel(installing: boolean, canAutoInstall: boolean): string {
+  if (installing) return "更新中…";
+  return canAutoInstall ? "立即更新并重启" : "前往 Release 下载";
+}
+
 export function AppUpdateSettingsCard({ onNotice }: Props) {
   const [autoCheck, setAutoCheck] = useState<boolean>(() => getAutoCheckUpdateEnabled());
   const [checking, setChecking] = useState(false);
@@ -63,11 +82,6 @@ export function AppUpdateSettingsCard({ onNotice }: Props) {
       setInstalling(false);
     }
   };
-
-  const pct =
-    progress?.totalBytes && progress.totalBytes > 0
-      ? Math.min(100, Math.round((progress.downloadedBytes / progress.totalBytes) * 100))
-      : null;
 
   return (
     <Card padding={4} variant="default" elevation="low">
@@ -121,26 +135,14 @@ export function AppUpdateSettingsCard({ onNotice }: Props) {
                   </Text>
                 </HStack>
                 <Text type="supporting" color="secondary" maxLines={2}>
-                  {installing
-                    ? progress?.stage === "installing"
-                      ? "正在安装更新并准备重启…"
-                      : pct !== null
-                        ? `正在下载更新包（${pct}%）…`
-                        : "正在下载更新包…"
-                    : result.notes?.trim() || "点击右侧按钮即可下载并升级。"}
+                  {formatUpdateMessage(installing, progress, result.notes)}
                 </Text>
               </VStack>
               <Button
                 size="sm"
                 variant="primary"
                 isLoading={installing}
-                label={
-                  installing
-                    ? "更新中…"
-                    : result.canAutoInstall
-                      ? "立即更新并重启"
-                      : "前往 Release 下载"
-                }
+                label={getUpdateActionLabel(installing, result.canAutoInstall)}
                 icon={result.canAutoInstall ? <Download size={13} /> : <ExternalLink size={13} />}
                 onClick={() => void handleInstall()}
               />
