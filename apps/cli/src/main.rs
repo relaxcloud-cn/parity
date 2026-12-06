@@ -1,3 +1,4 @@
+mod atomic_cli;
 mod feishu_cli;
 mod mail_accounts_store;
 mod settings_store;
@@ -29,6 +30,7 @@ use invoice_core::model::{
 use invoice_core::verifier::verify_invoice;
 use invoice_ingest::ofd::parse_ofd_bytes;
 
+use atomic_cli::{AtomicCliEnv, BatchCommand, ToolCommand, run_batch_command, run_tool_command};
 use feishu_cli::{build_feishu_connectors, env_or_dotenv, load_dotenv_map, run_feishu_login};
 use web::{WebServerConfig, run_web_server};
 
@@ -69,6 +71,18 @@ enum Command {
         prompt: String,
         #[arg(long, default_value = "skills")]
         skills_dir: PathBuf,
+        #[arg(long, default_value = "output")]
+        output_dir: PathBuf,
+    },
+    /// Manage reimbursement batches in the local `SQLite` ledger (JSON output)
+    Batch {
+        #[command(subcommand)]
+        command: BatchCommand,
+    },
+    /// Discover schemas and invoke deterministic atomic tools directly (JSON output)
+    Tool {
+        #[command(subcommand)]
+        command: ToolCommand,
         #[arg(long, default_value = "output")]
         output_dir: PathBuf,
     },
@@ -249,6 +263,21 @@ async fn main() -> anyhow::Result<()> {
             skills_dir,
             output_dir,
         } => run_agent(prompt, &cli, &dotenv, skills_dir, output_dir.clone(), &cfg).await,
+        Command::Batch { command } => run_batch_command(command, &cli.db),
+        Command::Tool {
+            command,
+            output_dir,
+        } => {
+            let env = AtomicCliEnv {
+                db_path: &cli.db,
+                config_path: &cli.config,
+                feishu_token_path: &cli.feishu_token,
+                output_dir,
+                dotenv: &dotenv,
+                cfg: &cfg,
+            };
+            run_tool_command(command, &env).await
+        }
         Command::Serve {
             addr,
             skills_dir,

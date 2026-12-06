@@ -23,5 +23,8 @@ invoice-connector-feishu.workspace = true
 invoice-connector-mail.workspace = true
 invoice-export.workspace = true
 
+[dev-dependencies]
+async-trait.workspace = true
+
 [lints]
 workspace = true
