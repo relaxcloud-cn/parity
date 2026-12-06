@@ -46,7 +46,7 @@
    - **生产代码禁止裸用 `.unwrap()` / `.expect()`**（单元测试除外）。
 3. **格式与静态检查**：提交前必须通过统一门禁（`just setup-hooks` 可自动挂载到 `pre-commit`）：
    ```bash
-   just lint   # 等价于 check-size + check-privacy + rustfmt + clippy -D warnings + web lint
+   just lint   # 等价于 check-size + check-privacy + check-no-custom-css + rustfmt + clippy -D warnings + web lint
    just test   # cargo test --workspace
    ```
 4. **并发与阻塞隔离**：PDF 渲染、OFD 解压、Excel/ZIP 生成等 CPU/IO 密集操作放在 `tokio::task::spawn_blocking`，避免阻塞 Tauri IPC 与 AG-UI 事件流。
@@ -57,7 +57,10 @@
 
 1. **严格类型**：开启 `tsconfig` `strict: true`，禁止使用 `any`；AG-UI 事件与卡片 Payload 必须与 Rust 后端 `serde` 定义保持 1:1 类型一致。
 2. **薄前端原则**：前端**不做金额汇总计算、不做去重判断、不做分类规则推导**，只负责渲染 Rust 后端推送的 `STATE_SNAPSHOT/DELTA` 与交互卡片，并将用户点击动作回传后端。
-3. **样式规范**：统一使用 Tailwind CSS，贴票单打印视图使用独立 `@media print` 样式表，确保 Linux / macOS / Windows 纸张边距一致。
+3. **Meta Astryx + StyleX 零手写 CSS 规范（强门禁）**：
+   - UI 组件与样式优先使用 **Meta Astryx**（`@astryxdesign/core`）、**StyleX**（`@stylexjs/stylex`）及 `@astryxdesign/core/tailwind-theme.css` 暴露的语义 Token（如 `bg-card`、`bg-muted`、`text-primary`、`text-accent`、`border-border`），禁止在业务组件中写死 `#hex`、`rgba(...)` 或固定彩色大底块。
+   - 多主题（经典蓝 / 石墨 / 暖纸 / 青瓷 / P5R 及亮暗模式）统一通过 `defineTheme` 定义并由 `bun run build:themes` 生成，所有 AG-UI 卡片与交互控件必须自动跟随当前主题。
+   - 仓库内**禁止手写任何组件级 `.css/.scss/.less` 文件、禁止组件内 `import '*.css'`、禁止在 `apps/desktop/src/index.css` 的 `@media print` 之外手写自定义类选择器**；仅允许 Astryx 生成的主题文件与 `index.css` 中的 `@media print` 打印规则。该约束由 `scripts/check-no-custom-css.sh` 在 `just lint` 与 `pre-commit` 中自动拦截。
 
 ---
 

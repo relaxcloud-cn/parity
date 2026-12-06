@@ -16,7 +16,8 @@
 
 ### 2.1 前端技术栈
 - **桌面容器**：Tauri v2（支持 Linux / macOS / Windows 原生打包与系统打印）
-- **UI 框架**：React 19 + TypeScript（Strict Mode）+ Tailwind CSS + Zustand（轻量状态管理）
+- **UI 与样式体系（零手写 CSS）**：React 19 + TypeScript（Strict Mode）+ **Meta Astryx**（`@astryxdesign/core`）+ **StyleX**（`@stylexjs/stylex`）+ Astryx 语义 Token（Tailwind v4 桥接）+ Zustand（轻量状态管理）。
+  - 所有页面与 AG-UI 卡片统一复用 Astryx 原生组件（`Card`、`ClickableCard`、`ContextMenu`、`MoreMenu`、`Button`、`Badge`、`SegmentedControl` 等）与语义 Token，自动适配全部主题与亮/暗色模式；禁止手写组件 CSS 文件或硬编码色值（由 `scripts/check-no-custom-css.sh` 强制门禁，仅 `index.css` 的 `@media print` 打印规则例外）。
 - **核心组件**：
   - 表格：`@tanstack/react-table`（支持按状态/类型筛选、排序、多选）
   - PDF 预览：`pdfjs-dist`（支持原票 PDF、拼版合集 PDF 缩放与翻页预览）
