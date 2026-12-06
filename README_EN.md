@@ -17,6 +17,14 @@
 
 [简体中文](README.md) | **English**
 
+<br />
+
+<a href="docs/assets/parity-demo.mp4">
+  <img src="docs/assets/parity-demo-cover.png" alt="Parity Product Demo Video (1080p)" width="880" />
+</a>
+
+<sub>🎬 <a href="docs/assets/parity-demo.mp4">Watch / Download 1080p Demo Video (MP4)</a> · 📝 <a href="docs/video-script.md">Storyboard &amp; Narration Script</a> (100% sanitized demo data)</sub>
+
 </div>
 
 ---

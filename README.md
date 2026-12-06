@@ -17,6 +17,14 @@
 
 **简体中文** | [English](README_EN.md)
 
+<br />
+
+<a href="docs/assets/parity-demo.mp4">
+  <img src="docs/assets/parity-demo-cover.png" alt="Parity 产品演示视频（点击观看 1080p）" width="880" />
+</a>
+
+<sub>🎬 <a href="docs/assets/parity-demo.mp4">下载/播放 1080p 演示视频 (MP4)</a> · 📝 <a href="docs/video-script.md">完整分镜与口播配音脚本</a>（全程 100% 脱敏虚拟数据）</sub>
+
 </div>
 
 ---
