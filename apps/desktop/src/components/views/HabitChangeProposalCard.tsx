@@ -203,7 +203,7 @@ export function HabitChangeProposalCard({
           className="apple-ease inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[11.5px] font-medium text-[#6e6e73] hover:bg-black/[0.05] hover:text-[#1d1d1f]"
         >
           <X className="h-3.5 w-3.5" />
-          先不改
+          暂不应用
         </button>
         <button
           type="button"

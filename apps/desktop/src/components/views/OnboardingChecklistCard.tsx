@@ -42,7 +42,7 @@ export function OnboardingChecklistCard() {
       title: "接入智能核验引擎",
       desc: llmReady
         ? `已就绪${desktopStatus.llmModel ? `（${desktopStatus.llmModel}）` : ""}`
-        : "支持自动探测本机网关或填写 OpenAI 兼容 API Key",
+        : "支持自动识别本地模型服务或配置兼容接口密钥",
       tag: "必选",
       done: llmReady,
       cta: "去接入",

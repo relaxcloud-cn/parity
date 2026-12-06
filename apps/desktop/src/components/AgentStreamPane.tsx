@@ -14,7 +14,7 @@ import { TurnActivityBlock } from "./TurnActivityBlock";
 const QUICK_PROMPTS = [
   "核验已导入的本地发票或海外收据，完成归类并生成贴票单",
   "同步近 30 日飞书邮箱发票并执行重复报销核验（可选）",
-  "同步飞书历史报销审批到本地底库并提炼我的分类习惯（可选冷启动）",
+  "同步飞书历史报销审批并初始化分类规则",
 ];
 
 export function AgentStreamPane() {

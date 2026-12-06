@@ -131,7 +131,7 @@ export function KickoffSourceSection({
               onChange={(e) => onInboxChange(e.target.checked)}
               className="accent-[#0071e3]"
             />
-            <span>顺带查收件箱（INBOX）防漏归类</span>
+            <span>同时检索收件箱，避免未归档发票遗漏</span>
           </label>
         </div>
       )}

@@ -157,7 +157,7 @@ export function MemoryView() {
         <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1">
           <div className="flex items-center gap-3">
             <h2 className="text-[19px] font-semibold tracking-[-0.02em] text-[#1d1d1f]">
-              报销习惯
+              报销规则
             </h2>
             <div className="flex rounded-[12px] bg-black/[0.05] p-0.5 text-[12px]">
               <button
@@ -169,7 +169,7 @@ export function MemoryView() {
                     : "text-[#6e6e73] hover:text-[#1d1d1f]"
                 }`}
               >
-                已记住（{memories.length}）
+                已生效（{memories.length}）
               </button>
               <button
                 type="button"
@@ -203,7 +203,7 @@ export function MemoryView() {
             className="apple-ease inline-flex items-center gap-1.5 rounded-full border border-black/[0.08] bg-white px-3.5 py-1.5 text-[12px] font-medium text-[#424245] hover:bg-[#f5f5f7] active:scale-[0.98] disabled:opacity-50"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${isSpinning ? "animate-spin" : ""}`} />
-            {discovering ? "提炼中…" : "重新提炼习惯"}
+            {discovering ? "分析中…" : "分析历史规则"}
           </button>
         </div>
 
@@ -220,7 +220,7 @@ export function MemoryView() {
             <>
               <section className="apple-surface overflow-hidden rounded-[20px] border border-black/[0.06]">
                 <div className="flex items-center justify-between border-b border-black/[0.05] bg-[#fbfbfd] px-5 py-3 text-[12.5px] font-semibold text-[#1d1d1f]">
-                  <span>助理已记住的习惯</span>
+                  <span>已生效的报销规则</span>
                   {pendingProposal.length > 0 && (
                     <span className="rounded-full bg-[#0071e3]/10 px-2.5 py-0.5 text-[11px] font-medium text-[#0071e3]">
                       右侧已勾选 {pendingProposal.length} 项待确认变更
@@ -229,7 +229,7 @@ export function MemoryView() {
                 </div>
                 {memories.length === 0 && pendingNewItems.length === 0 ? (
                   <div className="px-6 py-10 text-center text-[13px] text-[#86868b]">
-                    目前还没有记住任何习惯。可切到「待确认建议」采纳，或在右侧直接交代。
+                    暂无已生效规则。可切换至「待确认建议」采纳，或在右侧输入报销口径。
                   </div>
                 ) : (
                   <div className="divide-y divide-black/[0.05]">

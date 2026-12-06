@@ -91,10 +91,10 @@ export function HabitOnboardingCard({ onSubmit, onSkip }: HabitOnboardingCardPro
           </span>
           <div>
             <div className="text-[12.5px] font-semibold text-[#1d1d1f]">
-              快速初始化你的报销习惯（全部选填）
+              快速初始化报销规则（均为选填）
             </div>
             <div className="text-[11px] text-[#86868b]">
-              不想填的直接留空或点跳过，后续审票时助理也会自动学习
+              留空或跳过不影响使用，后续核验将自动归纳规则建议
             </div>
           </div>
         </div>
@@ -204,7 +204,7 @@ export function HabitOnboardingCard({ onSubmit, onSkip }: HabitOnboardingCardPro
           className="apple-ease inline-flex items-center gap-1 rounded-full bg-[#0071e3] px-3.5 py-1.5 text-[11.5px] font-medium text-white hover:bg-[#0077ed] active:scale-[0.98] disabled:opacity-45"
         >
           <Check className="h-3.5 w-3.5" />
-          {filledCount > 0 ? `记住这 ${filledCount} 项` : "不填了，直接跳过"}
+          {filledCount > 0 ? `保存这 ${filledCount} 项` : "跳过"}
         </button>
       </div>
     </div>

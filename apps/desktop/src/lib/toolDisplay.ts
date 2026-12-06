@@ -10,8 +10,8 @@ export const TOOL_LABELS: Record<string, string> = {
   ledger_query: "查询本地台账",
   ledger_upsert: "登记票据台账",
   substitute_pair: "绑定替票冲抵",
-  approval_history_query: "检索历史审批底库",
-  approval_history_sync: "同步历史审批底库",
+  approval_history_query: "检索历史审批台账",
+  approval_history_sync: "同步历史审批台账",
   approval_template_inspect: "读取飞书审批模板",
   inspect_file: "解析票据明细",
   read_artifact: "读取完整票据长文本",
@@ -39,7 +39,7 @@ const SKILL_LABELS: Record<string, string> = {
   "foreign-receipts": "海外收据报销",
   "reimbursement-sheets": "贴票单排版规范",
   "cloud-invoice-links": "云端发票短链",
-  "approval-history-bootstrap": "历史审批冷启动",
+  "approval-history-bootstrap": "历史审批初始化",
   "batch-kickoff": "新批次范围核验",
 };
 

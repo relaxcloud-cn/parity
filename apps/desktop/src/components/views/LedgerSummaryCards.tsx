@@ -129,7 +129,7 @@ function ProtectionSummaryCard({
     <div className="apple-surface flex flex-col justify-between rounded-[18px] px-4 py-3.5">
       <div>
         <div className="flex items-center justify-between text-[11px] font-medium text-[#86868b]">
-          <span>防重底库保护</span>
+          <span>重复报销防重保护</span>
           <span
             className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium ${
               hasFeishu ? "bg-[#34c759]/12 text-[#1d7a36]" : "bg-black/[0.05] text-[#6e6e73]"

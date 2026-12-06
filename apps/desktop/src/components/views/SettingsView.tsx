@@ -154,7 +154,7 @@ export function SettingsView() {
           <div className="flex items-center gap-2 text-[#1d1d1f]">
             <Sparkles className="h-4 w-4 shrink-0 text-[#0071e3]" />
             <span>
-              模型已就绪，花 30 秒让助理了解你的常驻城市、出差项目与加班打车习惯，以后审票自动套用。
+              智能引擎已就绪，建议先配置常驻城市、出差项目与加班交通口径，后续核验将自动适用。
             </span>
           </div>
           <button
@@ -169,7 +169,7 @@ export function SettingsView() {
             }}
             className="apple-ease inline-flex shrink-0 items-center gap-1 rounded-full bg-[#0071e3] px-3.5 py-1.5 text-[11.5px] font-medium text-white hover:bg-[#0077ed]"
           >
-            去跟助理聊聊习惯
+            配置报销规则
             <ArrowRight className="h-3.5 w-3.5" />
           </button>
         </div>

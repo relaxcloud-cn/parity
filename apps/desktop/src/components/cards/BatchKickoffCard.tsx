@@ -70,7 +70,7 @@ export function BatchKickoffCard({
           {card.title}
         </span>
         <span className="rounded-full bg-[#0071e3]/10 px-2.5 py-0.5 text-[10.5px] font-medium text-[#0071e3]">
-          快捷起手
+          核验配置
         </span>
       </div>
 
@@ -150,7 +150,7 @@ export function BatchKickoffCard({
           }
           className="apple-ease rounded-full px-3 py-1.5 text-[11.5px] font-medium text-[#6e6e73] hover:bg-black/[0.05] hover:text-[#1d1d1f]"
         >
-          跳过引导，直接对话 / 传图
+          跳过配置，直接核验或上传
         </button>
         <button
           type="button"

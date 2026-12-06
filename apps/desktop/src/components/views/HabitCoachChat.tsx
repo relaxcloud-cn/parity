@@ -37,13 +37,13 @@ function buildInitialGreeting(
   justOnboarded: boolean,
 ): string {
   if (!hasLlm) {
-    return "先去左侧「系统设置」接好大模型引擎后，我就可以在这里通过对话帮你快速建立和调整报销习惯。";
+    return "请先前往左侧「偏好设置」完成智能引擎配置，即可在此通过对话建立与维护报销规则。";
   }
   if (memoriesCount === 0) {
-    const prefix = justOnboarded ? "大模型已经接好啦 🎉 " : "欢迎来到报销习惯！";
-    return `${prefix}你可以直接填写下方这张 30 秒小问卷（全部选填，不想答的留空或点跳过就行），也可以直接在这里跟我聊天交代。`;
+    const prefix = justOnboarded ? "智能引擎已就绪。" : "欢迎使用报销规则配置。";
+    return `${prefix}您可填写下方快速配置表单（均为选填，可随时跳过），或直接在此输入您的报销口径。`;
   }
-  return "这里是专属「习惯调教对话」（不影响工作台审票会话）。你可以直接让我新增、拆分、修改或删除左侧的任意一条习惯，改完实时同步生效。";
+  return "当前为独立报销规则会话（与工作台核验隔离）。您可直接指令新增、拆分、修改或删除左侧规则，确认后即时生效。";
 }
 
 function makeWelcomeItem(text: string): TimelineItem {
@@ -111,7 +111,7 @@ export function HabitCoachChat({
   const sendText = async (raw: string) => {
     const text = raw.trim();
     if (!text || sending) return;
-    if (text === "先按我已有的历史票据帮我提炼") onTriggerDiscover();
+    if (text === "基于历史票据自动分析规则") onTriggerDiscover();
 
     const nextTimeline: TimelineItem[] = [
       ...timeline,
@@ -189,7 +189,7 @@ export function HabitCoachChat({
     setShowSurvey(false);
     setTimeline((prev) => [
       ...prev,
-      makeWelcomeItem(`已记住你刚填的 **${saved} 条** 报销习惯并同步到左侧，以后审票会自动套用。`),
+      makeWelcomeItem(`已保存 **${saved} 条** 报销规则并同步至左侧，后续核验将自动适用。`),
     ]);
   };
 
@@ -203,15 +203,15 @@ export function HabitCoachChat({
     setTimeline((prev) => [
       ...prev,
       makeWelcomeItem(
-        "好的，先跳过啦～后续审票时助理也会从你的历史票据里自动提炼习惯；想填问卷随时点右上角「快速问卷」重新打开。",
+        "已跳过初始化配置。后续核验过程中，系统将结合历史票据自动归纳规则建议；如需补充，可随时点击右上角「快速配置」重新打开。",
       ),
     ]);
   };
 
   const quickPrompts =
     memoriesCount === 0
-      ? ["我是第一次用，你一个一个问我吧", "先按我已有的历史票据帮我提炼"]
-      : ["帮我整理并拆分左边已记住的习惯", "调整一下我的加班打车时间口径"];
+      ? ["引导我逐项配置报销规则", "基于历史票据自动分析规则"]
+      : ["梳理并规范现有报销规则", "调整加班打车时间段口径"];
 
   const hasActiveStream = timeline.some((i) => i.kind === "assistant" && i.streaming);
 
@@ -223,8 +223,8 @@ export function HabitCoachChat({
             <Sparkles className="h-3.5 w-3.5" />
           </span>
           <div>
-            <div className="text-[13px] font-semibold text-[#1d1d1f]">习惯调教助理</div>
-            <div className="text-[10.5px] text-[#86868b]">独立流式对话 · 实时同步左侧习惯</div>
+            <div className="text-[13px] font-semibold text-[#1d1d1f]">报销规则助手</div>
+            <div className="text-[10.5px] text-[#86868b]">独立规则会话 · 实时同步生效</div>
           </div>
         </div>
         <div className="flex items-center gap-1">
@@ -235,7 +235,7 @@ export function HabitCoachChat({
               className="inline-flex items-center gap-1 rounded-full border border-black/[0.08] bg-white px-2.5 py-1 text-[11px] font-medium text-[#424245] hover:bg-[#f5f5f7]"
             >
               <ClipboardList className="h-3 w-3 text-[#0071e3]" />
-              快速问卷
+              快速配置
             </button>
           )}
           {timeline.length > 1 && (
@@ -345,8 +345,8 @@ export function HabitCoachChat({
             }}
             placeholder={
               hasLlm
-                ? "直接说你想怎么改，例如：把客户拜访和加班打车拆成两条…"
-                : "请先在「系统设置」接好模型…"
+                ? "输入报销规则调整指令，例如：区分客户拜访与加班交通口径…"
+                : "请先前往「偏好设置」完成智能引擎配置…"
             }
             className="max-h-28 flex-1 resize-none bg-transparent text-[12.5px] leading-relaxed text-[#1d1d1f] outline-none placeholder:text-[#86868b] disabled:opacity-50"
           />

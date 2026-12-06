@@ -119,7 +119,7 @@ export function MemoryListItem({
             <button
               type="button"
               onClick={() => void onDelete(item.key)}
-              title="忘掉这条习惯"
+              title="删除该条规则"
               className="rounded-full p-1.5 text-[#86868b] hover:bg-[#ff3b30]/10 hover:text-[#d70015]"
             >
               <Trash2 className="h-3.5 w-3.5" />

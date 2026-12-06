@@ -70,14 +70,14 @@ function DiscoveryNote({
           className="apple-ease inline-flex items-center gap-1 rounded-full border border-black/[0.08] bg-white px-3 py-1.5 text-[11.5px] font-medium text-[#424245] hover:bg-black/[0.04] hover:text-[#1d1d1f]"
         >
           <Pencil className="h-3 w-3" />
-          {editing ? "完成编辑" : "改一下"}
+          {editing ? "完成编辑" : "编辑"}
         </button>
         <button
           type="button"
           onClick={() => onIgnore(item.key)}
           className="apple-ease rounded-full px-2.5 py-1.5 text-[11.5px] text-[#86868b] hover:bg-black/[0.04] hover:text-[#424245]"
         >
-          先不用
+          忽略
         </button>
       </div>
     </div>
@@ -107,7 +107,7 @@ export function HabitSuggestionsPanel({
       {discovering && (
         <div className="flex items-center gap-2.5 rounded-2xl border border-[#0071e3]/15 bg-[#f7faff] px-5 py-3.5 text-[12.5px] text-[#424245]">
           <Sparkles className="h-4 w-4 shrink-0 animate-pulse text-[#0071e3]" />
-          后台助理正在结合你的历史行程与公开企业地标提炼报销习惯，不影响正常使用…
+          正在结合历史行程与公开地标信息分析报销规则，不影响当前操作…
         </div>
       )}
 
@@ -117,7 +117,7 @@ export function HabitSuggestionsPanel({
             <Sparkles className="mx-auto h-5 w-5 text-[#aeaeb2]" />
             <p className="mt-2 font-medium text-[#1d1d1f]">暂无新的待确认建议</p>
             <p className="mt-1 text-[12px]">
-              点击右上角「重新提炼习惯」可随时从最新导入的票据中自动发现规律。
+              点击右上角「分析历史规则」可从已导入票据中自动归纳分类建议。
             </p>
           </div>
         )
