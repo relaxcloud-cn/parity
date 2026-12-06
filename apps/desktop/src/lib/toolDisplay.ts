@@ -164,8 +164,10 @@ function isIntermediateAssistantThought(timeline: TimelineItem[], idx: number): 
   if (!item || item.kind !== "assistant" || item.streaming) return false;
   for (let j = idx + 1; j < timeline.length; j += 1) {
     const next = timeline[j];
-    if (!next || next.kind === "user") return false;
-    if (next.kind === "tool" || next.kind === "card") return true;
+    if (!next || next.kind === "user" || next.kind === "card") return false;
+    if (next.kind === "tool") {
+      return next.toolName !== "show_card";
+    }
   }
   return false;
 }

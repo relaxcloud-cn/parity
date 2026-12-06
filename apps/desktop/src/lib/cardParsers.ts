@@ -1,4 +1,25 @@
-import type { AgUiCard, InvoiceCategory } from "../types/agui";
+import type { AgUiCard, InvoiceCategory, InvoiceRow } from "../types/agui";
+
+export function resolveInvoiceId(
+  candidateId: string,
+  vendor: string,
+  amountYuan: string,
+  invoices: InvoiceRow[],
+): string {
+  if (candidateId && invoices.some((r) => r.id === candidateId)) return candidateId;
+  const byNumber = candidateId
+    ? invoices.find((r) => r.invoiceNumber && r.invoiceNumber === candidateId)
+    : undefined;
+  if (byNumber) return byNumber.id;
+  const cleanAmt = amountYuan.replace(/[^0-9.]/g, "");
+  const amtMatches = cleanAmt
+    ? invoices.filter((r) => r.amountYuan.replace(/[^0-9.]/g, "") === cleanAmt)
+    : [];
+  if (amtMatches.length === 1 && amtMatches[0]) return amtMatches[0].id;
+  const v = vendor.trim();
+  const byVendor = amtMatches.find((r) => v && (r.vendor.includes(v) || v.includes(r.vendor)));
+  return byVendor?.id ?? amtMatches[0]?.id ?? candidateId;
+}
 
 export interface DuplicateCardItem {
   key: string;
@@ -103,14 +124,25 @@ function parseClassifyItem(raw: Record<string, unknown>, idx: number): ClassifyC
   };
 }
 
-export function extractClassifyItems(card: AgUiCard): ClassifyCardItem[] {
+export function extractClassifyItems(
+  card: AgUiCard,
+  invoices: InvoiceRow[] = [],
+): ClassifyCardItem[] {
   const list = card.payload.items;
-  if (Array.isArray(list) && list.length > 0) {
-    return list.map((it, idx) =>
-      parseClassifyItem((it && typeof it === "object" ? it : {}) as Record<string, unknown>, idx),
-    );
-  }
-  return [parseClassifyItem(card.payload, 0)];
+  const rawItems =
+    Array.isArray(list) && list.length > 0
+      ? list.map((it, idx) =>
+          parseClassifyItem(
+            (it && typeof it === "object" ? it : {}) as Record<string, unknown>,
+            idx,
+          ),
+        )
+      : [parseClassifyItem(card.payload, 0)];
+  if (invoices.length === 0) return rawItems;
+  return rawItems.map((it) => ({
+    ...it,
+    invoiceId: resolveInvoiceId(it.invoiceId, it.vendor, it.amountYuan, invoices),
+  }));
 }
 
 export interface SubstituteCandidateItem {

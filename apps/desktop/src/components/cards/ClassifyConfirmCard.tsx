@@ -17,8 +17,8 @@ const CATEGORIES: { value: InvoiceCategory; label: string }[] = [
 ];
 
 export function ClassifyConfirmCard({ card, onAction, onInspectInvoice }: Props) {
-  const { openOriginalPreview } = useWorkbenchStore();
-  const items = extractClassifyItems(card);
+  const { invoices, openOriginalPreview } = useWorkbenchStore();
+  const items = extractClassifyItems(card, invoices);
   const inspect = (id: string) => {
     if (!id) return;
     onInspectInvoice?.(id);
