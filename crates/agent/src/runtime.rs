@@ -4,21 +4,16 @@ use std::time::Instant;
 use serde_json::json;
 use uuid::Uuid;
 
-use crate::agui::{AgUiCard, AgUiEvent, CardAction, CardType, EventSink};
+use crate::agui::{AgUiEvent, CardAction, CardType, EventSink};
 use crate::compaction::{CompactionConfig, compact_if_needed};
 use crate::error::AgentError;
 use crate::llm::{LlmClient, Message};
 pub use crate::session::{AgentSession, RunStatus};
 use crate::steering::SteeringHandle;
 use crate::telemetry::TelemetrySink;
-use crate::tool::{ToolCall, ToolContext, ToolOutcome, ToolRegistry};
+use crate::tool::{ToolContext, ToolRegistry};
+use crate::tool_batch::{BatchExecutor, BatchOutcome};
 use crate::truncate::ArtifactStore;
-
-enum BatchOutcome {
-    Continue,
-    Suspend(AgUiCard),
-    Aborted(String),
-}
 
 /// Agent-Native Single-Loop 运行时（支持 AG-UI 卡片挂起/恢复、审批门禁、大输出落盘、上下文压缩、Steering 与 `CrowdStrike` 日志）
 pub struct AgentRuntime {
@@ -192,6 +187,7 @@ impl AgentRuntime {
             pending.tool_call_id,
             tool_payload.to_string(),
         ));
+        session.step_count = 0;
         session.status = RunStatus::Running;
 
         self.drive_loop(session, sink).await
@@ -357,9 +353,16 @@ impl AgentRuntime {
                 return Ok(session.status.clone());
             }
 
-            match self
-                .execute_tool_batch(session, &response.tool_calls, sink)
-                .await?
+            let executor = BatchExecutor {
+                registry: &self.registry,
+                ctx: &self.ctx,
+                telemetry: self.telemetry.as_ref(),
+                artifact_store: self.artifact_store.as_ref(),
+                steering: self.steering.as_ref(),
+            };
+            match executor
+                .execute_batch(session, &response.tool_calls, sink)
+                .await
             {
                 BatchOutcome::Suspend(card) => {
                     session.status = RunStatus::Suspended { pending_card: card };
@@ -385,105 +388,5 @@ impl AgentRuntime {
             message: err.to_string(),
         });
         Err(err)
-    }
-
-    fn format_tool_output(
-        &self,
-        session: &AgentSession,
-        call: &ToolCall,
-        value: &serde_json::Value,
-    ) -> String {
-        let Some(store) = &self.artifact_store else {
-            return value.to_string();
-        };
-        let (text, offloaded_id) =
-            store.offload_if_needed(&session.run_id, &call.id, &call.name, value);
-        if let Some(art_id) = offloaded_id
-            && let Some(t) = &self.telemetry
-        {
-            t.log_agent_event(
-                session.trace_meta(),
-                "artifact_offloaded",
-                "truncated",
-                &json!({ "tool": call.name, "artifact_id": art_id }),
-                "large tool output offloaded to artifact store",
-            );
-        }
-        text
-    }
-
-    async fn execute_tool_batch(
-        &self,
-        session: &mut AgentSession,
-        calls: &[ToolCall],
-        sink: &dyn EventSink,
-    ) -> Result<BatchOutcome, AgentError> {
-        for (idx, call) in calls.iter().enumerate() {
-            if let Some(reason) = self
-                .steering
-                .as_ref()
-                .and_then(SteeringHandle::abort_reason)
-            {
-                for skipped in &calls[idx..] {
-                    session.messages.push(Message::tool_result(
-                        skipped.id.clone(),
-                        json!({ "aborted": true, "reason": reason }).to_string(),
-                    ));
-                }
-                return Ok(BatchOutcome::Aborted(reason));
-            }
-
-            sink.emit(AgUiEvent::ToolCallStart {
-                tool_call_id: call.id.clone(),
-                tool_name: call.name.clone(),
-            });
-            sink.emit(AgUiEvent::ToolCallArgs {
-                tool_call_id: call.id.clone(),
-                args: call.arguments.clone(),
-            });
-
-            let t0 = Instant::now();
-            let call_ctx = self.ctx.with_batch_id(session.thread_id.clone());
-            let outcome = self.registry.dispatch(call, &call_ctx).await;
-            let dur_ms = elapsed_ms(t0);
-            sink.emit(AgUiEvent::ToolCallEnd {
-                tool_call_id: call.id.clone(),
-            });
-
-            match outcome {
-                Ok(ToolOutcome::Completed(value)) => {
-                    if let Some(t) = &self.telemetry {
-                        t.log_tool_ok(session.trace_meta(), call, dur_ms, "completed", &value);
-                    }
-                    let rendered = self.format_tool_output(session, call, &value);
-                    session
-                        .messages
-                        .push(Message::tool_result(call.id.clone(), rendered));
-                }
-                Ok(ToolOutcome::SuspendForCard(card)) => {
-                    if let Some(t) = &self.telemetry {
-                        t.log_tool_ok(
-                            session.trace_meta(),
-                            call,
-                            dur_ms,
-                            "suspend_for_card",
-                            &json!({ "card_id": card.card_id, "card_type": card.card_type }),
-                        );
-                    }
-                    sink.emit(AgUiEvent::InteractiveCard { card: card.clone() });
-                    return Ok(BatchOutcome::Suspend(card));
-                }
-                Err(err) => {
-                    if let Some(t) = &self.telemetry {
-                        t.log_tool_err(session.trace_meta(), call, dur_ms, &err);
-                    }
-                    session.messages.push(Message::tool_result(
-                        call.id.clone(),
-                        json!({ "error": err.to_string() }).to_string(),
-                    ));
-                }
-            }
-        }
-        Ok(BatchOutcome::Continue)
     }
 }

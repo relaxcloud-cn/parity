@@ -8,6 +8,8 @@ use invoice_agent::runtime::{AgentSession, RunStatus};
 use invoice_agent::tools::substitute_tools::execute_substitute_pair;
 use serde_json::Value;
 
+use crate::web::card_ledger::{apply_classify_card_decision, apply_duplicate_card_decision};
+
 use crate::web::hub::{commit_session_after_run, make_hub_sink, sse_from_broadcast};
 use crate::web::kickoff::build_kickoff_action_prompt;
 use crate::web::server::ServerState;
@@ -174,23 +176,31 @@ fn handle_substitute_pair_confirm(
     true
 }
 
+fn resolve_card_action_label(
+    state: &ServerState,
+    action: &CardAction,
+    kickoff_action: Option<&(String, Option<String>)>,
+) -> String {
+    if let Some((k_label, _)) = kickoff_action {
+        return k_label.clone();
+    }
+    match action.action.as_str() {
+        "save_profile_config" => "已保存报销档案与偏好".to_string(),
+        "feishu_authorized" => {
+            state.reload();
+            "飞书授权成功 · 继续同步".to_string()
+        }
+        "skip_feishu_auth" => "已改为本地上传票据".to_string(),
+        _ => "已确认处理".to_string(),
+    }
+}
+
 pub async fn post_card_action(
     State(state): State<ServerState>,
-    Json(action): Json<CardAction>,
+    Json(mut action): Json<CardAction>,
 ) -> Response {
     let kickoff_action = build_kickoff_action_prompt(&action);
-    let label = if let Some((ref k_label, _)) = kickoff_action {
-        k_label.clone()
-    } else if action.action == "save_profile_config" {
-        "已保存报销档案与偏好".to_string()
-    } else if action.action == "feishu_authorized" {
-        state.reload();
-        "飞书授权成功 · 继续同步".to_string()
-    } else if action.action == "skip_feishu_auth" {
-        "已改为本地上传票据".to_string()
-    } else {
-        "已确认处理".to_string()
-    };
+    let label = resolve_card_action_label(&state, &action, kickoff_action.as_ref());
 
     let (title, created_at, mut session, timeline) = {
         let mut active = state.active.lock().await;
@@ -236,6 +246,12 @@ pub async fn post_card_action(
         }
 
         if !handled && let Some(runtime) = state.runtime.read().ok().and_then(|g| g.clone()) {
+            session.max_steps = session.max_steps.max(60);
+            if apply_duplicate_card_decision(&state, &mut action)
+                || apply_classify_card_decision(&state, &mut action)
+            {
+                emit_state_snapshot(&state, &thread_id, &sink);
+            }
             session.refresh_system_prompt(state.build_current_system_prompt());
             let res = runtime
                 .resume_with_card_action(&mut session, action, &sink)
@@ -243,10 +259,12 @@ pub async fn post_card_action(
             emit_state_snapshot(&state, &thread_id, &sink);
             if let Err(err) = res {
                 run_status = "error";
-                sink.emit(AgUiEvent::RunError {
-                    run_id: "run_error".to_string(),
-                    message: err.to_string(),
-                });
+                if !matches!(err, invoice_agent::error::AgentError::MaxStepsExceeded(_)) {
+                    sink.emit(AgUiEvent::RunError {
+                        run_id: "run_error".to_string(),
+                        message: err.to_string(),
+                    });
+                }
             }
         }
         finish_live_run(&state.live_run, &state.ledger, run_status, started_at);

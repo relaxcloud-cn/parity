@@ -348,7 +348,7 @@ pub async fn post_delete_session(
             };
             let session = AgentSession::new(
                 build_progressive_system_prompt_with_caps(&memories, &state.skill_catalog, caps),
-                12,
+                60,
             );
             persist_session(&state.ledger, &title, now, &session, &[]);
             active.title = title;

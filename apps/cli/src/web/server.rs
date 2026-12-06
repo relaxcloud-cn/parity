@@ -138,7 +138,7 @@ async fn post_new_session(
     };
     let mut session = AgentSession::new(
         build_progressive_system_prompt_with_caps(&memories, &state.skill_catalog, caps),
-        12,
+        60,
     );
     let (opening, kickoff_card) =
         build_batch_kickoff(&title, &state.ledger, &cfg, &status, &memories);
@@ -263,7 +263,7 @@ fn load_or_init_active_session(
     let title = default_batch_title();
     let session = AgentSession::new(
         build_progressive_system_prompt_with_caps(memories, skill_catalog, caps),
-        12,
+        60,
     );
     let timeline = seed_onboarding_timeline(cfg, memories);
     persist_session(ledger, &title, now, &session, &timeline);

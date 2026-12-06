@@ -15,22 +15,23 @@ export const TOOL_LABELS: Record<string, string> = {
   approval_history_sync: "同步历史审批台账",
   approval_template_inspect: "读取飞书审批模板",
   inspect_file: "解析票据明细",
-  read_artifact: "读取完整票据长文本",
+  read_artifact: "读取完整票据内容",
   fetch_url: "获取电子发票文件",
   render_print_packet: "生成报销贴票单",
   approval_submit: "组装报销审批单",
-  memory_save: "记住报销习惯",
-  propose_habit_changes: "生成习惯调整确认卡",
-  save_habit: "更新报销习惯",
-  delete_habit: "删除报销习惯",
-  dismiss_suggestion: "忽略待确认建议",
+  memory_save: "保存报销规则",
+  propose_habit_changes: "生成规则变更确认单",
+  save_habit: "更新报销规则",
+  delete_habit: "删除报销规则",
+  dismiss_suggestion: "忽略规则建议",
   config_get: "读取报销档案配置",
   config_update: "保存报销档案配置",
-  load_skill: "按需加载专业核验剧本",
-  run_skill_script: "运行确定性核验脚本",
+  load_skill: "加载核验规则",
+  run_skill_script: "执行自动化核验程序",
   ocr_image: "识别票据图片文字",
-  web_search: "查证公开地标与企业地址",
-  show_card: "生成核验确认项",
+  web_search: "核验商户与地标信息",
+  codemode: "批量并发核验",
+  show_card: "生成确认单",
 };
 
 const SKILL_LABELS: Record<string, string> = {
@@ -114,17 +115,50 @@ export function summarizeToolArgs(
 
 export type GroupedTimelineEntry =
   | { kind: "item"; item: Exclude<TimelineItem, { kind: "tool" }> }
-  | { kind: "activity"; id: string; tools: ToolTimelineItem[] };
+  | { kind: "activity"; id: string; tools: ToolTimelineItem[]; thoughts: string[] };
+
+function isIntermediateAssistantThought(timeline: TimelineItem[], idx: number): boolean {
+  const item = timeline[idx];
+  if (!item || item.kind !== "assistant" || item.streaming) return false;
+  for (let j = idx + 1; j < timeline.length; j += 1) {
+    const next = timeline[j];
+    if (!next || next.kind === "user") return false;
+    if (next.kind === "tool" || next.kind === "card") return true;
+  }
+  return false;
+}
+
+function pushActivityEntry(
+  result: GroupedTimelineEntry[],
+  id: string,
+  tool?: ToolTimelineItem,
+  thought?: string,
+) {
+  const prev = result[result.length - 1];
+  if (prev && prev.kind === "activity") {
+    if (tool) prev.tools.push(tool);
+    if (thought) prev.thoughts.push(thought);
+    return;
+  }
+  result.push({
+    kind: "activity",
+    id,
+    tools: tool ? [tool] : [],
+    thoughts: thought ? [thought] : [],
+  });
+}
 
 export function groupTimelineItems(timeline: TimelineItem[]): GroupedTimelineEntry[] {
   const result: GroupedTimelineEntry[] = [];
-  for (const item of timeline) {
+  for (let idx = 0; idx < timeline.length; idx += 1) {
+    const item = timeline[idx];
+    if (!item) continue;
     if (item.kind === "tool") {
-      const prev = result[result.length - 1];
-      if (prev && prev.kind === "activity") {
-        prev.tools.push(item);
-      } else {
-        result.push({ kind: "activity", id: `act_${item.id}`, tools: [item] });
+      pushActivityEntry(result, `act_${item.id}`, item);
+    } else if (item.kind === "assistant" && isIntermediateAssistantThought(timeline, idx)) {
+      const trimmed = item.text.trim();
+      if (trimmed) {
+        pushActivityEntry(result, `act_${item.id}`, undefined, trimmed);
       }
     } else {
       result.push({ kind: "item", item });

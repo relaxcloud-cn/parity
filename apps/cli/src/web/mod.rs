@@ -1,10 +1,12 @@
 pub mod artifacts;
 pub mod batch;
 pub mod card_actions;
+mod card_ledger;
 pub mod feishu_approvals;
 pub mod feishu_onboarding;
 pub mod habit_agent;
 pub mod habit_chat;
+pub mod habit_dedup;
 pub mod hub;
 pub mod invoices;
 pub mod kickoff;

@@ -9,6 +9,7 @@ pub mod skills;
 pub mod steering;
 pub mod telemetry;
 pub mod tool;
+mod tool_batch;
 pub mod tools;
 pub mod truncate;
 pub mod vision;

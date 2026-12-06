@@ -15,7 +15,7 @@ use invoice_agent::steering::SteeringHandle;
 use invoice_agent::telemetry::TelemetrySink;
 use invoice_agent::tool::ToolRegistry;
 use invoice_agent::tools::{
-    register_builtin_tools, register_config_tools, register_mail_sources,
+    register_builtin_tools, register_codemode_tool, register_config_tools, register_mail_sources,
     register_ocr_fallback_tools,
 };
 use invoice_agent::truncate::ArtifactStore;
@@ -95,6 +95,7 @@ pub fn build_runtime_and_status(
             Arc::new(Mutex::new(cfg.clone())),
             config_path.to_path_buf(),
         );
+        register_codemode_tool(&mut registry);
         let telemetry = Arc::new(TelemetrySink::new(
             "data/logs/invoice-agent.jsonl",
             "data/traces",
@@ -318,16 +319,19 @@ pub async fn post_turn(State(state): State<ServerState>, Json(req): Json<TurnReq
                 &state.ocr_engine,
             )
             .await;
+            session.max_steps = session.max_steps.max(60);
             let res = runtime
                 .start_turn_with_images(&mut session, agent_prompt, image_paths, &sink)
                 .await;
             emit_state_snapshot(&state, &thread_id, &sink);
             if let Err(err) = res {
                 run_status = "error";
-                sink.emit(AgUiEvent::RunError {
-                    run_id: "run_error".to_string(),
-                    message: err.to_string(),
-                });
+                if !matches!(err, invoice_agent::error::AgentError::MaxStepsExceeded(_)) {
+                    sink.emit(AgUiEvent::RunError {
+                        run_id: "run_error".to_string(),
+                        message: err.to_string(),
+                    });
+                }
             }
         } else {
             run_status = "no_key";

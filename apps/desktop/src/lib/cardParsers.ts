@@ -18,6 +18,7 @@ export interface ClassifyCardItem {
   vendor: string;
   amountYuan: string;
   description: string;
+  projectName: string;
   suggested: InvoiceCategory;
 }
 
@@ -97,6 +98,7 @@ function parseClassifyItem(raw: Record<string, unknown>, idx: number): ClassifyC
     vendor: str(raw, "vendor", "sellerName"),
     amountYuan: str(raw, "amountYuan") || "0",
     description: str(raw, "description"),
+    projectName: str(raw, "projectName", "project_name"),
     suggested,
   };
 }

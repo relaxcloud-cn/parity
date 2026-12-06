@@ -1,5 +1,6 @@
 pub mod action_tools;
 pub mod approval_history_tools;
+pub mod codemode_tool;
 pub mod config_tools;
 pub mod feishu_auth;
 pub mod file_tools;
@@ -25,6 +26,7 @@ use action_tools::{ApprovalSubmitTool, ShowCardTool};
 use approval_history_tools::{
     ApprovalHistoryQueryTool, ApprovalHistorySyncTool, ApprovalTemplateInspectTool,
 };
+pub use codemode_tool::{CodemodeTool, register_codemode_tool};
 use config_tools::{ConfigGetTool, ConfigUpdateTool};
 use file_tools::{InspectFileTool, RenderPrintPacketTool};
 use fx_tools::FxConvertTool;

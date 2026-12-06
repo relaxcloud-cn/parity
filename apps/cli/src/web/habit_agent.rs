@@ -13,6 +13,7 @@ use invoice_core::model::{Invoice, InvoiceCategory, MemoryEntry};
 use serde::Deserialize;
 use serde_json::json;
 
+use crate::web::habit_dedup::{is_habit_already_covered, normalize_habit_key};
 use crate::web::rules::build_fallback_suggestions;
 use crate::web::server::ServerState;
 
@@ -35,10 +36,11 @@ const HABIT_DISTILLER_SYSTEM_PROMPT: &str = "\
    - 当行程单中的写字楼、产业园、大厦或商户不确定在哪个城市或属于哪家企业时，调用 `web_search` 查询其公开地址与所属企业。\n\
    - 严禁在搜索词中传入金额、人名、发票号、税号或任何私人信息，只传公开地标或企业简称。\n\
    - 最多调用 3 次 `web_search`，查完即输出结论。\n\
-5. **严格增量去重、绝不重复提炼**：\n\
-   - 仔细阅读 `existing_memories` 的 key 和全部内容：凡是已被已有习惯覆盖的主题（例如常驻城市、公司办公地、加班打车时段/路线、客户拜访路线、某出差地规则等），**严禁换个 key 或换种表述重复提炼**。\n\
-   - 用户已忽略的 key（`dismissed_keys`）也不要再提。\n\
-   - 只基于台账里真实存在的增量信息提炼 0~4 条真正有价值的新习惯；**若没有新的增量习惯，直接输出空数组 `[]`**。\n\
+5. **固定标准槽位 + 严格增量去重（绝不重复提炼）**：\n\
+   - 通用报销口径必须使用这 5 个唯一标准 key，严禁另起新 key：`home_city`（常驻城市）、`office_location`（公司办公地）、`overtime_taxi_policy`（加班与晚间返程打车，含地铁接驳/居住地）、`dining_invoice_policy`（餐饮与业务招待）、`fx_policy`（外币与境外消费）。\n\
+   - 仅特定出差目的地或客户项目允许使用 `travel_<slug>` 或 `client_<slug>`。\n\
+   - 仔细阅读 `existing_memories` 的全部内容：凡是已被已有规则覆盖的槽位、主题或路线地标，**严禁换个 key 或换种表述重复提炼**；已忽略的 `dismissed_keys` 也不要再提。\n\
+   - 若无真正增量的新习惯，直接输出空数组 `[]`。\n\
 \n\
 ## 输出格式（严格 JSON 数组，不要输出任何额外解释文字）\n\
 ```json\n\
@@ -248,59 +250,48 @@ pub fn trigger_background_habit_distillation(state: ServerState, force: bool) ->
     true
 }
 
-fn canonical_habit_topic(key: &str) -> Option<&'static str> {
-    let k = key.trim().to_ascii_lowercase();
-    if matches!(k.as_str(), "home_city" | "base_city" | "resident_city") {
-        return Some("home_city");
-    }
-    if k.contains("office") || k.contains("workplace") || k.contains("company_address") {
-        return Some("office_location");
-    }
-    if k.contains("overtime") || k.contains("late_taxi") {
-        return Some("overtime_taxi");
-    }
-    if k.contains("client_visit") || k.contains("customer_visit") {
-        return Some("client_visit");
-    }
-    if k.contains("dining") || k.contains("entertainment") {
-        return Some("dining_policy");
-    }
-    None
-}
-
-fn content_bigrams(text: &str) -> HashSet<(char, char)> {
-    let chars: Vec<char> = text
-        .chars()
-        .filter(|c| c.is_alphanumeric())
-        .map(|c| c.to_ascii_lowercase())
-        .collect();
-    chars.windows(2).map(|w| (w[0], w[1])).collect()
-}
-
-/// 判断候选建议是否已被用户已有报销习惯覆盖（精确 key + 同类主题 key + 高重合内容去重）
-pub fn is_habit_already_covered(key: &str, content: &str, memories: &[MemoryEntry]) -> bool {
-    let key_trimmed = key.trim();
-    let cand_topic = canonical_habit_topic(key_trimmed);
-    let cand_grams = content_bigrams(content);
-
-    for mem in memories {
-        if mem.key.trim() == key_trimmed {
-            return true;
-        }
-        if let (Some(t1), Some(t2)) = (cand_topic, canonical_habit_topic(&mem.key))
-            && t1 == t2
-        {
-            return true;
-        }
-        if cand_grams.len() >= 6 {
-            let mem_grams = content_bigrams(&mem.content);
-            let overlap = cand_grams.intersection(&mem_grams).count();
-            if overlap * 100 >= cand_grams.len() * 55 {
-                return true;
+fn clean_parsed_suggestions(
+    parsed: Vec<RawSuggestion>,
+    memories: &[MemoryEntry],
+    dismissed_set: &HashSet<String>,
+) -> Vec<HabitSuggestionRecord> {
+    let now = Utc::now();
+    parsed
+        .into_iter()
+        .filter_map(|item| {
+            let raw_k = item.key.trim();
+            let c = item.suggested_content.trim();
+            if raw_k.is_empty() || c.is_empty() {
+                return None;
             }
-        }
-    }
-    false
+            let k = normalize_habit_key(raw_k, c);
+            if dismissed_set.contains(raw_k)
+                || dismissed_set.contains(&k)
+                || is_habit_already_covered(&k, c, memories)
+            {
+                return None;
+            }
+            Some((k, item))
+        })
+        .take(4)
+        .map(|(key, item)| HabitSuggestionRecord {
+            key,
+            label: if item.label.trim().is_empty() {
+                "报销规则建议".to_string()
+            } else {
+                item.label.trim().to_string()
+            },
+            suggested_content: item.suggested_content.trim().to_string(),
+            evidence: if item.evidence.trim().is_empty() {
+                "由后台分析历史行程与公开地标得出".to_string()
+            } else {
+                item.evidence.trim().to_string()
+            },
+            source_count: item.source_count.max(1),
+            status: "pending".to_string(),
+            updated_at: now,
+        })
+        .collect()
 }
 
 async fn run_side_channel_distillation(
@@ -345,38 +336,8 @@ async fn run_side_channel_distillation(
         if ok {
             let reply = sink.take_text();
             if let Some(parsed) = extract_json_array(&reply) {
-                let now = Utc::now();
-                let cleaned: Vec<HabitSuggestionRecord> = parsed
-                    .into_iter()
-                    .filter(|item| {
-                        let k = item.key.trim();
-                        let c = item.suggested_content.trim();
-                        !k.is_empty()
-                            && !c.is_empty()
-                            && !dismissed_set.contains(k)
-                            && !is_habit_already_covered(k, c, memories)
-                    })
-                    .take(4)
-                    .map(|item| HabitSuggestionRecord {
-                        key: item.key.trim().to_string(),
-                        label: if item.label.trim().is_empty() {
-                            "报销习惯建议".to_string()
-                        } else {
-                            item.label.trim().to_string()
-                        },
-                        suggested_content: item.suggested_content.trim().to_string(),
-                        evidence: if item.evidence.trim().is_empty() {
-                            "由后台智能体结合历史行程与地标查证提炼".to_string()
-                        } else {
-                            item.evidence.trim().to_string()
-                        },
-                        source_count: item.source_count.max(1),
-                        status: "pending".to_string(),
-                        updated_at: now,
-                    })
-                    .collect();
                 // 即使模型返回空数组 []，也表示无增量新习惯，不再回退塞入兜底重复建议
-                records = Some(cleaned);
+                records = Some(clean_parsed_suggestions(parsed, memories, &dismissed_set));
             }
         }
     }
@@ -392,53 +353,5 @@ async fn run_side_channel_distillation(
     }
     if let Ok(mut last) = state.habit_distiller.last_fingerprint.lock() {
         *last = Some(fingerprint.to_string());
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use chrono::Utc;
-    use invoice_core::model::MemoryEntry;
-
-    use super::is_habit_already_covered;
-
-    fn mem(key: &str, content: &str) -> MemoryEntry {
-        MemoryEntry {
-            key: key.to_string(),
-            content: content.to_string(),
-            updated_at: Utc::now(),
-        }
-    }
-
-    #[test]
-    fn dedup_catches_exact_key_synonym_topic_and_content_overlap() {
-        let saved = vec![
-            mem("company_office_keywords", "办公地为示例大厦A座"),
-            mem(
-                "habit_custom_1",
-                "工作日21点后从示例大厦打车回家属于加班返程可报销",
-            ),
-        ];
-
-        assert!(is_habit_already_covered(
-            "company_office_keywords",
-            "任意",
-            &saved
-        ));
-        assert!(is_habit_already_covered(
-            "office_location",
-            "办公地变更",
-            &saved
-        ));
-        assert!(is_habit_already_covered(
-            "late_night_rule",
-            "工作日21点后从示例大厦打车回家属于加班返程可报销",
-            &saved
-        ));
-        assert!(!is_habit_already_covered(
-            "travel_dest_city_b",
-            "前往示例城市B的高铁与当地接驳打车归差旅费用",
-            &saved
-        ));
     }
 }

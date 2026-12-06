@@ -15,7 +15,7 @@ pub enum AgentError {
     #[error("llm completion failed: {0}")]
     Llm(String),
 
-    #[error("agent loop exceeded max steps ({0})")]
+    #[error("本次核验步骤已达上限（{0} 步），已暂停执行，请输入「继续」推进剩余核验")]
     MaxStepsExceeded(usize),
 
     #[error("session is not suspended waiting for a card")]

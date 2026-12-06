@@ -13,6 +13,7 @@ serde_yaml.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
 reqwest.workspace = true
+rquickjs.workspace = true
 uuid.workspace = true
 invoice-core.workspace = true
 invoice-ingest.workspace = true

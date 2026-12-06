@@ -20,6 +20,9 @@ export function ClassifyConfirmCard({ card, onAction }: Props) {
   const [selected, setSelected] = useState<Record<string, InvoiceCategory>>(() =>
     Object.fromEntries(items.map((it) => [it.key, it.suggested])),
   );
+  const [projects, setProjects] = useState<Record<string, string>>(() =>
+    Object.fromEntries(items.map((it) => [it.key, it.projectName])),
+  );
   const [location, setLocation] = useState("");
   const [purpose, setPurpose] = useState("");
 
@@ -28,10 +31,14 @@ export function ClassifyConfirmCard({ card, onAction }: Props) {
   const singleLabel = CATEGORIES.find((c) => c.value === singleCat)?.label ?? "已确认";
 
   const submitBatch = () => {
-    const resolved = items.map((it) => ({
-      invoiceId: it.invoiceId,
-      category: selected[it.key] ?? "daily",
-    }));
+    const resolved = items.map((it) => {
+      const proj = (projects[it.key] ?? "").trim();
+      return {
+        invoiceId: it.invoiceId,
+        category: selected[it.key] ?? "daily",
+        ...(proj ? { projectName: proj } : {}),
+      };
+    });
     onAction(
       { card_id: card.card_id, action: "confirm_classify_batch", payload: { items: resolved } },
       `已批量归类 ${items.length} 笔票据`,
@@ -119,34 +126,39 @@ export function ClassifyConfirmCard({ card, onAction }: Props) {
             {items.map((it) => {
               const cat = selected[it.key] ?? "daily";
               return (
-                <div
-                  key={it.key}
-                  className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 text-[12px]"
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
+                <div key={it.key} className="space-y-1.5 px-3 py-2.5 text-[12px]">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-2">
                       <span className="truncate font-medium text-[#1d1d1f]">{it.vendor}</span>
                       <span className="apple-num shrink-0 font-semibold text-[#1d1d1f]">
                         ¥{it.amountYuan}
                       </span>
                     </div>
-                    <div className="apple-num truncate text-[11px] text-[#86868b]">
-                      {it.date}
-                      {it.description ? ` · ${it.description}` : ""}
+                    <div className="flex shrink-0 rounded-full bg-black/[0.06] p-0.5 text-[10.5px]">
+                      {CATEGORIES.map((c) => (
+                        <button
+                          key={c.value}
+                          type="button"
+                          onClick={() => setSelected((p) => ({ ...p, [it.key]: c.value }))}
+                          className={`rounded-full px-2.5 py-0.5 font-medium ${cat === c.value ? "bg-white text-[#0071e3] shadow-xs" : "text-[#6e6e73]"}`}
+                        >
+                          {c.label.replace("费用", "")}
+                        </button>
+                      ))}
                     </div>
                   </div>
-                  <div className="flex rounded-full bg-black/[0.06] p-0.5 text-[10.5px]">
-                    {CATEGORIES.map((c) => (
-                      <button
-                        key={c.value}
-                        type="button"
-                        onClick={() => setSelected((p) => ({ ...p, [it.key]: c.value }))}
-                        className={`rounded-full px-2.5 py-0.5 font-medium ${cat === c.value ? "bg-white text-[#0071e3] shadow-xs" : "text-[#6e6e73]"}`}
-                      >
-                        {c.label.replace("费用", "")}
-                      </button>
-                    ))}
+                  <div className="apple-num leading-relaxed text-[11px] text-[#6e6e73]">
+                    {it.date}
+                    {it.description ? ` · ${it.description}` : ""}
                   </div>
+                  {cat === "travel" && (
+                    <input
+                      value={projects[it.key] ?? ""}
+                      onChange={(e) => setProjects((p) => ({ ...p, [it.key]: e.target.value }))}
+                      placeholder="归属项目（差旅必填，如：XX项目）"
+                      className="w-full rounded-lg border border-black/[0.08] bg-white px-2.5 py-1 text-[11px] text-[#1d1d1f] outline-none focus:border-[#0071e3]"
+                    />
+                  )}
                 </div>
               );
             })}
@@ -157,7 +169,7 @@ export function ClassifyConfirmCard({ card, onAction }: Props) {
               onClick={submitBatch}
               className="apple-ease rounded-full bg-[#0071e3] px-4 py-1.5 text-[12px] font-medium text-white hover:bg-[#0077ed]"
             >
-              确认归类这 {items.length} 笔并入账
+              确认归类并入账（{items.length} 笔）
             </button>
           </div>
         </>

@@ -96,7 +96,7 @@ pub trait AgentTool: Send + Sync {
 }
 
 /// 原子工具注册表（统一执行权限门禁）
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub struct ToolRegistry {
     tools: HashMap<String, Arc<dyn AgentTool>>,
 }

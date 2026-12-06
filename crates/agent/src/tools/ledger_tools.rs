@@ -215,7 +215,11 @@ impl AgentTool for MemorySaveTool {
     fn spec(&self) -> ToolSpec {
         ToolSpec {
             name: "memory_save".to_string(),
-            description: "保存用户的报销习惯、项目归属或常用事由到持久化 Memory".to_string(),
+            description: "保存用户的报销习惯、项目归属或常用事由到持久化 Memory。\
+                通用规则请复用固定标准 key 避免重复：home_city（常驻城市）、office_location（办公地）、\
+                overtime_taxi_policy（加班与晚间返程打车）、dining_invoice_policy（餐饮招待）、fx_policy（外币汇率）；\
+                特定出差地或客户项目请用 travel_<slug> 或 client_<slug>。"
+                .to_string(),
             parameters_schema: json!({
                 "type": "object",
                 "required": ["key", "content"],

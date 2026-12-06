@@ -191,7 +191,14 @@ export function AgentStreamPane() {
         {grouped.map((entry, idx) => {
           if (entry.kind === "activity") {
             const isActiveBlock = trailingActivityActive && idx === grouped.length - 1;
-            return <TurnActivityBlock key={entry.id} tools={entry.tools} active={isActiveBlock} />;
+            return (
+              <TurnActivityBlock
+                key={entry.id}
+                tools={entry.tools}
+                thoughts={entry.thoughts}
+                active={isActiveBlock}
+              />
+            );
           }
           const { item } = entry;
           if (item.kind === "user") {

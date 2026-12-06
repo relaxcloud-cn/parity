@@ -8,7 +8,8 @@ use invoice_core::db::HabitSuggestionRecord;
 use invoice_core::model::{Invoice, InvoiceCategory, MemoryEntry};
 use serde_json::{Value, json};
 
-use crate::web::habit_agent::{is_habit_already_covered, trigger_background_habit_distillation};
+use crate::web::habit_agent::trigger_background_habit_distillation;
+use crate::web::habit_dedup::is_habit_already_covered;
 use crate::web::server::ServerState;
 
 fn normalize_station_city(raw: &str) -> String {
