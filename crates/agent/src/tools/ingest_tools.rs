@@ -330,6 +330,10 @@ impl AgentTool for LedgerUpsertTool {
             Some(
                 "已登记为无票待替票支出（不计入对外贴票单汇总）。请引导用户上传或指定替票（role=substitute），严禁擅自拿正常报销票冲抵；有了替票后调用 show_card 发射 substitute_match 卡片确认。",
             )
+        } else if inv.role == InvoiceRole::Substitute {
+            Some(
+                "已录入为替票（role=substitute）。若本批次已有待冲抵的无票支出（role=uninvoiced_expense），请立即调用 show_card 发射 substitute_match 卡片由用户确认报销金额口径（默认按实付，可选按票面）与原消费事由。",
+            )
         } else if inv.category == InvoiceCategory::NeedsReview
             || (inv.category == InvoiceCategory::Travel && inv.project_name.is_none())
         {

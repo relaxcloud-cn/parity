@@ -3,7 +3,9 @@ use axum::extract::State;
 use axum::response::Response;
 use chrono::Utc;
 use invoice_agent::agui::{AgUiEvent, CardAction, EventSink};
+use invoice_agent::llm::Message;
 use invoice_agent::runtime::{AgentSession, RunStatus};
+use invoice_agent::tools::substitute_tools::execute_substitute_pair;
 use serde_json::Value;
 
 use crate::web::hub::{commit_session_after_run, make_hub_sink, sse_from_broadcast};
@@ -112,6 +114,66 @@ async fn handle_kickoff_card_action(
     "completed"
 }
 
+fn handle_substitute_pair_confirm(
+    state: &ServerState,
+    session: &mut AgentSession,
+    action: &CardAction,
+    sink: &dyn EventSink,
+) -> bool {
+    let result = state
+        .ledger
+        .lock()
+        .map_err(|_| "账本锁异常".to_string())
+        .and_then(|g| {
+            execute_substitute_pair(&g, action.payload.clone()).map_err(|e| e.to_string())
+        });
+
+    let summary_text = match result {
+        Ok(ref val) => {
+            let reimburse = val["total_reimburse_yuan"].as_str().unwrap_or("0.00");
+            let face = val["total_face_yuan"].as_str().unwrap_or("0.00");
+            let desc = val["reimburse_description"].as_str().unwrap_or("");
+            let mode = if val["amount_mode"].as_str() == Some("ticket_face") {
+                "按替票票面"
+            } else {
+                "按原实付金额"
+            };
+            format!(
+                "已完成替票冲抵绑定：\n- 报销金额：**¥{reimburse}**（{mode}；替票票面 ¥{face}）\n- 报销事由：{desc}\n\n原无票支出已标记为已配替票，不会重复计入贴票单汇总。"
+            )
+        }
+        Err(ref err) => format!("替票冲抵未能完成：{err}"),
+    };
+
+    if let RunStatus::Suspended { pending_card } = &session.status {
+        let tool_content = serde_json::to_string(&action.payload).unwrap_or_default();
+        session.messages.push(Message::tool_result(
+            &pending_card.tool_call_id,
+            tool_content,
+        ));
+        session
+            .messages
+            .push(Message::assistant(&summary_text, Vec::new()));
+        session.status = RunStatus::Idle;
+    }
+
+    let msg_id = format!("sub_pair_{}", Utc::now().timestamp_millis());
+    sink.emit(AgUiEvent::TextMessageStart {
+        message_id: msg_id.clone(),
+        role: "assistant".to_string(),
+    });
+    sink.emit(AgUiEvent::TextMessageContent {
+        message_id: msg_id.clone(),
+        delta: summary_text,
+    });
+    sink.emit(AgUiEvent::TextMessageEnd { message_id: msg_id });
+    emit_state_snapshot(state, &session.thread_id, sink);
+    sink.emit(AgUiEvent::RunFinished {
+        run_id: "run_substitute_pair".to_string(),
+    });
+    true
+}
+
 pub async fn post_card_action(
     State(state): State<ServerState>,
     Json(action): Json<CardAction>,
@@ -153,6 +215,10 @@ pub async fn post_card_action(
 
         let mut handled = action.action == "save_profile_config"
             && handle_profile_card_save(&state, &session, &action, &sink);
+
+        if !handled && action.action == "confirm_substitute_pair" {
+            handled = handle_substitute_pair_confirm(&state, &mut session, &action, &sink);
+        }
 
         if !handled
             && !matches!(session.status, RunStatus::Suspended { .. })

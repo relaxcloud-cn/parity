@@ -28,15 +28,17 @@ impl SubstitutePairTool {
 
 #[derive(Debug, Deserialize)]
 struct SubstitutePairArgs {
+    #[serde(alias = "expenseId")]
     expense_id: String,
+    #[serde(alias = "substituteIds")]
     substitute_ids: Vec<String>,
-    #[serde(default)]
+    #[serde(default, alias = "amountMode")]
     amount_mode: SubstituteAmountMode,
-    #[serde(default)]
+    #[serde(default, alias = "reimburseDescription")]
     reimburse_description: Option<String>,
     #[serde(default)]
     category: Option<InvoiceCategory>,
-    #[serde(default)]
+    #[serde(default, alias = "projectName")]
     project_name: Option<String>,
 }
 
@@ -232,6 +234,14 @@ fn persist_paired_records(
     }))
 }
 
+/// 确定性执行替票冲抵落库（供 Agent 工具与前端 `confirm_substitute_pair` 卡片共用）
+pub fn execute_substitute_pair(ledger: &Ledger, args: Value) -> Result<Value, AgentError> {
+    let input: SubstitutePairArgs =
+        serde_json::from_value(args).map_err(|e| tool_err(format!("invalid args: {e}")))?;
+    let (mut expense, subs) = load_expense_and_subs(ledger, &input)?;
+    persist_paired_records(ledger, &mut expense, subs, &input)
+}
+
 #[async_trait]
 impl AgentTool for SubstitutePairTool {
     fn spec(&self) -> ToolSpec {
@@ -274,14 +284,11 @@ impl AgentTool for SubstitutePairTool {
         args: Value,
         _ctx: &ToolContext,
     ) -> Result<ToolOutcome, AgentError> {
-        let input: SubstitutePairArgs =
-            serde_json::from_value(args).map_err(|e| tool_err(format!("invalid args: {e}")))?;
         let guard = self
             .ledger
             .lock()
             .map_err(|_| tool_err("ledger lock poisoned"))?;
-        let (mut expense, subs) = load_expense_and_subs(&guard, &input)?;
-        let result = persist_paired_records(&guard, &mut expense, subs, &input)?;
+        let result = execute_substitute_pair(&guard, args)?;
         Ok(ToolOutcome::Completed(result))
     }
 }
