@@ -50,10 +50,12 @@ pub fn register_builtin_tools(
     registry.register(Arc::new(FxConvertTool::new(Arc::clone(&ledger))));
     registry.register(Arc::new(MemorySaveTool::new(Arc::clone(&ledger))));
     registry.register(Arc::new(InspectFileTool::new(config.clone())));
-    registry.register(Arc::new(FetchUrlTool::new(
-        config.allowed_download_domains.clone(),
-        PathBuf::from("data/attachments"),
-    )));
+    if !config.allowed_download_domains.is_empty() {
+        registry.register(Arc::new(FetchUrlTool::new(
+            config.allowed_download_domains.clone(),
+            PathBuf::from("data/attachments"),
+        )));
+    }
     registry.register(Arc::new(RenderPrintPacketTool::new(
         Arc::clone(&ledger),
         config.clone(),
@@ -80,8 +82,6 @@ pub fn register_builtin_tools(
             Arc::clone(&provider),
         ))));
         registry.register(Arc::new(ApprovalSubmitTool::new(ledger, provider)));
-    } else {
-        registry.register(Arc::new(ApprovalTemplateInspectTool::new_optional(None)));
     }
 }
 

@@ -58,6 +58,7 @@ pub struct ServerState {
     pub steering: SteeringHandle,
     pub habit_distiller: Arc<HabitDistillerState>,
     pub pending_feishu_auth: Arc<tokio::sync::Mutex<Option<PendingDeviceAuth>>>,
+    pub pending_feishu_reg: Arc<tokio::sync::Mutex<Option<PendingDeviceAuth>>>,
 }
 
 fn empty_app_config() -> AppConfig {

@@ -24,6 +24,9 @@ use crate::web::batch::{
     ReimbursedRecordDto, SessionSummaryDto, post_delete_session, post_fx_convert,
     post_rename_session, snapshot_batch_invoices, snapshot_reimbursed_ledger, snapshot_sessions,
 };
+use crate::web::feishu_onboarding::{
+    get_feishu_register_poll, post_feishu_register_start, post_import_local_lark_cli,
+};
 use crate::web::habit_agent::HabitDistillerState;
 use crate::web::habit_chat::{post_apply_habit_changes, post_habit_chat};
 use crate::web::hub::{RunHub, get_session_stream};
@@ -308,6 +311,7 @@ pub async fn run_web_server(
         steering,
         habit_distiller: Arc::new(HabitDistillerState::new()),
         pending_feishu_auth: Arc::new(tokio::sync::Mutex::new(None)),
+        pending_feishu_reg: Arc::new(tokio::sync::Mutex::new(None)),
     };
 
     let app = build_router(state);
@@ -364,5 +368,11 @@ fn build_router(state: ServerState) -> Router {
             "/api/feishu/approvals/templates",
             get(get_feishu_approval_templates),
         )
+        .route(
+            "/api/feishu/register/start",
+            post(post_feishu_register_start),
+        )
+        .route("/api/feishu/register/poll", get(get_feishu_register_poll))
+        .route("/api/feishu/import-local", post(post_import_local_lark_cli))
         .with_state(state)
 }

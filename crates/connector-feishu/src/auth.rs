@@ -260,6 +260,75 @@ impl FeishuAuth {
         }
         Ok(access)
     }
+
+    /// 获取企业自建应用 `tenant_access_token`（飞书审批 v4 接口要求应用身份凭证）
+    pub async fn tenant_access_token(&self) -> Result<String, FeishuError> {
+        #[derive(Deserialize)]
+        struct TenantTokenResp {
+            code: i64,
+            #[serde(default)]
+            msg: String,
+            tenant_access_token: Option<String>,
+        }
+        let url = format!(
+            "{}/open-apis/auth/v3/tenant_access_token/internal",
+            self.base_url()
+        );
+        let resp: TenantTokenResp = self
+            .http
+            .post(url)
+            .json(&json!({
+                "app_id": self.creds.app_id,
+                "app_secret": self.creds.app_secret,
+            }))
+            .send()
+            .await?
+            .json()
+            .await?;
+        if resp.code != 0 {
+            return Err(FeishuError::Api {
+                code: resp.code,
+                msg: resp.msg,
+            });
+        }
+        resp.tenant_access_token
+            .ok_or_else(|| FeishuError::InvalidResponse("missing tenant_access_token".to_string()))
+    }
+
+    /// 自动获取当前扫码登录用户的 `open_id`（免手动查 ID）
+    pub async fn fetch_user_open_id(&self) -> Result<String, FeishuError> {
+        #[derive(Deserialize)]
+        struct UserInfoResp {
+            code: i64,
+            #[serde(default)]
+            msg: String,
+            data: Option<UserInfoData>,
+        }
+        #[derive(Deserialize)]
+        struct UserInfoData {
+            open_id: Option<String>,
+        }
+        let token = self.valid_access_token(Utc::now()).await?;
+        let url = format!("{}/open-apis/authen/v1/user_info", self.base_url());
+        let resp: UserInfoResp = self
+            .http
+            .get(url)
+            .bearer_auth(&token)
+            .send()
+            .await?
+            .json()
+            .await?;
+        if resp.code != 0 {
+            return Err(FeishuError::Api {
+                code: resp.code,
+                msg: resp.msg,
+            });
+        }
+        resp.data
+            .and_then(|d| d.open_id)
+            .filter(|s| !s.trim().is_empty())
+            .ok_or_else(|| FeishuError::InvalidResponse("missing user open_id".to_string()))
+    }
 }
 
 fn parse_oauth_response(

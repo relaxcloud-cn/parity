@@ -85,14 +85,16 @@ function PreviewCanvas({
 }
 
 export function OriginalFilePreviewModal() {
-  const { previewOriginalInvoiceId, closeOriginalPreview } = useWorkbenchStore();
+  const { previewOriginalInvoiceIds, closeOriginalPreview } = useWorkbenchStore();
   const [pages, setPages] = useState<PrintAttachmentPage[]>([]);
   const [loading, setLoading] = useState(false);
   const [activeIdx, setActiveIdx] = useState(0);
   const [zoomIdx, setZoomIdx] = useState(0);
+  const idsKey = previewOriginalInvoiceIds.join(",");
 
   useEffect(() => {
-    if (!previewOriginalInvoiceId) {
+    const ids = idsKey ? idsKey.split(",") : [];
+    if (ids.length === 0) {
       setPages([]);
       return;
     }
@@ -100,7 +102,7 @@ export function OriginalFilePreviewModal() {
     setLoading(true);
     setActiveIdx(0);
     setZoomIdx(0);
-    void fetchInvoicePrintPages([previewOriginalInvoiceId]).then((list) => {
+    void fetchInvoicePrintPages(ids).then((list) => {
       if (cancelled) return;
       setPages(list);
       setLoading(false);
@@ -108,10 +110,10 @@ export function OriginalFilePreviewModal() {
     return () => {
       cancelled = true;
     };
-  }, [previewOriginalInvoiceId]);
+  }, [idsKey]);
 
   useEffect(() => {
-    if (!previewOriginalInvoiceId) return;
+    if (!idsKey) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") closeOriginalPreview();
       if (e.key === "ArrowLeft") setActiveIdx((i) => Math.max(0, i - 1));
@@ -119,9 +121,9 @@ export function OriginalFilePreviewModal() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [previewOriginalInvoiceId, pages.length, closeOriginalPreview]);
+  }, [idsKey, pages.length, closeOriginalPreview]);
 
-  if (!previewOriginalInvoiceId) return null;
+  if (!idsKey) return null;
 
   const current = pages[activeIdx];
   const zoomMode = ZOOM_ORDER[zoomIdx] ?? "fit";

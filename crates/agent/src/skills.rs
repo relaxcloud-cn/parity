@@ -3,13 +3,14 @@ use std::path::Path;
 
 use invoice_core::model::MemoryEntry;
 
-/// 渐进式披露（Layer 1）技能目录摘要：遵循 Agent Skills 规范（含 `disable-model-invocation`）
+/// 渐进式披露（Layer 1）技能目录摘要：遵循 Agent Skills 规范（含 `disable-model-invocation` 与 `requires` 能力门控）
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SkillSummary {
     pub name: String,
     pub description: String,
     pub references: Vec<String>,
     pub scripts: Vec<String>,
+    pub requires: Vec<String>,
     pub disable_model_invocation: bool,
 }
 
@@ -34,6 +35,17 @@ impl Default for PromptCapabilities {
             has_feishu_mail: true,
             has_feishu_approval: true,
         }
+    }
+}
+
+impl PromptCapabilities {
+    #[must_use]
+    pub fn satisfies(&self, requires: &[String]) -> bool {
+        requires.iter().all(|req| match req.as_str() {
+            "feishu_mail" => self.has_feishu_mail,
+            "feishu_approval" => self.has_feishu_approval,
+            _ => true,
+        })
     }
 }
 
@@ -126,6 +138,15 @@ pub fn discover_skill_catalog(skills_root: &Path) -> Vec<SkillSummary> {
             .unwrap_or_else(|| "领域操作剧本".to_string());
         let disable_model_invocation = parse_frontmatter_field(&raw, "disable-model-invocation")
             .is_some_and(|v| v.eq_ignore_ascii_case("true"));
+        let requires: Vec<String> = parse_frontmatter_field(&raw, "requires")
+            .map(|v| {
+                v.split([',', ' '])
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .map(str::to_ascii_lowercase)
+                    .collect()
+            })
+            .unwrap_or_default();
         let references = list_skill_references(skills_root, &dir_name);
         let scripts = list_skill_scripts(skills_root, &dir_name);
         catalog.push(SkillSummary {
@@ -133,6 +154,7 @@ pub fn discover_skill_catalog(skills_root: &Path) -> Vec<SkillSummary> {
             description,
             references,
             scripts,
+            requires,
             disable_model_invocation,
         });
     }
@@ -249,17 +271,17 @@ fn build_rules_section(caps: PromptCapabilities) -> String {
     }
     if !caps.has_feishu_approval {
         rules.push_str(
-            "9. 当前未启用外部审批提交服务：聚焦本地核验、防重与贴票单生成，不强求连接外部审批。\n",
+            "9. 当前未启用外部审批提交服务（未挂载审批同步/查表/提单工具）：聚焦本地核验、防重与贴票单生成；仅当用户明确要求同步飞书历史审批或提交外部审批单时，调用 `show_card` 发射 `feishu_auth` 卡片引导连接，授权后系统会自动挂载审批工具并继续。\n",
         );
     }
     rules.push_str("</rules>");
     rules
 }
 
-fn format_skills_xml(catalog: &[SkillSummary]) -> String {
+fn format_skills_xml(catalog: &[SkillSummary], caps: PromptCapabilities) -> String {
     let visible: Vec<&SkillSummary> = catalog
         .iter()
-        .filter(|s| !s.disable_model_invocation)
+        .filter(|s| !s.disable_model_invocation && caps.satisfies(&s.requires))
         .collect();
     if visible.is_empty() {
         return String::new();
@@ -302,7 +324,7 @@ pub fn build_progressive_system_prompt_with_caps(
         prompt.push_str("</memory>");
     }
 
-    let skills_xml = format_skills_xml(catalog);
+    let skills_xml = format_skills_xml(catalog, caps);
     if !skills_xml.is_empty() {
         prompt.push_str("\n\n");
         prompt.push_str(&skills_xml);

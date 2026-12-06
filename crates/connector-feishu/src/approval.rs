@@ -1,14 +1,15 @@
+use std::collections::HashMap;
 use std::path::Path;
 use std::sync::Arc;
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
-use invoice_core::fingerprint::format_yuan_cents;
 use invoice_core::model::{ApprovalFormSchema, ApprovalProvider, HistoricalApproval, Invoice};
 use reqwest::multipart;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
+pub use crate::approval_form::build_auto_form_json;
 use crate::auth::FeishuAuth;
 use crate::error::FeishuError;
 
@@ -21,26 +22,60 @@ struct ApiEnvelope<T> {
 }
 
 #[derive(Debug, Deserialize)]
-struct QueryInstancesData {
+struct UatTaskQueryData {
     #[serde(default)]
-    instance_list: Vec<FeishuInstanceItem>,
+    tasks: Vec<UatTaskItem>,
 }
 
 #[derive(Debug, Deserialize)]
-struct FeishuInstanceItem {
+struct UatTaskItem {
+    #[serde(default)]
+    definition_code: String,
+    #[serde(default)]
+    definition_name: String,
+    #[serde(default)]
     instance_code: String,
+    #[serde(default)]
+    status: Value,
+    #[serde(default)]
+    start_time: Value,
+}
+
+fn format_task_status(val: &Value) -> String {
+    match val {
+        Value::String(s) if !s.is_empty() => s.clone(),
+        Value::Number(n) => match n.as_i64() {
+            Some(1) => "PENDING".to_string(),
+            Some(2) => "APPROVED".to_string(),
+            Some(3) => "REJECTED".to_string(),
+            Some(4) => "CANCELED".to_string(),
+            _ => n.to_string(),
+        },
+        _ => "UNKNOWN".to_string(),
+    }
+}
+
+fn parse_ts_value(val: &Value) -> DateTime<Utc> {
+    match val {
+        Value::String(s) => parse_ms_ts(s),
+        Value::Number(n) => n
+            .as_i64()
+            .and_then(DateTime::from_timestamp_millis)
+            .unwrap_or(DateTime::UNIX_EPOCH),
+        _ => DateTime::UNIX_EPOCH,
+    }
+}
+
+#[derive(Debug, Deserialize)]
+struct UatInstanceDetailData {
+    #[serde(default)]
+    approval_name: Option<String>,
     #[serde(default)]
     status: String,
     #[serde(default)]
-    title: String,
+    start_time: String,
     #[serde(default)]
-    start_time_ms: i64,
-    #[serde(default)]
-    amount_cents: i64,
-    invoice_number: Option<String>,
-    business_fingerprint: Option<String>,
-    #[serde(default)]
-    summary: String,
+    form: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -61,7 +96,120 @@ struct UploadFileData {
     code: String,
 }
 
-/// 纯 Rust 飞书审批连接器（实现 `ApprovalProvider`，支持拉取模板、上传附件、批量合单提交与 Dry-Run 保护）
+/// 自动发现的企业飞书审批模板摘要
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DiscoveredApprovalTemplate {
+    pub approval_code: String,
+    pub approval_name: String,
+    pub recent_count: usize,
+}
+
+fn parse_ms_ts(raw: &str) -> DateTime<Utc> {
+    raw.trim()
+        .parse::<i64>()
+        .ok()
+        .and_then(DateTime::from_timestamp_millis)
+        .unwrap_or(DateTime::UNIX_EPOCH)
+}
+
+async fn query_uat_initiated_tasks(auth: &FeishuAuth) -> Result<Vec<UatTaskItem>, FeishuError> {
+    let token = auth.valid_access_token(Utc::now()).await?;
+    let url = format!(
+        "{}/open-apis/approval/v4/tasks/uat_query?topic=3&page_size=50",
+        auth.base_url()
+    );
+    let env: ApiEnvelope<UatTaskQueryData> = auth
+        .http()
+        .get(url)
+        .bearer_auth(&token)
+        .send()
+        .await?
+        .json()
+        .await?;
+    if env.code != 0 {
+        return Err(FeishuError::Api {
+            code: env.code,
+            msg: env.msg,
+        });
+    }
+    Ok(env.data.map(|d| d.tasks).unwrap_or_default())
+}
+
+async fn fetch_uat_instance_detail(
+    auth: &FeishuAuth,
+    instance_code: &str,
+) -> Result<Option<UatInstanceDetailData>, FeishuError> {
+    let token = auth.valid_access_token(Utc::now()).await?;
+    let url = format!(
+        "{}/open-apis/approval/v4/instances/uat_get?instance_code={instance_code}",
+        auth.base_url()
+    );
+    let env: ApiEnvelope<UatInstanceDetailData> = auth
+        .http()
+        .get(url)
+        .bearer_auth(&token)
+        .send()
+        .await?
+        .json()
+        .await?;
+    if env.code != 0 {
+        return Err(FeishuError::Api {
+            code: env.code,
+            msg: env.msg,
+        });
+    }
+    Ok(env.data)
+}
+
+/// 通过用户身份 (`user_access_token`) 查询「我发起的审批」(`tasks/uat_query?topic=3`) 自动发现公司审批模板
+pub async fn discover_approval_templates(
+    auth: &FeishuAuth,
+    _user_open_id: &str,
+) -> Result<Vec<DiscoveredApprovalTemplate>, FeishuError> {
+    let tasks = query_uat_initiated_tasks(auth).await?;
+    let mut counts: HashMap<String, (String, usize)> = HashMap::new();
+    for t in tasks {
+        if t.definition_code.is_empty() {
+            continue;
+        }
+        let name = if t.definition_name.is_empty() {
+            "未命名审批模板"
+        } else {
+            t.definition_name.as_str()
+        };
+        let entry = counts
+            .entry(t.definition_code)
+            .or_insert_with(|| (name.to_string(), 0));
+        entry.1 += 1;
+    }
+
+    let mut templates: Vec<DiscoveredApprovalTemplate> = counts
+        .into_iter()
+        .map(
+            |(approval_code, (approval_name, recent_count))| DiscoveredApprovalTemplate {
+                approval_code,
+                approval_name,
+                recent_count,
+            },
+        )
+        .collect();
+    templates.sort_by(|a, b| {
+        let a_reimb = is_reimbursement_template(&a.approval_name);
+        let b_reimb = is_reimbursement_template(&b.approval_name);
+        b_reimb
+            .cmp(&a_reimb)
+            .then_with(|| b.recent_count.cmp(&a.recent_count))
+            .then_with(|| a.approval_name.cmp(&b.approval_name))
+    });
+    Ok(templates)
+}
+
+fn is_reimbursement_template(name: &str) -> bool {
+    name.contains("报销") || name.contains("费用") || name.contains("差旅") || name.contains("付款")
+}
+
+/// 纯 Rust 飞书审批连接器（优先用户身份 `uat_*` 接口，支持模板结构发现、附件上传、批量合单提交与 Dry-Run 保护）
 #[derive(Debug)]
 pub struct FeishuApprovalProvider {
     auth: Arc<FeishuAuth>,
@@ -139,80 +287,6 @@ impl FeishuApprovalProvider {
     }
 }
 
-/// 根据飞书审批模板控件结构自动映射批次票据字段（全整型分汇总，零浮点误差）
-pub fn build_auto_form_json(
-    schema_form_json: Option<&str>,
-    invoices: &[Invoice],
-    file_codes: &[String],
-) -> String {
-    let total_cents: i64 = invoices.iter().map(|i| i.amount_cents).sum();
-    let total_yuan = format_yuan_cents(total_cents);
-    let today = Utc::now().format("%Y-%m-%d").to_string();
-    let summary = format_batch_summary(invoices, &total_yuan);
-
-    if let Some(raw) = schema_form_json
-        && let Ok(widgets) = serde_json::from_str::<Vec<Value>>(raw)
-    {
-        let mut filled = Vec::new();
-        for w in widgets {
-            let id = w.get("id").and_then(Value::as_str).unwrap_or_default();
-            let wtype = w.get("type").and_then(Value::as_str).unwrap_or_default();
-            if id.is_empty() || wtype.is_empty() {
-                continue;
-            }
-            let value = match wtype {
-                "amount" | "number" => json!(total_yuan),
-                "textarea" => json!(summary),
-                "input" => json!(format!(
-                    "报销申请（共 {} 笔，合计 ¥{total_yuan}）",
-                    invoices.len()
-                )),
-                "date" => json!(today),
-                "attachmentV2" if !file_codes.is_empty() => json!(file_codes),
-                _ => continue,
-            };
-            filled.push(json!({ "id": id, "type": wtype, "value": value }));
-        }
-        if !filled.is_empty() {
-            return serde_json::to_string(&filled).unwrap_or_else(|_| "[]".to_string());
-        }
-    }
-
-    serde_json::to_string(&json!([{
-        "name": "报销明细",
-        "type": "textarea",
-        "value": summary,
-    }]))
-    .unwrap_or_else(|_| "[]".to_string())
-}
-
-fn format_batch_summary(invoices: &[Invoice], total_yuan: &str) -> String {
-    let mut lines = Vec::with_capacity(invoices.len() + 1);
-    for (idx, inv) in invoices.iter().enumerate() {
-        let date = inv
-            .effective_date()
-            .map_or_else(|| "-".to_string(), |d| d.to_string());
-        let proj = inv
-            .project_name
-            .as_deref()
-            .map_or_else(String::new, |p| format!(" [{p}]"));
-        let num = inv
-            .invoice_number
-            .as_deref()
-            .map_or_else(String::new, |n| format!(" 票号:{n}"));
-        lines.push(format!(
-            "{}. [{}]{proj} {date} {} · {} · ¥{}{num}",
-            idx + 1,
-            inv.category.display_zh(),
-            inv.seller_name,
-            inv.description,
-            format_yuan_cents(inv.amount_cents),
-        ));
-    }
-    lines.push(format!("合计：{} 笔，¥{total_yuan} 元", invoices.len()));
-    lines.join("\n")
-}
-
 #[async_trait]
 impl ApprovalProvider for FeishuApprovalProvider {
     fn name(&self) -> &'static str {
@@ -220,7 +294,26 @@ impl ApprovalProvider for FeishuApprovalProvider {
     }
 
     async fn fetch_approval_schema(&self) -> anyhow::Result<Option<ApprovalFormSchema>> {
-        let token = self.auth.valid_access_token(Utc::now()).await?;
+        // 优先走用户身份 `tasks/uat_query` + `instances/uat_get` 提取真实历史表单控件快照（免应用态审批权限）
+        if let Ok(tasks) = query_uat_initiated_tasks(&self.auth).await
+            && let Some(sample) = tasks
+                .into_iter()
+                .find(|t| t.definition_code == self.approval_code && !t.instance_code.is_empty())
+            && let Ok(Some(detail)) =
+                fetch_uat_instance_detail(&self.auth, &sample.instance_code).await
+            && !detail.form.trim().is_empty()
+        {
+            return Ok(Some(ApprovalFormSchema {
+                approval_code: self.approval_code.clone(),
+                approval_name: detail
+                    .approval_name
+                    .filter(|s| !s.is_empty())
+                    .unwrap_or(sample.definition_name),
+                form_json: detail.form,
+            }));
+        }
+
+        let token = self.auth.tenant_access_token().await?;
         let url = format!(
             "{}/open-apis/approval/v4/approvals/{}",
             self.auth.base_url(),
@@ -235,7 +328,6 @@ impl ApprovalProvider for FeishuApprovalProvider {
             .await?
             .json()
             .await?;
-
         if env.code != 0 {
             return Err(FeishuError::Api {
                 code: env.code,
@@ -251,55 +343,42 @@ impl ApprovalProvider for FeishuApprovalProvider {
     }
 
     async fn fetch_historical_approvals(&self) -> anyhow::Result<Vec<HistoricalApproval>> {
-        let token = self.auth.valid_access_token(Utc::now()).await?;
-        let url = format!(
-            "{}/open-apis/approval/v4/instances/query",
-            self.auth.base_url()
-        );
-        let env: ApiEnvelope<QueryInstancesData> = self
-            .auth
-            .http()
-            .post(url)
-            .bearer_auth(&token)
-            .json(&json!({
-                "approval_code": self.approval_code,
-                "user_id": self.user_open_id,
-            }))
-            .send()
-            .await?
-            .json()
-            .await?;
-
-        if env.code != 0 {
-            return Err(FeishuError::Api {
-                code: env.code,
-                msg: env.msg,
+        let tasks = query_uat_initiated_tasks(&self.auth).await?;
+        let mut results = Vec::new();
+        for t in tasks {
+            if t.definition_code != self.approval_code || t.instance_code.is_empty() {
+                continue;
             }
-            .into());
-        }
-
-        let items = env
-            .data
-            .unwrap_or(QueryInstancesData {
-                instance_list: Vec::new(),
-            })
-            .instance_list
-            .into_iter()
-            .map(|it| HistoricalApproval {
-                instance_id: it.instance_code,
+            let (status, submitted_at, summary) =
+                match fetch_uat_instance_detail(&self.auth, &t.instance_code).await {
+                    Ok(Some(d)) => (
+                        if d.status.is_empty() {
+                            format_task_status(&t.status)
+                        } else {
+                            d.status
+                        },
+                        parse_ms_ts(&d.start_time),
+                        d.form,
+                    ),
+                    _ => (
+                        format_task_status(&t.status),
+                        parse_ts_value(&t.start_time),
+                        String::new(),
+                    ),
+                };
+            results.push(HistoricalApproval {
+                instance_id: t.instance_code,
                 provider: "feishu".to_string(),
-                title: it.title,
-                status: it.status,
-                submitted_at: DateTime::from_timestamp_millis(it.start_time_ms)
-                    .unwrap_or(DateTime::UNIX_EPOCH),
-                amount_cents: it.amount_cents,
-                invoice_number: it.invoice_number,
-                business_fingerprint: it.business_fingerprint,
-                summary: it.summary,
-            })
-            .collect();
-
-        Ok(items)
+                title: t.definition_name,
+                status,
+                submitted_at,
+                amount_cents: 0,
+                invoice_number: None,
+                business_fingerprint: None,
+                summary,
+            });
+        }
+        Ok(results)
     }
 
     async fn submit_invoice_approval(
@@ -327,7 +406,7 @@ impl ApprovalProvider for FeishuApprovalProvider {
             return Ok(format!("DRY_RUN:batch:{}", invoices.len()));
         }
 
-        let token = self.auth.valid_access_token(Utc::now()).await?;
+        let token = self.auth.tenant_access_token().await?;
         let file_codes = self.upload_invoice_attachments(&token, invoices).await;
         let form = if let Some(custom) = form_override_json.map(str::trim).filter(|s| !s.is_empty())
         {

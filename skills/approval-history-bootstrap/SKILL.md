@@ -1,6 +1,7 @@
 ---
 name: approval-history-bootstrap
 description: 可选的历史报销审批冷启动同步、本地底库检索与报销习惯提炼剧本（仅当用户明确要求同步历史审批或执行 /bootstrap 时使用）
+requires: feishu_approval
 disable-model-invocation: true
 ---
 

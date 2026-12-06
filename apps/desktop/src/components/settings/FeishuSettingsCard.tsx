@@ -7,7 +7,9 @@ import type {
   FeishuSettings,
   SettingsPayload,
 } from "../../types/settings";
+import { FeishuApprovalTemplatePicker } from "./FeishuApprovalTemplatePicker";
 import { FeishuQrPanel } from "./FeishuQrPanel";
+import { FeishuQuickSetupPanel } from "./FeishuQuickSetupPanel";
 
 interface FeishuSettingsCardProps {
   status: DesktopStatus | null;
@@ -254,10 +256,25 @@ export function FeishuSettingsCard({
                 : "font-medium text-[#86868b]"
             }
           >
-            {status?.hasFeishuApproval ? "已配置审批流" : "待配置审批模板"}
+            {status?.hasFeishuApproval ? "已配置审批流" : "待选择审批模板"}
           </span>
         </div>
       </div>
+
+      <FeishuQuickSetupPanel
+        hasCreds={Boolean(form.appId.trim() && feishu.hasAppSecret)}
+        disabled={disabled}
+        onRegistered={onUpdated}
+        onNotice={onNotice}
+      />
+
+      <FeishuApprovalTemplatePicker
+        connected={connected}
+        currentCode={form.approvalCode}
+        disabled={disabled}
+        onUpdated={onUpdated}
+        onNotice={onNotice}
+      />
 
       {qrSession && (
         <FeishuQrPanel

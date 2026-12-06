@@ -258,7 +258,24 @@ impl invoice_agent::llm::LlmClient for InspectingLlm {
         match current {
             0 => {
                 assert!(!has_mail, "mail_search must not be registered before auth");
+                assert!(
+                    !tools.iter().any(|t| matches!(
+                        t.name.as_str(),
+                        "mail_read"
+                            | "approval_history_sync"
+                            | "approval_template_inspect"
+                            | "approval_submit"
+                            | "fetch_url"
+                    )),
+                    "unavailable tools must not be exposed in context"
+                );
                 assert!(messages[0].content.contains("当前未连接企业邮箱"));
+                assert!(
+                    !messages[0]
+                        .content
+                        .contains("<name>cloud-invoice-links</name>"),
+                    "mail-only skill must be hidden before feishu mail is connected"
+                );
                 Ok(invoice_agent::llm::LlmResponse {
                     usage: None,
                     content: None,
@@ -280,6 +297,12 @@ impl invoice_agent::llm::LlmClient for InspectingLlm {
                     "mail_search must be dynamically mounted after auth"
                 );
                 assert!(messages[0].content.contains("企业邮箱已连接"));
+                assert!(
+                    messages[0]
+                        .content
+                        .contains("<name>cloud-invoice-links</name>"),
+                    "mail-only skill must be hot-injected after feishu mail is connected"
+                );
                 Ok(invoice_agent::llm::LlmResponse {
                     usage: None,
                     content: None,
@@ -341,11 +364,14 @@ async fn feishu_auth_card_dynamically_mounts_mail_search_into_active_session() {
         step: std::sync::Mutex::new(0),
     });
 
+    let skills_root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../skills");
+    let catalog = invoice_agent::skills::discover_skill_catalog(&skills_root);
+
     let rt_before = build_test_runtime(Arc::clone(&llm), &ledger, None);
     let mut session = AgentSession::new(
         build_progressive_system_prompt_with_caps(
             &[],
-            &[],
+            &catalog,
             PromptCapabilities {
                 has_feishu_mail: false,
                 has_feishu_approval: false,
@@ -367,7 +393,7 @@ async fn feishu_auth_card_dynamically_mounts_mail_search_into_active_session() {
     let rt_after = build_test_runtime(llm, &ledger, Some(Arc::new(StubMailSource)));
     session.refresh_system_prompt(build_progressive_system_prompt_with_caps(
         &[],
-        &[],
+        &catalog,
         PromptCapabilities {
             has_feishu_mail: true,
             has_feishu_approval: false,

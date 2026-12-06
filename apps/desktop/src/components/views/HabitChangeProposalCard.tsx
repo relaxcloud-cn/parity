@@ -1,5 +1,5 @@
 import { Check, CheckCircle2, X } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { labelForHabitKey } from "../../lib/ruleTemplates";
 import type { AgUiCard } from "../../types/agui";
 
@@ -16,6 +16,7 @@ interface HabitChangeProposalCardProps {
   resolvedLabel?: string;
   onApply: (cardId: string, selected: ProposedHabitChange[]) => Promise<void>;
   onCancel: (cardId: string) => void;
+  onSelectionChange?: (selected: ProposedHabitChange[]) => void;
 }
 
 function parseChanges(card: AgUiCard): ProposedHabitChange[] {
@@ -43,14 +44,29 @@ export function HabitChangeProposalCard({
   resolvedLabel,
   onApply,
   onCancel,
+  onSelectionChange,
 }: HabitChangeProposalCardProps) {
-  const changes = parseChanges(card);
+  const changes = useMemo(() => parseChanges(card), [card]);
   const summary =
     typeof card.payload.summary === "string" ? card.payload.summary : "请确认以下报销习惯调整";
   const [selectedIdx, setSelectedIdx] = useState<Set<number>>(
     () => new Set(changes.map((_, idx) => idx)),
   );
   const [busy, setBusy] = useState(false);
+
+  const chosen = useMemo(
+    () => changes.filter((_, idx) => selectedIdx.has(idx)),
+    [changes, selectedIdx],
+  );
+
+  useEffect(() => {
+    if (!onSelectionChange) return;
+    if (resolvedLabel) {
+      onSelectionChange([]);
+      return;
+    }
+    onSelectionChange(chosen);
+  }, [chosen, onSelectionChange, resolvedLabel]);
 
   if (resolvedLabel) {
     return (
@@ -69,8 +85,6 @@ export function HabitChangeProposalCard({
       return next;
     });
   };
-
-  const chosen = changes.filter((_, idx) => selectedIdx.has(idx));
 
   const handleConfirm = async () => {
     if (chosen.length === 0) {

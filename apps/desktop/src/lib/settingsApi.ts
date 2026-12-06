@@ -77,6 +77,49 @@ export async function disconnectFeishu(): Promise<{ status: DesktopStatus }> {
   return parseJsonOrThrow<{ status: DesktopStatus }>(res);
 }
 
+export interface DiscoveredApprovalTemplate {
+  approvalCode: string;
+  approvalName: string;
+  recentCount: number;
+}
+
+export interface FeishuTemplatesResponse {
+  ok: boolean;
+  errorCode?: number;
+  message?: string;
+  grantUrl?: string | null;
+  userOpenId?: string;
+  templates: DiscoveredApprovalTemplate[];
+}
+
+export async function fetchFeishuApprovalTemplates(): Promise<FeishuTemplatesResponse> {
+  const res = await fetch("/api/feishu/approvals/templates");
+  return parseJsonOrThrow<FeishuTemplatesResponse>(res);
+}
+
+export async function importLocalLarkCli(): Promise<{
+  ok: boolean;
+  source: string;
+  settings: SettingsPayload;
+}> {
+  const res = await fetch("/api/feishu/import-local", { method: "POST" });
+  return parseJsonOrThrow<{ ok: boolean; source: string; settings: SettingsPayload }>(res);
+}
+
+export async function startFeishuAppRegistration(): Promise<FeishuAuthStartResponse> {
+  const res = await fetch("/api/feishu/register/start", { method: "POST" });
+  return parseJsonOrThrow<FeishuAuthStartResponse>(res);
+}
+
+export async function pollFeishuAppRegistration(): Promise<{
+  state: "idle" | "pending" | "slow_down" | "expired" | "registered" | "error";
+  message?: string;
+  settings?: SettingsPayload;
+}> {
+  const res = await fetch("/api/feishu/register/poll", { method: "GET" });
+  return parseJsonOrThrow(res);
+}
+
 export async function discoverLocalLlmGateways(): Promise<LlmDiscoverResponse> {
   const res = await fetch("/api/llm/discover");
   return parseJsonOrThrow<LlmDiscoverResponse>(res);

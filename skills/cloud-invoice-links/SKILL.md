@@ -1,6 +1,7 @@
 ---
 name: cloud-invoice-links
 description: "Use when an email contains no PDF/OFD attachment and instead provides a whitelisted cloud invoice link (Nuonuo, Baiwang, etc.) requiring fetch_url and SPA fallback guidance. Do not use when local files or direct attachments are already available."
+requires: feishu_mail
 ---
 
 # Cloud Invoice Links Handling

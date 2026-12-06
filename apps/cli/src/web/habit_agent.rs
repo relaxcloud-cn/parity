@@ -2,7 +2,7 @@ use std::collections::HashSet;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
-use chrono::Utc;
+use chrono::{Datelike, Utc, Weekday};
 use invoice_agent::agui::{AgUiEvent, EventSink};
 use invoice_agent::runtime::{AgentRuntime, AgentSession};
 use invoice_agent::tool::ToolRegistry;
@@ -25,8 +25,10 @@ const HABIT_DISTILLER_SYSTEM_PROMPT: &str = "\
 2. **出差地、企业地标与项目深度绑定**：\n\
    - 将同一出差地的高铁/机票、当地打车（含起终点写字楼/企业大厦）、当地酒店与餐饮合并提炼，绑定为一条清晰的业务化差旅习惯。\n\
    - 如果打车起终点出现具体企业大厦、园区或总部名称，务必据此推测可能对应的客户或项目方向（标注“如确认对应某项目可补充/微调”），让用户一眼看懂并一键「记住」。\n\
-3. **符合真实企业财务报销口径与原子化拆分**：\n\
-   - 不要编造“日常通勤类”这种分类，也不要擅自判定某条历史打车路线“不可报销”——台账里的历史打车记录往往是加班打车、晚归接驳或市内因公外出/客户拜访，拿不准时在建议里温和提示用户确认即可。\n\
+3. **按真实企业报销逻辑做「路线 × 时间段 × 工作日/周末」联合判定（严禁一刀切）**：\n\
+   - **加班打车**：同一条「办公地/地铁接驳 ↔ 居住地」路线，不能一刀切说“全部可报”或“全部不可报”，必须绑定**时间段条件**——请结合记录里的 `start_time`（上车时间）与 `day_type`（工作日/周末）提炼加班时段（如工作日 20:00 或 21:00 后、周末/法定节假日全天归加班打车；非加班时段如早高峰标疑提醒确认）。\n\
+   - **市内因公外出 / 客户拜访**：常驻城市「办公地 ↔ 客户写字楼」，工作时间即可报销，不受晚间加班时段限制。\n\
+   - **出差差旅**：异地高铁/机票 + 异地打车 + 异地住宿/餐饮，绑定目的地与客户/项目，不受加班时段限制。\n\
    - 不同业务场景拆成独立建议，不要揉成一条大杂烩。\n\
 4. **遇到不确定的大厦/写字楼/商户，主动调用 `web_search` 查证**：\n\
    - 当行程单中的写字楼、产业园、大厦或商户不确定在哪个城市或属于哪家企业时，调用 `web_search` 查询其公开地址与所属企业。\n\
@@ -140,8 +142,17 @@ fn build_anonymized_digest(
                 "category": format!("{:?}", inv.category),
             }));
         } else if let Some(ref taxi) = inv.taxi_meta {
+            let day_type = inv.issue_date.map(|d| {
+                if matches!(d.weekday(), Weekday::Sat | Weekday::Sun) {
+                    "周末"
+                } else {
+                    "工作日"
+                }
+            });
             taxi_rows.push(json!({
                 "date": inv.issue_date,
+                "day_type": day_type,
+                "start_time": taxi.start_time,
                 "city": taxi.city,
                 "origin": taxi.origin,
                 "destination": taxi.destination,

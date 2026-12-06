@@ -1,8 +1,10 @@
-import { Check, Pencil, Plus, RefreshCw, Sparkles, Trash2 } from "lucide-react";
+import { Check, Pencil, Plus, RefreshCw, Sparkles } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { labelForHabitKey } from "../../lib/ruleTemplates";
 import { useWorkbenchStore } from "../../lib/useWorkbenchStore";
+import type { ProposedHabitChange } from "./HabitChangeProposalCard";
 import { HabitCoachChat, type HabitSuggestionItem } from "./HabitCoachChat";
+import { MemoryListItem } from "./MemoryListItem";
 
 type RuleSuggestion = HabitSuggestionItem;
 
@@ -87,8 +89,7 @@ export function MemoryView() {
   const [discovering, setDiscovering] = useState(false);
   const [loading, setLoading] = useState(false);
   const [quickNote, setQuickNote] = useState("");
-  const [editingKey, setEditingKey] = useState<string | null>(null);
-  const [editingVal, setEditingVal] = useState("");
+  const [pendingProposal, setPendingProposal] = useState<ProposedHabitChange[]>([]);
   const [justOnboarded] = useState(() => {
     try {
       const flag = window.sessionStorage.getItem("habit_just_onboarded") === "1";
@@ -165,11 +166,16 @@ export function MemoryView() {
     if (ok) setQuickNote("");
   };
 
-  const handleSaveEdit = async (key: string) => {
-    if (!editingVal.trim()) return;
-    const ok = await saveMemoryRule(key, editingVal.trim());
-    if (ok) setEditingKey(null);
-  };
+  const existingKeySet = new Set(memories.map((m) => m.key));
+  const pendingUpsertByKey = new Map(
+    pendingProposal.filter((c) => c.op === "upsert").map((c) => [c.key, c]),
+  );
+  const pendingDeleteKeys = new Set(
+    pendingProposal.filter((c) => c.op === "delete").map((c) => c.key),
+  );
+  const pendingNewItems = pendingProposal.filter(
+    (c) => c.op === "upsert" && !existingKeySet.has(c.key),
+  );
 
   return (
     <div className="apple-enter grid h-full grid-cols-1 gap-4 overflow-hidden px-1 pb-2 lg:grid-cols-[1.15fr_0.85fr]">
@@ -223,83 +229,53 @@ export function MemoryView() {
         )}
 
         <section className="apple-surface overflow-hidden rounded-[20px] border border-black/[0.06]">
-          <div className="border-b border-black/[0.05] bg-[#fbfbfd] px-5 py-3 text-[12.5px] font-semibold text-[#1d1d1f]">
-            助理已记住的习惯
+          <div className="flex items-center justify-between border-b border-black/[0.05] bg-[#fbfbfd] px-5 py-3 text-[12.5px] font-semibold text-[#1d1d1f]">
+            <span>助理已记住的习惯</span>
+            {pendingProposal.length > 0 && (
+              <span className="rounded-full bg-[#0071e3]/10 px-2.5 py-0.5 text-[11px] font-medium text-[#0071e3]">
+                右侧已勾选 {pendingProposal.length} 项待确认变更
+              </span>
+            )}
           </div>
-          {memories.length === 0 ? (
+          {memories.length === 0 && pendingNewItems.length === 0 ? (
             <div className="px-6 py-10 text-center text-[13px] text-[#86868b]">
-              目前还没有记住任何习惯。点上方「记住」，或在工作台聊天里随口交代一句即可。
+              目前还没有记住任何习惯。点上方「记住」，或在右侧对话/问卷里交代即可。
             </div>
           ) : (
             <div className="divide-y divide-black/[0.05]">
-              {memories.map((item) => (
-                <div key={item.key} className="group px-5 py-4">
-                  <div className="flex items-start justify-between gap-4">
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2 text-[11.5px] text-[#86868b]">
-                        <span className="font-medium text-[#424245]">
-                          {labelForHabitKey(item.key)}
-                        </span>
-                        <span>·</span>
-                        <span className="apple-num">{item.updated_at.slice(0, 10)}</span>
-                      </div>
-                      {editingKey === item.key ? (
-                        <div className="mt-2 space-y-2">
-                          <textarea
-                            rows={2}
-                            value={editingVal}
-                            onChange={(e) => setEditingVal(e.target.value)}
-                            className="w-full resize-y rounded-xl border border-[#0071e3]/60 bg-white px-3 py-2 text-[13px] leading-relaxed text-[#1d1d1f] outline-none"
-                          />
-                          <div className="flex items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() => void handleSaveEdit(item.key)}
-                              className="rounded-full bg-[#0071e3] px-3.5 py-1 text-[11.5px] font-medium text-white"
-                            >
-                              保存
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setEditingKey(null)}
-                              className="rounded-full px-3 py-1 text-[11.5px] text-[#6e6e73] hover:bg-black/[0.05]"
-                            >
-                              取消
-                            </button>
-                          </div>
-                        </div>
-                      ) : (
-                        <p className="mt-1 text-[13px] leading-relaxed text-[#1d1d1f]">
-                          {item.content}
-                        </p>
-                      )}
-                    </div>
-
-                    {editingKey !== item.key && (
-                      <div className="flex shrink-0 items-center gap-1 opacity-0 transition group-hover:opacity-100">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEditingKey(item.key);
-                            setEditingVal(item.content);
-                          }}
-                          className="rounded-full px-2.5 py-1 text-[11.5px] text-[#6e6e73] hover:bg-black/[0.05] hover:text-[#1d1d1f]"
-                        >
-                          修改
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void deleteMemoryRule(item.key)}
-                          title="忘掉这条习惯"
-                          className="rounded-full p-1.5 text-[#86868b] hover:bg-[#ff3b30]/10 hover:text-[#d70015]"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    )}
+              {pendingNewItems.map((item) => (
+                <div
+                  key={`preview_${item.key}`}
+                  className="border-l-2 border-[#0071e3] bg-[#f4f8ff]/85 px-5 py-3.5"
+                >
+                  <div className="flex items-center gap-2 text-[11.5px]">
+                    <span className="rounded-full bg-[#0071e3] px-2 py-0.5 text-[10px] font-medium text-white">
+                      待确认新增
+                    </span>
+                    <span className="font-medium text-[#1d1d1f]">
+                      {item.label?.trim() || labelForHabitKey(item.key)}
+                    </span>
                   </div>
+                  {item.content && (
+                    <p className="mt-1.5 text-[13px] leading-relaxed text-[#1d1d1f]">
+                      {item.content}
+                    </p>
+                  )}
                 </div>
               ))}
+              {memories.map((item) => {
+                const pendingUpdate = pendingUpsertByKey.get(item.key);
+                return (
+                  <MemoryListItem
+                    key={item.key}
+                    item={item}
+                    {...(pendingUpdate ? { pendingUpdate } : {})}
+                    pendingDelete={pendingDeleteKeys.has(item.key)}
+                    onSave={saveMemoryRule}
+                    onDelete={deleteMemoryRule}
+                  />
+                );
+              })}
             </div>
           )}
         </section>
@@ -333,6 +309,7 @@ export function MemoryView() {
         onSaveHabit={saveMemoryRule}
         onSyncMemories={setMemories}
         onSyncSuggestions={setSuggestions}
+        onPendingProposalChange={setPendingProposal}
         onTriggerDiscover={() => void handleDiscoverNow()}
       />
     </div>

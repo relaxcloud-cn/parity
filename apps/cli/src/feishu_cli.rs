@@ -16,7 +16,7 @@ use qrcode::render::{svg, unicode};
 
 pub const FEISHU_OAUTH_SCOPES: &str = "offline_access mail:user_mailbox.folder:read \
     mail:user_mailbox.message:readonly mail:user_mailbox.message.body:read \
-    approval:approval:read approval:instance:read approval:instance:write";
+    approval:approval:read approval:instance:read approval:instance:write approval:task:read";
 
 /// 零 `unsafe` 读取本地 `.env` 文件为键值表
 pub fn load_dotenv_map(path: &Path) -> HashMap<String, String> {
@@ -213,4 +213,133 @@ pub fn build_feishu_connectors(
     };
 
     (Some(mail), approval)
+}
+
+/// 跨平台探测到的本机 `lark-cli` 飞书应用配置（兼容 macOS / Linux / Windows）
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LocalLarkCliCreds {
+    pub app_id: String,
+    pub app_secret: String,
+    pub user_open_id: Option<String>,
+    pub source_path: std::path::PathBuf,
+}
+
+/// 生成跨平台候选配置文件路径（优先 `HOME`/`USERPROFILE`，其次 `XDG_CONFIG_HOME`/`APPDATA`）
+#[must_use]
+pub fn lark_cli_config_candidates() -> Vec<std::path::PathBuf> {
+    let mut paths = Vec::new();
+    let home = std::env::var_os("HOME")
+        .or_else(|| std::env::var_os("USERPROFILE"))
+        .map(std::path::PathBuf::from);
+
+    if let Some(ref h) = home {
+        paths.push(h.join(".lark-cli").join("config.json"));
+    }
+    if let Some(xdg) = std::env::var_os("XDG_CONFIG_HOME") {
+        paths.push(
+            std::path::PathBuf::from(xdg)
+                .join("lark-cli")
+                .join("config.json"),
+        );
+    }
+    if let Some(appdata) = std::env::var_os("APPDATA") {
+        paths.push(
+            std::path::PathBuf::from(appdata)
+                .join("lark-cli")
+                .join("config.json"),
+        );
+    }
+    if let Some(h) = home {
+        paths.push(h.join(".config").join("lark-cli").join("config.json"));
+    }
+    paths
+}
+
+/// 解析 `lark-cli` 的 `config.json`（优先匹配 `brand == "feishu"`，回退首个有效应用）
+pub fn parse_lark_cli_config(raw: &str) -> Option<(String, String, Option<String>)> {
+    let val: serde_json::Value = serde_json::from_str(raw).ok()?;
+    let apps = val.get("apps")?.as_array()?;
+    let pick = apps
+        .iter()
+        .find(|a| {
+            a.get("brand")
+                .and_then(serde_json::Value::as_str)
+                .is_some_and(|b| b.eq_ignore_ascii_case("feishu"))
+                && has_valid_app_pair(a)
+        })
+        .or_else(|| apps.iter().find(|a| has_valid_app_pair(a)))?;
+
+    let app_id = pick.get("appId")?.as_str()?.trim().to_string();
+    let app_secret = pick.get("appSecret")?.as_str()?.trim().to_string();
+    let open_id = pick
+        .get("users")
+        .and_then(serde_json::Value::as_array)
+        .and_then(|u| u.first())
+        .and_then(|u| {
+            u.get("openId")
+                .or_else(|| u.get("open_id"))
+                .and_then(serde_json::Value::as_str)
+        })
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(ToString::to_string);
+    Some((app_id, app_secret, open_id))
+}
+
+fn has_valid_app_pair(app: &serde_json::Value) -> bool {
+    let id_ok = app
+        .get("appId")
+        .and_then(serde_json::Value::as_str)
+        .is_some_and(|s| !s.trim().is_empty());
+    let sec_ok = app
+        .get("appSecret")
+        .and_then(serde_json::Value::as_str)
+        .is_some_and(|s| !s.trim().is_empty());
+    id_ok && sec_ok
+}
+
+/// 自动探测本机已安装的 `lark-cli` 飞书凭证（零重复填写）
+pub fn detect_local_lark_cli_creds() -> Option<LocalLarkCliCreds> {
+    for path in lark_cli_config_candidates() {
+        if let Ok(raw) = std::fs::read_to_string(&path)
+            && let Some((app_id, app_secret, user_open_id)) = parse_lark_cli_config(&raw)
+        {
+            return Some(LocalLarkCliCreds {
+                app_id,
+                app_secret,
+                user_open_id,
+                source_path: path,
+            });
+        }
+    }
+    None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_lark_cli_config;
+
+    #[test]
+    fn parse_lark_cli_config_prefers_feishu_brand_and_extracts_open_id() {
+        let sample = r#"{
+            "apps": [
+                { "brand": "lark", "appId": "cli_other", "appSecret": "sec_other" },
+                {
+                    "brand": "feishu",
+                    "appId": "cli_demo_123",
+                    "appSecret": "sec_demo_456",
+                    "users": [{ "openId": "ou_demo_user" }]
+                }
+            ]
+        }"#;
+        let parsed = parse_lark_cli_config(sample);
+        assert_eq!(
+            parsed,
+            Some((
+                "cli_demo_123".to_string(),
+                "sec_demo_456".to_string(),
+                Some("ou_demo_user".to_string()),
+            ))
+        );
+    }
 }

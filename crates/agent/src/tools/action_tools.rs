@@ -20,10 +20,11 @@ impl AgentTool for ShowCardTool {
         ToolSpec {
             name: "show_card".to_string(),
             description: "发射 AG-UI 可点击交互卡片并挂起等待用户决策。\
+                重要：有多张疑似重复票或待归类票时，必须用 items 数组合并到 1 张卡片中一次性给用户批量确认，禁止逐笔弹卡。\
                 card_type 取值及 payload 必填字段：\
                 1) approval_confirm: { \"totalYuan\": \"221.90\", \"items\": [{ \"id\": \"<invoice_uuid>\", \"title\": \"日期 · 商户 · 摘要\", \"amountYuan\": \"100.00\" }] }；\
-                2) duplicate_alert: { \"invoiceId\", \"candidateDate\", \"candidateSummary\", \"matchedApprovalId\", \"matchedTitle\", \"matchedReason\" }；\
-                3) classify_confirm: { \"invoiceId\", \"suggestedCategory\": \"daily|travel|entertainment\", \"date\", \"vendor\", \"amountYuan\" }；\
+                2) duplicate_alert: 批量 { \"items\": [{ \"invoiceId\", \"title\", \"candidateDate\", \"candidateSummary\", \"matchedApprovalId\", \"matchedTitle\", \"matchedReason\" }] }（单笔可平铺同字段）；\
+                3) classify_confirm: 批量 { \"items\": [{ \"invoiceId\", \"suggestedCategory\": \"daily|travel|entertainment\", \"date\", \"vendor\", \"amountYuan\", \"description\" }] }（单笔可平铺同字段）；\
                 4) print_packet: { \"totalYuan\", \"dailyCount\", \"travelCount\", \"entertainmentCount\" }；\
                 5) batch_kickoff: { \"startDate\", \"endDate\", \"source\": \"mail|local\", \"defaultFolder\", \"focusCategory\" }；\
                 6) feishu_auth: { \"failedTool\", \"scopeLabel\", \"reason\", \"errorCode\", \"autoStartQr\": true }；\

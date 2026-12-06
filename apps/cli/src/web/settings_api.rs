@@ -3,12 +3,15 @@ use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use chrono::{DateTime, Duration, Utc};
+use invoice_connector_feishu::approval::discover_approval_templates;
 use invoice_connector_feishu::auth::{DevicePollOutcome, FeishuAuth};
+use invoice_connector_feishu::error::FeishuError;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 use crate::feishu_cli::{
-    FEISHU_OAUTH_SCOPES, load_creds, render_qr_svg, save_token, upsert_dotenv,
+    FEISHU_OAUTH_SCOPES, detect_local_lark_cli_creds, env_or_dotenv, load_creds, render_qr_svg,
+    save_token, upsert_dotenv,
 };
 use crate::settings_store::{
     DesktopStatus, SettingsPayload, UpdateSettingsRequest, apply_settings_update,
@@ -109,16 +112,31 @@ pub async fn start_feishu_auth(
         }
     }
 
-    let creds = {
+    let mut creds = {
         let Ok(dotenv) = state.dotenv.read() else {
             return json_error(StatusCode::INTERNAL_SERVER_ERROR, "配置锁异常");
         };
         load_creds(&dotenv)
     };
+    if creds.is_none()
+        && let Some(found) = detect_local_lark_cli_creds()
+    {
+        let mut pairs: Vec<(&str, &str)> = vec![
+            ("FEISHU_APP_ID", found.app_id.as_str()),
+            ("FEISHU_APP_SECRET", found.app_secret.as_str()),
+        ];
+        if let Some(ref oid) = found.user_open_id {
+            pairs.push(("FEISHU_USER_OPEN_ID", oid.as_str()));
+        }
+        if upsert_dotenv(&state.env_file, &pairs).is_ok() {
+            state.reload();
+            creds = state.dotenv.read().ok().and_then(|d| load_creds(&d));
+        }
+    }
     let Some(creds) = creds else {
         return json_error(
             StatusCode::BAD_REQUEST,
-            "请先填写飞书 App ID 和 App Secret，然后再扫码授权",
+            "请先点击「网页 / 扫码一键开通飞书应用」或导入本机 lark-cli 配置",
         );
     };
 
@@ -243,4 +261,79 @@ pub async fn disconnect_feishu(State(state): State<ServerState>) -> Response {
         status: state.current_status(),
     })
     .into_response()
+}
+
+fn extract_feishu_grant_url(msg: &str) -> Option<String> {
+    let start = msg.find("https://open.feishu.cn/app/")?;
+    let rest = &msg[start..];
+    let end = rest
+        .find(|c: char| c.is_whitespace() || matches!(c, '"' | '\'' | ')' | ']' | '，' | '。'))
+        .unwrap_or(rest.len());
+    let url = &rest[..end];
+    (!url.is_empty()).then(|| url.to_string())
+}
+
+pub async fn get_feishu_approval_templates(State(state): State<ServerState>) -> Response {
+    let (creds, existing_open_id) = {
+        let Ok(dotenv) = state.dotenv.read() else {
+            return json_error(StatusCode::INTERNAL_SERVER_ERROR, "配置锁异常");
+        };
+        (
+            load_creds(&dotenv),
+            env_or_dotenv(&dotenv, "FEISHU_USER_OPEN_ID"),
+        )
+    };
+    let Some(creds) = creds else {
+        return json_error(
+            StatusCode::BAD_REQUEST,
+            "请先填写并保存飞书 App ID 和 App Secret",
+        );
+    };
+
+    let user_token = std::fs::read_to_string(&state.feishu_token_path)
+        .ok()
+        .and_then(|raw| serde_json::from_str(&raw).ok());
+    let auth = FeishuAuth::new(creds, user_token);
+
+    let open_id = match existing_open_id {
+        Some(id) if !id.trim().is_empty() => id,
+        _ => match auth.fetch_user_open_id().await {
+            Ok(id) => {
+                let _ = upsert_dotenv(&state.env_file, &[("FEISHU_USER_OPEN_ID", id.as_str())]);
+                state.reload();
+                id
+            }
+            Err(_) => {
+                return json_error(
+                    StatusCode::BAD_REQUEST,
+                    "请先扫码授权飞书，以自动识别当前员工身份",
+                );
+            }
+        },
+    };
+
+    match discover_approval_templates(&auth, &open_id).await {
+        Ok(templates) => Json(json!({
+            "ok": true,
+            "userOpenId": open_id,
+            "templates": templates,
+        }))
+        .into_response(),
+        Err(FeishuError::Api {
+            code: 99_991_672,
+            msg,
+        }) => Json(json!({
+            "ok": false,
+            "errorCode": 99_991_672,
+            "message": "飞书应用尚未开通「审批列表读取」权限，请点击下方按钮前往飞书开放平台一键开通后重新拉取。",
+            "grantUrl": extract_feishu_grant_url(&msg),
+            "userOpenId": open_id,
+            "templates": [],
+        }))
+        .into_response(),
+        Err(err) => json_error(
+            StatusCode::BAD_GATEWAY,
+            format!("拉取飞书审批模板失败：{err}"),
+        ),
+    }
 }

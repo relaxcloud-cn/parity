@@ -44,7 +44,7 @@ export interface WorkbenchStore {
   previewMode: PreviewMode;
   sheetTab: SheetTab;
   printModalOpen: boolean;
-  previewOriginalInvoiceId: string | null;
+  previewOriginalInvoiceIds: string[];
   running: boolean;
   setActiveNav: (nav: NavSection) => void;
   setDesktopStatus: (status: DesktopStatus) => void;
@@ -55,7 +55,7 @@ export interface WorkbenchStore {
   setSheetTab: (tab: SheetTab) => void;
   setPrintModalOpen: (open: boolean) => void;
   openPrintPreview: () => void;
-  openOriginalPreview: (invoiceId: string) => void;
+  openOriginalPreview: (invoiceIds: string | string[]) => void;
   closeOriginalPreview: () => void;
   openInvoiceSheet: (category: InvoiceCategory) => void;
   hydrateFromBackend: () => Promise<void>;
@@ -98,7 +98,7 @@ export const useWorkbenchStore = create<WorkbenchStore>((set, get) => ({
   previewMode: "invoice",
   sheetTab: "daily",
   printModalOpen: false,
-  previewOriginalInvoiceId: null,
+  previewOriginalInvoiceIds: [],
   running: false,
 
   setActiveNav: (activeNav) => set({ activeNav }),
@@ -111,8 +111,15 @@ export const useWorkbenchStore = create<WorkbenchStore>((set, get) => ({
   setPrintModalOpen: (printModalOpen) => set({ printModalOpen }),
   openPrintPreview: () =>
     set({ activeNav: "workbench", previewMode: "sheet", printModalOpen: true }),
-  openOriginalPreview: (invoiceId) => set({ previewOriginalInvoiceId: invoiceId }),
-  closeOriginalPreview: () => set({ previewOriginalInvoiceId: null }),
+  openOriginalPreview: (invoiceIds) =>
+    set({
+      previewOriginalInvoiceIds: Array.isArray(invoiceIds)
+        ? invoiceIds.filter(Boolean)
+        : invoiceIds
+          ? [invoiceIds]
+          : [],
+    }),
+  closeOriginalPreview: () => set({ previewOriginalInvoiceIds: [] }),
   openInvoiceSheet: (category) =>
     set({
       previewMode: "sheet",

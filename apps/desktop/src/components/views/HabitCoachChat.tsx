@@ -25,6 +25,7 @@ interface HabitCoachChatProps {
   onSaveHabit: (key: string, content: string) => Promise<boolean>;
   onSyncMemories: (memories: MemoryEntry[]) => void;
   onSyncSuggestions: (suggestions: HabitSuggestionItem[]) => void;
+  onPendingProposalChange: (changes: ProposedHabitChange[]) => void;
   onTriggerDiscover: () => void;
 }
 
@@ -54,6 +55,7 @@ export function HabitCoachChat({
   onSaveHabit,
   onSyncMemories,
   onSyncSuggestions,
+  onPendingProposalChange,
   onTriggerDiscover,
 }: HabitCoachChatProps) {
   const [showSurvey, setShowSurvey] = useState(() => {
@@ -285,6 +287,7 @@ export function HabitCoachChat({
                 {...(item.resolutionLabel ? { resolvedLabel: item.resolutionLabel } : {})}
                 onApply={handleApplyProposal}
                 onCancel={handleCancelProposal}
+                onSelectionChange={onPendingProposalChange}
               />
             );
           }
