@@ -1,4 +1,4 @@
-import { Activity, ArrowUp, FileText, Loader2, Plus, Slash, Square, X } from "lucide-react";
+import { ArrowUp, FileText, Loader2, Plus, Slash, Square, X } from "lucide-react";
 import type { UploadedAttachment } from "../types/agui";
 
 export function PendingAttachmentsBar({
@@ -70,6 +70,7 @@ export function ComposerToolbar({
   hasText,
   llmModel,
   usageLabel,
+  contextPct,
   usageTitle,
   onPickFile,
   onToggleSlash,
@@ -83,6 +84,7 @@ export function ComposerToolbar({
   hasText: boolean;
   llmModel: string;
   usageLabel: string;
+  contextPct: number;
   usageTitle: string;
   onPickFile: () => void;
   onToggleSlash: () => void;
@@ -90,6 +92,10 @@ export function ComposerToolbar({
   onAbort: () => void;
   onSubmit: () => void;
 }) {
+  const ringColor = contextPct >= 85 ? "#ff3b30" : contextPct >= 65 ? "#ff9500" : "#0071e3";
+  const ringCircumference = 2 * Math.PI * 5;
+  const ringOffset = ringCircumference * (1 - Math.min(100, Math.max(0, contextPct)) / 100);
+
   return (
     <div className="flex items-center justify-between gap-2 px-2.5 pb-2.5">
       <div className="flex items-center gap-1">
@@ -127,11 +133,43 @@ export function ComposerToolbar({
           {running ? (
             <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#0071e3]" />
           ) : (
-            <Activity className="h-3 w-3 text-[#86868b]" />
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 14 14"
+              className="shrink-0 -rotate-90"
+              aria-hidden="true"
+            >
+              <circle cx="7" cy="7" r="5" fill="none" stroke="rgba(0,0,0,0.1)" strokeWidth="1.8" />
+              <circle
+                cx="7"
+                cy="7"
+                r="5"
+                fill="none"
+                stroke={ringColor}
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeDasharray={ringCircumference}
+                strokeDashoffset={ringOffset}
+              />
+            </svg>
           )}
-          {llmModel && <span className="hidden max-w-[110px] truncate sm:inline">{llmModel}</span>}
+          {llmModel && <span className="hidden max-w-[105px] truncate sm:inline">{llmModel}</span>}
           <span className="text-black/20">·</span>
           <span>{usageLabel}</span>
+          {!running && (
+            <span
+              className={`rounded-full px-1.5 py-0.2 text-[10px] font-semibold ${
+                contextPct >= 85
+                  ? "bg-[#ff3b30]/12 text-[#d70015]"
+                  : contextPct >= 65
+                    ? "bg-[#ff9500]/12 text-[#b25000]"
+                    : "bg-black/[0.05] text-[#6e6e73]"
+              }`}
+            >
+              {contextPct}%
+            </span>
+          )}
         </button>
 
         {running && (

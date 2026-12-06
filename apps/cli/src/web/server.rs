@@ -8,6 +8,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{delete, get, post};
 use axum::{Json, Router};
 use chrono::Utc;
+use invoice_agent::compaction::{CompactionConfig, estimate_context_tokens};
 use invoice_agent::runtime::AgentSession;
 use invoice_agent::skills::{
     PromptCapabilities, SkillSummary, build_progressive_system_prompt_with_caps,
@@ -16,6 +17,7 @@ use invoice_agent::skills::{
 use invoice_agent::steering::SteeringHandle;
 use invoice_core::db::Ledger;
 use invoice_core::model::{AppConfig, MemoryEntry};
+use invoice_ingest::ocr::RapidOcrEngine;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -23,6 +25,9 @@ use crate::settings_store::DesktopStatus;
 use crate::web::batch::{
     ReimbursedRecordDto, SessionSummaryDto, post_delete_session, post_fx_convert,
     post_rename_session, snapshot_batch_invoices, snapshot_reimbursed_ledger, snapshot_sessions,
+};
+use crate::web::feishu_approvals::{
+    post_preview_feishu_approval, post_submit_feishu_approval, post_sync_feishu_approvals,
 };
 use crate::web::feishu_onboarding::{
     get_feishu_register_poll, post_feishu_register_start, post_import_local_lark_cli,
@@ -34,6 +39,7 @@ use crate::web::invoices::{
     delete_memory_entry, post_invoice_status, post_invoice_update, post_memory_upsert,
 };
 use crate::web::kickoff::build_batch_kickoff;
+use crate::web::ledger_stats::get_ledger_stats;
 use crate::web::llm_discover::{get_llm_discover, post_llm_models};
 use crate::web::print::post_invoice_print_pages;
 use crate::web::rules::{
@@ -61,6 +67,8 @@ struct ActiveSessionPayload {
     title: String,
     timeline: Vec<Value>,
     usage: invoice_agent::llm::TokenUsage,
+    context_tokens: usize,
+    context_window_tokens: usize,
     is_running: bool,
 }
 
@@ -100,6 +108,8 @@ async fn get_workbench(State(state): State<ServerState>) -> Json<WorkbenchInitPa
         artifacts: list_print_artifacts(),
         active_session: ActiveSessionPayload {
             is_running: state.run_hub.is_running(&thread_id),
+            context_tokens: estimate_context_tokens(&active.session.messages),
+            context_window_tokens: CompactionConfig::default().context_window_tokens,
             thread_id,
             title: active.title.clone(),
             timeline: active.timeline.clone(),
@@ -160,11 +170,14 @@ async fn post_new_session(
     active.session = session;
     active.timeline.clone_from(&timeline);
 
+    let context_tokens = estimate_context_tokens(&active.session.messages);
     Json(ActiveSessionPayload {
         thread_id,
         title,
         timeline,
         usage: invoice_agent::llm::TokenUsage::default(),
+        context_tokens,
+        context_window_tokens: CompactionConfig::default().context_window_tokens,
         is_running: false,
     })
 }
@@ -190,12 +203,15 @@ async fn post_select_session(
     active.timeline.clone_from(&timeline);
 
     let usage = active.session.usage;
+    let context_tokens = estimate_context_tokens(&active.session.messages);
     let is_running = state.run_hub.is_running(&rec.thread_id);
     Ok(Json(ActiveSessionPayload {
         thread_id: rec.thread_id,
         title: rec.title,
         timeline,
         usage,
+        context_tokens,
+        context_window_tokens: CompactionConfig::default().context_window_tokens,
         is_running,
     }))
 }
@@ -277,6 +293,7 @@ pub async fn run_web_server(
     let db_path_str = wcfg.db_path.display().to_string();
 
     let steering = SteeringHandle::new();
+    let ocr_engine = Arc::new(RapidOcrEngine::new("data/models/ocr"));
     let (runtime, status) = build_runtime_and_status(
         dotenv,
         cfg,
@@ -286,6 +303,7 @@ pub async fn run_web_server(
         &wcfg.output_dir,
         &db_path_str,
         steering.clone(),
+        Arc::clone(&ocr_engine),
     );
     let caps = PromptCapabilities {
         has_feishu_mail: status.has_feishu_mail,
@@ -309,6 +327,7 @@ pub async fn run_web_server(
         live_run: Arc::new(Mutex::new(LiveRunSnapshot::default())),
         run_hub: RunHub::new(),
         steering,
+        ocr_engine,
         habit_distiller: Arc::new(HabitDistillerState::new()),
         pending_feishu_auth: Arc::new(tokio::sync::Mutex::new(None)),
         pending_feishu_reg: Arc::new(tokio::sync::Mutex::new(None)),
@@ -326,6 +345,7 @@ fn build_router(state: ServerState) -> Router {
     Router::new()
         .route("/api/health", get(health))
         .route("/api/workbench", get(get_workbench))
+        .route("/api/ledger/stats", get(get_ledger_stats))
         .route("/api/usage", get(get_usage_overview))
         .route("/api/sessions", post(post_new_session))
         .route("/api/sessions/select", post(post_select_session))
@@ -367,6 +387,18 @@ fn build_router(state: ServerState) -> Router {
         .route(
             "/api/feishu/approvals/templates",
             get(get_feishu_approval_templates),
+        )
+        .route(
+            "/api/feishu/approvals/sync",
+            post(post_sync_feishu_approvals),
+        )
+        .route(
+            "/api/feishu/approvals/preview",
+            post(post_preview_feishu_approval),
+        )
+        .route(
+            "/api/feishu/approvals/submit",
+            post(post_submit_feishu_approval),
         )
         .route(
             "/api/feishu/register/start",

@@ -246,6 +246,26 @@ fn build_auto_form_json_maps_feishu_widgets_with_exact_cents_and_attachments() {
     assert_eq!(arr[2]["value"][0], "FILE_CODE_001");
 }
 
+#[test]
+fn parse_feishu_form_summary_extracts_formula_cents_summary_and_invoice_no() {
+    let raw = r#"[
+        {"id":"w1","name":"项目类型","type":"radioV2","value":"研发类"},
+        {"id":"w2","name":"报销类型","type":"radioV2","value":"差旅"},
+        {"id":"w3","name":"报销事由","type":"textarea","value":"出差高铁票 26119121164000191104"},
+        {"id":"w4","name":"费用明细","type":"fieldList","value":[[{"name":"金额","type":"amount","value":133.42}]]},
+        {"id":"w5","name":"费用汇总","type":"formula","value":133.42}
+    ]"#;
+    let parsed = invoice_connector_feishu::approval::parse_feishu_form_summary(raw);
+    assert_eq!(parsed.amount_cents, 13_342);
+    assert_eq!(
+        parsed.invoice_number.as_deref(),
+        Some("26119121164000191104")
+    );
+    assert!(parsed.summary.contains("研发类"));
+    assert!(parsed.summary.contains("差旅"));
+    assert!(parsed.summary.contains("共 1 笔明细"));
+}
+
 #[tokio::test]
 async fn feishu_auth_persists_rotated_token_and_serializes_concurrent_refreshes() {
     let hits = Arc::new(AtomicUsize::new(0));

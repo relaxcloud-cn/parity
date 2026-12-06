@@ -1,136 +1,177 @@
-import { RefreshCw, ShieldCheck } from "lucide-react";
-import { useMemo } from "react";
+import { CalendarRange, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { syncFeishuApprovalsNow } from "../../lib/approvalApi";
+import {
+  fetchLedgerStats,
+  formatMonthHeading,
+  matchesLedgerPeriod,
+} from "../../lib/ledgerStatsApi";
 import { useWorkbenchStore } from "../../lib/useWorkbenchStore";
-import { fmtCents, parseCents } from "../sheets/sheetFormat";
+import type { LedgerDateBasis, LedgerPeriod, LedgerStatsPayload } from "../../types/ledgerStats";
+import { LedgerAnalyticsPanel } from "./LedgerAnalyticsPanel";
+import { LedgerSummaryCards } from "./LedgerSummaryCards";
 import { ReimbursedLedgerTable } from "./ReimbursedLedgerTable";
+
+const PERIOD_OPTIONS: { key: LedgerPeriod; label: string }[] = [
+  { key: "all", label: "全部" },
+  { key: "this_year", label: "本年" },
+  { key: "this_quarter", label: "本季" },
+  { key: "this_month", label: "本月" },
+  { key: "last_month", label: "上月" },
+];
 
 export function ApprovalHistoryView() {
   const {
     reimbursedLedger,
+    invoices,
     desktopStatus,
-    startPrompt,
+    hydrateFromBackend,
     updateInvoiceStatus,
     openBatch,
-    setActiveNav,
   } = useWorkbenchStore();
+  const [syncing, setSyncing] = useState(false);
+  const [period, setPeriod] = useState<LedgerPeriod>("all");
+  const [dateBasis, setDateBasis] = useState<LedgerDateBasis>("service");
+  const [selectedMonth, setSelectedMonth] = useState<string | null>(null);
+  const [stats, setStats] = useState<LedgerStatsPayload | null>(null);
+
+  const dataVersion = `${reimbursedLedger.length}:${invoices.length}`;
+  const loadStats = useCallback(async () => {
+    try {
+      const payload = await fetchLedgerStats({ period, dateBasis, month: selectedMonth });
+      setStats(payload);
+    } catch {
+      // Offline / demo fallback handled gracefully
+    }
+  }, [period, dateBasis, selectedMonth]);
+
+  useEffect(() => {
+    if (dataVersion) {
+      void loadStats();
+    }
+  }, [loadStats, dataVersion]);
 
   const localSubmittedIds = useMemo(
     () => new Set(reimbursedLedger.filter((r) => Boolean(r.batchId)).map((r) => r.id)),
     [reimbursedLedger],
   );
 
-  const stats = useMemo(() => {
-    const approved = reimbursedLedger.filter((r) => r.status !== "PENDING");
-    const inFlight = reimbursedLedger.filter((r) => r.status === "PENDING");
-    const approvedCents = approved.reduce((s, r) => s + parseCents(r.amountYuan), 0);
-    const inFlightCents = inFlight.reduce((s, r) => s + parseCents(r.amountYuan), 0);
-    const dailyCents = approved
-      .filter((r) => r.category === "daily")
-      .reduce((s, r) => s + parseCents(r.amountYuan), 0);
-    const travelCents = approved
-      .filter((r) => r.category === "travel")
-      .reduce((s, r) => s + parseCents(r.amountYuan), 0);
-    const entertainmentCents = approved
-      .filter((r) => r.category === "entertainment")
-      .reduce((s, r) => s + parseCents(r.amountYuan), 0);
-    const batchCount = new Set(reimbursedLedger.map((r) => r.batchId).filter(Boolean)).size;
-    const protectedCount = reimbursedLedger.filter((r) => Boolean(r.invoiceNumber)).length;
-    return {
-      approvedCount: approved.length,
-      approvedCents,
-      inFlightCount: inFlight.length,
-      inFlightCents,
-      dailyCents,
-      travelCents,
-      entertainmentCents,
-      batchCount,
-      protectedCount,
-    };
-  }, [reimbursedLedger]);
+  const periodRecords = useMemo(
+    () => reimbursedLedger.filter((r) => matchesLedgerPeriod(r, period, dateBasis, selectedMonth)),
+    [reimbursedLedger, period, dateBasis, selectedMonth],
+  );
 
-  const handleSyncApprovals = () => {
-    setActiveNav("workbench");
-    void startPrompt("同步飞书企业历史报销审批记录到本地防重台账");
+  const handleSelectPeriod = (next: LedgerPeriod) => {
+    setPeriod(next);
+    setSelectedMonth(null);
+  };
+
+  const handleSyncApprovals = async () => {
+    setSyncing(true);
+    try {
+      await syncFeishuApprovalsNow();
+      await hydrateFromBackend();
+      await loadStats();
+    } finally {
+      setSyncing(false);
+    }
+  };
+
+  const handleRevertToConfirmed = async (id: string) => {
+    await updateInvoiceStatus([id], "confirmed");
+    await loadStats();
   };
 
   return (
-    <div className="apple-enter flex h-full flex-col gap-3.5 overflow-hidden">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <div className="apple-surface rounded-[18px] px-4 py-3.5">
-          <div className="text-[11px] font-medium text-[#86868b]">累计已报销（全局共享）</div>
-          <div className="apple-num mt-1 text-[20px] font-semibold tracking-[-0.02em] text-[#1d7a36]">
-            ¥{fmtCents(stats.approvedCents)}
+    <div className="apple-enter flex h-full flex-col gap-3.5 overflow-y-auto pr-0.5 pb-4">
+      <div className="apple-surface flex flex-wrap items-center justify-between gap-2.5 rounded-[18px] px-4 py-2.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#1d1d1f]">
+            <CalendarRange className="h-3.5 w-3.5 text-[#0071e3]" />
+            账期视图
+          </span>
+          <div className="flex rounded-full bg-black/[0.05] p-0.5 text-[11px]">
+            {PERIOD_OPTIONS.map((opt) => {
+              const active = !selectedMonth && period === opt.key;
+              return (
+                <button
+                  key={opt.key}
+                  type="button"
+                  onClick={() => handleSelectPeriod(opt.key)}
+                  className={`apple-ease rounded-full px-2.5 py-1 font-medium ${
+                    active
+                      ? "bg-white text-[#1d1d1f] shadow-[0_1px_2px_rgba(0,0,0,0.08)]"
+                      : "text-[#6e6e73] hover:text-[#1d1d1f]"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
           </div>
-          <div className="mt-0.5 text-[11px] text-[#6e6e73]">
-            共 {stats.approvedCount} 笔 · 覆盖 {stats.batchCount} 个批次
-          </div>
-        </div>
 
-        <div className="apple-surface rounded-[18px] px-4 py-3.5">
-          <div className="text-[11px] font-medium text-[#86868b]">按费用类型汇总</div>
-          <div className="apple-num mt-1.5 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[12px]">
-            <span className="text-[#1d1d1f]">
-              日常 <strong className="font-semibold">¥{fmtCents(stats.dailyCents)}</strong>
-            </span>
-            <span className="text-[#1d1d1f]">
-              差旅 <strong className="font-semibold">¥{fmtCents(stats.travelCents)}</strong>
-            </span>
-            {stats.entertainmentCents > 0 && (
-              <span className="text-[#1d1d1f]">
-                招待{" "}
-                <strong className="font-semibold">¥{fmtCents(stats.entertainmentCents)}</strong>
-              </span>
-            )}
-          </div>
-          <div className="mt-1 text-[11px] text-[#6e6e73]">仅统计已报销入账记录</div>
-        </div>
-
-        <div className="apple-surface rounded-[18px] px-4 py-3.5">
-          <div className="text-[11px] font-medium text-[#86868b]">审批中 / 在途</div>
-          <div className="apple-num mt-1 text-[20px] font-semibold tracking-[-0.02em] text-[#b25000]">
-            ¥{fmtCents(stats.inFlightCents)}
-          </div>
-          <div className="mt-0.5 text-[11px] text-[#6e6e73]">{stats.inFlightCount} 笔待办审批</div>
-        </div>
-
-        <div className="apple-surface rounded-[18px] px-4 py-3.5">
-          <div className="flex items-center justify-between text-[11px] font-medium text-[#86868b]">
-            <span>防重底库保护</span>
-            <span
-              className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium ${
-                desktopStatus?.hasFeishuApproval
-                  ? "bg-[#34c759]/12 text-[#1d7a36]"
-                  : "bg-black/[0.05] text-[#6e6e73]"
-              }`}
+          {selectedMonth && (
+            <button
+              type="button"
+              onClick={() => setSelectedMonth(null)}
+              className="apple-ease inline-flex items-center gap-1 rounded-full bg-[#0071e3]/12 px-2.5 py-1 text-[11px] font-medium text-[#0071e3] hover:bg-[#0071e3]/18"
             >
-              <ShieldCheck className="h-3 w-3" />
-              {desktopStatus?.hasFeishuApproval ? "审批已连接" : "本地模式"}
-            </span>
-          </div>
-          <div className="apple-num mt-1 text-[20px] font-semibold tracking-[-0.02em] text-[#1d1d1f]">
-            {reimbursedLedger.length} 条记录
-          </div>
-          <div className="mt-0.5 flex items-center justify-between gap-2 text-[11px] text-[#6e6e73]">
-            <span>含 {stats.protectedCount} 个发票号精确指纹</span>
-            {desktopStatus?.hasFeishuApproval && (
+              单月下钻：{formatMonthHeading(selectedMonth)}
+              <X className="h-3 w-3" />
+            </button>
+          )}
+        </div>
+
+        <div className="flex items-center gap-2 text-[11px] text-[#6e6e73]">
+          <span>归属口径</span>
+          <div className="flex rounded-full bg-black/[0.05] p-0.5">
+            {(
+              [
+                { key: "service", label: "业务发生月" },
+                { key: "submitted", label: "报销入账月" },
+              ] as const
+            ).map((opt) => (
               <button
+                key={opt.key}
                 type="button"
-                onClick={handleSyncApprovals}
-                className="inline-flex items-center gap-1 font-medium text-[#0071e3] hover:underline"
+                onClick={() => setDateBasis(opt.key)}
+                className={`apple-ease rounded-full px-2.5 py-1 font-medium ${
+                  dateBasis === opt.key
+                    ? "bg-white text-[#1d1d1f] shadow-[0_1px_2px_rgba(0,0,0,0.08)]"
+                    : "text-[#6e6e73] hover:text-[#1d1d1f]"
+                }`}
               >
-                <RefreshCw className="h-3 w-3" />
-                同步
+                {opt.label}
               </button>
-            )}
+            ))}
           </div>
         </div>
       </div>
 
-      <div className="apple-surface flex-1 overflow-y-auto rounded-[20px] p-5">
+      <LedgerSummaryCards
+        stats={stats}
+        fallbackRecordCount={reimbursedLedger.length}
+        desktopStatus={desktopStatus}
+        syncing={syncing}
+        onSyncApprovals={() => void handleSyncApprovals()}
+        onOpenBatch={(bid) => void openBatch(bid)}
+      />
+
+      {stats && (
+        <LedgerAnalyticsPanel
+          stats={stats}
+          selectedMonth={selectedMonth}
+          onSelectMonth={setSelectedMonth}
+        />
+      )}
+
+      <div className="apple-surface rounded-[20px] p-5">
         <ReimbursedLedgerTable
-          records={reimbursedLedger}
+          records={periodRecords}
+          dateBasis={dateBasis}
+          periodLabel={stats?.periodLabel}
           localSubmittedIds={localSubmittedIds}
-          onRevertToConfirmed={(id) => updateInvoiceStatus([id], "confirmed")}
+          onRevertToConfirmed={handleRevertToConfirmed}
           onOpenBatch={openBatch}
         />
       </div>

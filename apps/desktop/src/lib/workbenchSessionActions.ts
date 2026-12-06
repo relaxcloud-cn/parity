@@ -39,6 +39,8 @@ export function createSessionActions(set: StoreSet, get: StoreGet) {
           activeSessionTitle: data.activeSession?.title ?? state.activeSessionTitle,
           timeline: data.activeSession ? data.activeSession.timeline : state.timeline,
           sessionUsage: data.activeSession?.usage ?? state.sessionUsage,
+          contextTokens: data.activeSession?.contextTokens ?? state.contextTokens,
+          contextWindowTokens: data.activeSession?.contextWindowTokens ?? state.contextWindowTokens,
           sessions: data.sessions ?? state.sessions,
           selectedInvoiceId: pickSelectedInvoiceId(state.selectedInvoiceId, data.invoices),
         }));
@@ -74,6 +76,8 @@ export function createSessionActions(set: StoreSet, get: StoreGet) {
         invoices: [],
         selectedInvoiceId: null,
         sessionUsage: next.usage ?? EMPTY_USAGE,
+        contextTokens: next.contextTokens ?? 0,
+        contextWindowTokens: next.contextWindowTokens ?? 64_000,
         liveTurnTokens: 0,
       });
       await get().hydrateFromBackend();
@@ -87,6 +91,8 @@ export function createSessionActions(set: StoreSet, get: StoreGet) {
         activeSessionTitle: next.title,
         timeline: next.timeline,
         sessionUsage: next.usage ?? EMPTY_USAGE,
+        contextTokens: next.contextTokens ?? 0,
+        contextWindowTokens: next.contextWindowTokens ?? 64_000,
         liveTurnTokens: 0,
       });
       await get().hydrateFromBackend();

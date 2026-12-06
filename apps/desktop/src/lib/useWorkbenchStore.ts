@@ -33,6 +33,8 @@ export interface WorkbenchStore {
   sessions: SessionSummary[];
   sessionUsage: TokenUsage;
   liveTurnTokens: number;
+  contextTokens: number;
+  contextWindowTokens: number;
   invoices: InvoiceRow[];
   reimbursedLedger: ReimbursedRecord[];
   config: AppConfigSummary | null;
@@ -90,6 +92,8 @@ export const useWorkbenchStore = create<WorkbenchStore>((set, get) => ({
   sessions: [],
   sessionUsage: EMPTY_USAGE,
   liveTurnTokens: 0,
+  contextTokens: 0,
+  contextWindowTokens: 64_000,
   invoices: initialInvoices,
   reimbursedLedger: [],
   config: null,

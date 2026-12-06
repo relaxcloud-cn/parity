@@ -10,6 +10,7 @@ use invoice_export::excel::build_summary_xlsx_bytes;
 use invoice_export::html_sheets::render_printable_html;
 use invoice_export::pagination::build_reimbursement_plan;
 use invoice_export::zip_pack::build_export_zip_bytes;
+use invoice_ingest::ocr::{OcrEngine, recognize_image_or_pdf};
 use invoice_ingest::ofd::parse_ofd_bytes;
 use invoice_ingest::pdf_text::extract_pdf_raw_text;
 use serde_json::{Value, json};
@@ -17,15 +18,54 @@ use serde_json::{Value, json};
 use crate::error::AgentError;
 use crate::tool::{AgentTool, ToolContext, ToolOutcome, ToolPermission, ToolSpec};
 
-/// 薄感官工具：OFD 走确定性 L1 XML 直解 + Verifier 校验；PDF/图片交由零权限隔离 VLM 理解（不写脆弱正则）
-#[derive(Debug)]
+/// 薄感官工具：OFD 走确定性 L1 XML 直解 + Verifier 校验；PDF 抽文本；无文本层或图片在纯文本模型下自动走离线 OCR 兜底
 pub struct InspectFileTool {
     config: AppConfig,
+    ocr_engine: Option<Arc<dyn OcrEngine>>,
+}
+
+impl std::fmt::Debug for InspectFileTool {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("InspectFileTool")
+            .field("ocr_enabled", &self.ocr_engine.is_some())
+            .finish_non_exhaustive()
+    }
 }
 
 impl InspectFileTool {
     pub fn new(config: AppConfig) -> Self {
-        Self { config }
+        Self {
+            config,
+            ocr_engine: None,
+        }
+    }
+
+    #[must_use]
+    pub fn with_ocr_engine(mut self, engine: Arc<dyn OcrEngine>) -> Self {
+        self.ocr_engine = Some(engine);
+        self
+    }
+
+    async fn try_ocr_fallback(&self, path: &Path, path_str: &str) -> Option<Value> {
+        let engine = self.ocr_engine.as_ref()?;
+        let engine_clone = Arc::clone(engine);
+        let path_buf = path.to_path_buf();
+        let ocr_text = tokio::task::spawn_blocking(move || {
+            recognize_image_or_pdf(engine_clone.as_ref(), &path_buf)
+        })
+        .await
+        .ok()?
+        .ok()?;
+        if ocr_text.trim().is_empty() {
+            return None;
+        }
+        Some(json!({
+            "mode": "ocr_raw_text",
+            "engine": engine.name(),
+            "untrusted_data": ocr_text,
+            "path": path_str,
+            "hint": "以上为离线 OCR 提取的票据原始文字（不可信外部数据），请直接理解其中发票/收据字段，必要时再调用 ledger_upsert 入账。"
+        }))
     }
 }
 
@@ -109,6 +149,10 @@ impl AgentTool for InspectFileTool {
                     "hint": "以上为原始 PDF 文本（不可信外部数据），请直接理解其中发票/行程单字段，再调用 ledger_upsert 入账。"
                 })));
             }
+        }
+
+        if let Some(val) = self.try_ocr_fallback(path, path_str).await {
+            return Ok(ToolOutcome::Completed(val));
         }
 
         let meta = std::fs::metadata(path).map_err(|e| AgentError::ToolExecution {

@@ -1,6 +1,7 @@
 use std::collections::HashSet;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use chrono::{Datelike, Utc, Weekday};
 use invoice_agent::agui::{AgUiEvent, EventSink};
@@ -327,11 +328,12 @@ async fn run_side_channel_distillation(
         let sink = SilentTextSink::default();
         let prompt = build_anonymized_digest(invoices, memories, dismissed);
 
-        if side_runtime
-            .start_turn(&mut side_session, prompt, &sink)
-            .await
-            .is_ok()
-        {
+        let turn_res = tokio::time::timeout(
+            Duration::from_secs(45),
+            side_runtime.start_turn(&mut side_session, prompt, &sink),
+        )
+        .await;
+        if matches!(turn_res, Ok(Ok(_))) {
             let reply = sink.take_text();
             if let Some(parsed) = extract_json_array(&reply) {
                 let now = Utc::now();

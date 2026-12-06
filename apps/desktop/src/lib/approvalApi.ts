@@ -1,0 +1,78 @@
+import type { InvoiceRow, ReimbursedRecord, SessionSummary } from "../types/agui";
+
+export interface ApprovalPreviewField {
+  id: string;
+  name: string;
+  widgetType: string;
+  value: unknown;
+  editable: boolean;
+}
+
+export interface ApprovalPreviewAttachment {
+  invoiceId: string;
+  vendor: string;
+  amountYuan: string;
+  fileName: string;
+  exists: boolean;
+}
+
+export interface ApprovalPreviewPayload {
+  ok: boolean;
+  hasFeishuApproval: boolean;
+  approvalCode: string;
+  approvalName: string;
+  invoiceCount: number;
+  totalYuan: string;
+  invoiceIds: string[];
+  fields: ApprovalPreviewField[];
+  attachments: ApprovalPreviewAttachment[];
+}
+
+export interface ApprovalSubmitResponse {
+  ok: boolean;
+  instanceCode: string;
+  invoices: InvoiceRow[];
+  reimbursedLedger: ReimbursedRecord[];
+  sessions: SessionSummary[];
+}
+
+export async function fetchApprovalPreview(invoiceIds?: string[]): Promise<ApprovalPreviewPayload> {
+  const res = await fetch("/api/feishu/approvals/preview", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ invoiceIds: invoiceIds ?? [] }),
+  });
+  const data = (await res.json()) as ApprovalPreviewPayload & { error?: string };
+  if (!res.ok) throw new Error(data.error ?? `生成审批预览失败（${res.status}）`);
+  return data;
+}
+
+export async function submitFeishuApproval(
+  invoiceIds: string[],
+  formJson?: string,
+): Promise<ApprovalSubmitResponse> {
+  const res = await fetch("/api/feishu/approvals/submit", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ invoiceIds, formJson }),
+  });
+  const data = (await res.json()) as ApprovalSubmitResponse & { error?: string };
+  if (!res.ok) throw new Error(data.error ?? `提交飞书审批失败（${res.status}）`);
+  return data;
+}
+
+export async function syncFeishuApprovalsNow(): Promise<{
+  ok: boolean;
+  syncedCount: number;
+  reimbursedLedger: ReimbursedRecord[];
+}> {
+  const res = await fetch("/api/feishu/approvals/sync", { method: "POST" });
+  const data = (await res.json()) as {
+    ok: boolean;
+    syncedCount: number;
+    reimbursedLedger: ReimbursedRecord[];
+    error?: string;
+  };
+  if (!res.ok) throw new Error(data.error ?? `同步飞书审批失败（${res.status}）`);
+  return data;
+}

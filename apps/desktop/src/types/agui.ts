@@ -149,6 +149,8 @@ export interface ActiveSessionPayload {
   title: string;
   timeline: TimelineItem[];
   usage?: TokenUsage;
+  contextTokens?: number;
+  contextWindowTokens?: number;
   isRunning?: boolean;
 }
 

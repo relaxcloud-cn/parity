@@ -85,6 +85,7 @@ fn phase_for_tool(tool_name: &str) -> String {
         "memory_save" | "config_update" => "更新报销配置与规则",
         "load_skill" => "加载专业核验剧本",
         "run_skill_script" => "运行确定性核验脚本",
+        "ocr_image" => "识别票据图片文字",
         "show_card" => "等待人工确认卡片",
         _ => "执行核验步骤",
     }

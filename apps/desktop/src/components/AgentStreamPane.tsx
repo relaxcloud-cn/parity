@@ -26,6 +26,8 @@ export function AgentStreamPane() {
     sessions,
     sessionUsage,
     liveTurnTokens,
+    contextTokens,
+    contextWindowTokens,
     setActiveNav,
     openPrintPreview,
     startPrompt,
@@ -297,6 +299,8 @@ export function AgentStreamPane() {
         llmModel={desktopStatus?.llmModel ?? ""}
         sessionUsage={sessionUsage}
         liveTurnTokens={liveTurnTokens}
+        contextTokens={contextTokens}
+        contextWindowTokens={contextWindowTokens}
         onAddFiles={handleAddFiles}
         onRemoveAttachment={(path) =>
           setPendingAttachments((prev) => prev.filter((a) => a.path !== path))

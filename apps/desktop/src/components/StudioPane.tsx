@@ -1,5 +1,7 @@
-import { Download, Eye, FileText, Printer } from "lucide-react";
+import { Download, Eye, FileText, Printer, Send } from "lucide-react";
+import { useState } from "react";
 import { type SheetTab, useWorkbenchStore } from "../lib/useWorkbenchStore";
+import { ApprovalPreviewModal } from "./ApprovalPreviewModal";
 import { InvoiceInspectorPanel } from "./InvoiceInspectorPanel";
 import { StudioDeliveryBar } from "./StudioDeliveryBar";
 import { EditableReimbursementSheet } from "./sheets/EditableReimbursementSheet";
@@ -26,7 +28,9 @@ export function StudioPane() {
     artifacts,
   } = useWorkbenchStore();
 
+  const [approvalModalOpen, setApprovalModalOpen] = useState(false);
   const current = invoices.find((i) => i.id === selectedInvoiceId) ?? invoices[0];
+  const hasConfirmed = invoices.some((i) => i.status === "confirmed");
   const matched = invoices.filter(
     (i) =>
       i.role !== "uninvoiced_expense" &&
@@ -112,6 +116,16 @@ export function StudioPane() {
                   <Printer className="h-3 w-3" />
                   打印成册
                 </button>
+                {hasConfirmed && (
+                  <button
+                    type="button"
+                    onClick={() => setApprovalModalOpen(true)}
+                    className="apple-ease inline-flex items-center gap-1 rounded-full bg-[#1d7a36] px-2.5 py-1 text-[11px] font-medium text-white hover:bg-[#196b2f] active:scale-[0.97]"
+                  >
+                    <Send className="h-3 w-3" />
+                    提交审批
+                  </button>
+                )}
               </div>
             </div>
 
@@ -151,10 +165,11 @@ export function StudioPane() {
           </div>
         )}
 
-        <StudioDeliveryBar />
+        <StudioDeliveryBar onOpenApprovalPreview={() => setApprovalModalOpen(true)} />
       </aside>
 
       <PrintPreviewModal />
+      <ApprovalPreviewModal open={approvalModalOpen} onClose={() => setApprovalModalOpen(false)} />
     </>
   );
 }

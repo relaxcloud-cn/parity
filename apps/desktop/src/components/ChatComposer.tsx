@@ -22,6 +22,8 @@ interface ChatComposerProps {
     total_tokens: number;
   };
   liveTurnTokens: number;
+  contextTokens: number;
+  contextWindowTokens: number;
   onAddFiles: (files: File[] | FileList) => Promise<void>;
   onRemoveAttachment: (path: string) => void;
   onClearAttachments: () => void;
@@ -68,6 +70,8 @@ export function ChatComposer({
   llmModel = "",
   sessionUsage,
   liveTurnTokens,
+  contextTokens,
+  contextWindowTokens,
   onAddFiles,
   onRemoveAttachment,
   onClearAttachments,
@@ -187,10 +191,13 @@ export function ChatComposer({
     }
   };
 
+  const windowTokens = contextWindowTokens > 0 ? contextWindowTokens : 64_000;
+  const ctxPct = Math.min(100, Math.round((contextTokens / windowTokens) * 100));
   const usageLabel =
     running && liveTurnTokens > 0
       ? `~${formatCompactTokens(liveTurnTokens)}`
-      : formatCompactTokens(sessionUsage.total_tokens);
+      : `${formatCompactTokens(contextTokens)} / ${formatCompactTokens(windowTokens)}`;
+  const usageTitle = `模型 ${llmModel || "默认"} · 当前上下文 ${contextTokens.toLocaleString()} / ${windowTokens.toLocaleString()} tokens (${ctxPct}%) · 本批次累计 ${sessionUsage.total_tokens.toLocaleString()} tokens（输入 ${sessionUsage.prompt_tokens.toLocaleString()} · 输出 ${sessionUsage.completion_tokens.toLocaleString()}）`;
 
   return (
     <div className="px-4 pt-2 pb-3.5">
@@ -259,7 +266,8 @@ export function ChatComposer({
             hasText={input.trim().length > 0}
             llmModel={llmModel}
             usageLabel={usageLabel}
-            usageTitle={`模型 ${llmModel || "默认"} · 输入 ${sessionUsage.prompt_tokens.toLocaleString()} · 输出 ${sessionUsage.completion_tokens.toLocaleString()} tokens`}
+            contextPct={ctxPct}
+            usageTitle={usageTitle}
             onPickFile={() => fileInputRef.current?.click()}
             onToggleSlash={() => {
               setInput((prev) => (prev.startsWith("/") ? "" : "/"));

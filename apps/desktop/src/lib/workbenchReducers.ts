@@ -217,6 +217,9 @@ export function reduceAgUiEvent(
       return {
         sessionUsage: event.session_usage,
         liveTurnTokens: event.step_usage.total_tokens,
+        ...(event.step_usage.prompt_tokens > 0
+          ? { contextTokens: event.step_usage.prompt_tokens }
+          : {}),
       };
     case "TOOL_CALL_START": {
       const exists = state.timeline.some(

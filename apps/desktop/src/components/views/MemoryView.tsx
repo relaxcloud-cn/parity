@@ -49,9 +49,11 @@ export function MemoryView() {
         };
         setSuggestions(Array.isArray(data.suggestions) ? data.suggestions : []);
         setDiscovering(Boolean(data.discovering));
+      } else {
+        setDiscovering(false);
       }
     } catch {
-      // Offline / demo mode
+      setDiscovering(false);
     } finally {
       if (!silent) setLoading(false);
     }
@@ -86,7 +88,13 @@ export function MemoryView() {
     setLeftTab("suggestions");
     setDiscovering(true);
     try {
-      await fetch("/api/memories/discover", { method: "POST" });
+      const resp = await fetch("/api/memories/discover", { method: "POST" });
+      if (!resp.ok) {
+        setDiscovering(false);
+        return;
+      }
+      const data = (await resp.json()) as { discovering?: boolean };
+      setDiscovering(Boolean(data.discovering));
     } catch {
       setDiscovering(false);
     }

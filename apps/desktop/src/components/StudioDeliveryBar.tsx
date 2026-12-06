@@ -3,9 +3,12 @@ import { useState } from "react";
 import { useWorkbenchStore } from "../lib/useWorkbenchStore";
 import { fmtCents, parseCents } from "./sheets/sheetFormat";
 
-export function StudioDeliveryBar() {
-  const { invoices, desktopStatus, running, startPrompt, updateInvoiceStatus, setActiveNav } =
-    useWorkbenchStore();
+export function StudioDeliveryBar({
+  onOpenApprovalPreview,
+}: {
+  onOpenApprovalPreview: () => void;
+}) {
+  const { invoices, desktopStatus, updateInvoiceStatus, setActiveNav } = useWorkbenchStore();
   const [marking, setMarking] = useState(false);
 
   const ready = invoices.filter((i) => i.status === "confirmed");
@@ -13,12 +16,6 @@ export function StudioDeliveryBar() {
 
   const totalCents = ready.reduce((sum, i) => sum + parseCents(i.amountYuan), 0);
   const hasFeishuApproval = Boolean(desktopStatus?.hasFeishuApproval);
-
-  const handleSubmitFeishu = () => {
-    void startPrompt(
-      "请先调用 approval_template_inspect 读取飞书审批模板控件结构，再汇总当前批次全部可报销票据弹出 approval_confirm 确认卡，等我二次确认后批量提交飞书审批并上传对应发票附件。",
-    );
-  };
 
   const handleMarkSubmitted = async () => {
     setMarking(true);
@@ -44,16 +41,11 @@ export function StudioDeliveryBar() {
           <>
             <button
               type="button"
-              disabled={running}
-              onClick={handleSubmitFeishu}
-              className="apple-ease inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-[#0071e3] py-1.5 text-[12px] font-medium text-white shadow-[0_1px_2px_rgba(0,113,227,0.28)] hover:bg-[#0077ed] active:scale-[0.98] disabled:opacity-45"
+              onClick={onOpenApprovalPreview}
+              className="apple-ease inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-[#0071e3] py-1.5 text-[12px] font-medium text-white shadow-[0_1px_2px_rgba(0,113,227,0.28)] hover:bg-[#0077ed] active:scale-[0.98]"
             >
-              {running ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <Send className="h-3.5 w-3.5" />
-              )}
-              发起飞书审批
+              <Send className="h-3.5 w-3.5" />
+              预览并提交飞书审批
             </button>
             <button
               type="button"

@@ -7,6 +7,7 @@ pub mod habit_tools;
 pub mod ingest_tools;
 pub mod ledger_tools;
 pub mod mail_tools;
+pub mod ocr_tools;
 pub mod search_tools;
 pub mod skill_tools;
 pub mod substitute_tools;
@@ -29,6 +30,7 @@ use fx_tools::FxConvertTool;
 use ingest_tools::{FetchUrlTool, LedgerUpsertTool};
 use ledger_tools::{DedupCheckTool, LedgerQueryTool, MemorySaveTool};
 use mail_tools::{MailReadTool, MailSearchTool};
+use ocr_tools::OcrImageTool;
 use search_tools::WebSearchTool;
 use skill_tools::{LoadSkillTool, RunSkillScriptTool};
 use substitute_tools::SubstitutePairTool;
@@ -86,6 +88,20 @@ pub fn register_builtin_tools(
         ))));
         registry.register(Arc::new(ApprovalSubmitTool::new(ledger, provider)));
     }
+}
+
+/// 仅在当前模型不支持多模态识图时挂载本地 OCR 兜底：
+/// 1) 替换 `inspect_file` 为带离线 OCR 兜底的版本（扫描件 PDF / 图片透明直出文字）；
+/// 2) 注册 `ocr_image` 工具供按需识别本地图片。
+pub fn register_ocr_fallback_tools(
+    registry: &mut ToolRegistry,
+    config: &AppConfig,
+    ocr_engine: Arc<dyn invoice_ingest::ocr::OcrEngine>,
+) {
+    registry.register(Arc::new(
+        InspectFileTool::new(config.clone()).with_ocr_engine(Arc::clone(&ocr_engine)),
+    ));
+    registry.register(Arc::new(OcrImageTool::new(ocr_engine)));
 }
 
 /// 注册 Agent-Native 配置读写工具（支持 Agent 通过对话或 `profile_setup` 卡片修改抬头与归类规则）

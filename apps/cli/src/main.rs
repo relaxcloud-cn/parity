@@ -17,7 +17,7 @@ use invoice_agent::skills::{
 };
 use invoice_agent::telemetry::TelemetrySink;
 use invoice_agent::tool::ToolRegistry;
-use invoice_agent::tools::register_builtin_tools;
+use invoice_agent::tools::{register_builtin_tools, register_ocr_fallback_tools};
 use invoice_agent::truncate::ArtifactStore;
 use invoice_core::db::Ledger;
 use invoice_core::model::{
@@ -114,6 +114,26 @@ fn load_config(path: &Path) -> AppConfig {
 }
 
 fn run_inspect(path: &Path, cfg: &AppConfig) -> anyhow::Result<()> {
+    let ext = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(str::to_ascii_lowercase)
+        .unwrap_or_default();
+    if matches!(ext.as_str(), "png" | "jpg" | "jpeg" | "webp") {
+        let t0 = std::time::Instant::now();
+        let engine = invoice_ingest::ocr::RapidOcrEngine::new("data/models/ocr");
+        let text = invoice_ingest::ocr::recognize_image_or_pdf(&engine, path)?;
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&serde_json::json!({
+                "mode": "local_ocr",
+                "engine": invoice_ingest::ocr::OcrEngine::name(&engine),
+                "elapsed_ms": u64::try_from(t0.elapsed().as_millis()).unwrap_or(u64::MAX),
+                "text": text,
+            }))?
+        );
+        return Ok(());
+    }
     let bytes =
         std::fs::read(path).with_context(|| format!("failed to read {}", path.display()))?;
     let parsed = parse_ofd_bytes(&bytes, "cli_local", path.display().to_string(), Utc::now())?;
@@ -175,6 +195,10 @@ async fn run_agent(
     );
     let mut registry = ToolRegistry::new();
     register_builtin_tools(&mut registry, ledger, cfg, output_dir, mail_src, appr_prov);
+    if vision_support == invoice_agent::vision::VisionSupport::Unsupported {
+        let ocr = Arc::new(invoice_ingest::ocr::RapidOcrEngine::new("data/models/ocr"));
+        register_ocr_fallback_tools(&mut registry, cfg, ocr);
+    }
 
     let telemetry = Arc::new(TelemetrySink::new(
         "data/logs/invoice-agent.jsonl",

@@ -82,6 +82,18 @@ pub async fn put_settings(
         );
     }
     state.reload();
+    if req
+        .feishu
+        .as_ref()
+        .and_then(|f| f.approval_code.as_deref())
+        .is_some_and(|c| !c.trim().is_empty())
+    {
+        let bg_state = state.clone();
+        tokio::spawn(async move {
+            let _ =
+                crate::web::feishu_approvals::sync_feishu_approvals_into_ledger(&bg_state).await;
+        });
+    }
     Json(state.snapshot_settings()).into_response()
 }
 

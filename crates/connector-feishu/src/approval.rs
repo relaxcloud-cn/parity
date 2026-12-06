@@ -9,7 +9,10 @@ use reqwest::multipart;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-pub use crate::approval_form::build_auto_form_json;
+pub use crate::approval_form::{
+    ApprovalPreviewField, build_approval_preview_fields, build_auto_form_json,
+    parse_feishu_form_summary,
+};
 use crate::auth::FeishuAuth;
 use crate::error::FeishuError;
 
@@ -349,20 +352,27 @@ impl ApprovalProvider for FeishuApprovalProvider {
             if t.definition_code != self.approval_code || t.instance_code.is_empty() {
                 continue;
             }
-            let (status, submitted_at, summary) =
+            let (status, submitted_at, amount_cents, invoice_number, summary) =
                 match fetch_uat_instance_detail(&self.auth, &t.instance_code).await {
-                    Ok(Some(d)) => (
-                        if d.status.is_empty() {
-                            format_task_status(&t.status)
-                        } else {
-                            d.status
-                        },
-                        parse_ms_ts(&d.start_time),
-                        d.form,
-                    ),
+                    Ok(Some(d)) => {
+                        let parsed = parse_feishu_form_summary(&d.form);
+                        (
+                            if d.status.is_empty() {
+                                format_task_status(&t.status)
+                            } else {
+                                d.status
+                            },
+                            parse_ms_ts(&d.start_time),
+                            parsed.amount_cents,
+                            parsed.invoice_number,
+                            parsed.summary,
+                        )
+                    }
                     _ => (
                         format_task_status(&t.status),
                         parse_ts_value(&t.start_time),
+                        0,
+                        None,
                         String::new(),
                     ),
                 };
@@ -372,8 +382,8 @@ impl ApprovalProvider for FeishuApprovalProvider {
                 title: t.definition_name,
                 status,
                 submitted_at,
-                amount_cents: 0,
-                invoice_number: None,
+                amount_cents,
+                invoice_number,
                 business_fingerprint: None,
                 summary,
             });

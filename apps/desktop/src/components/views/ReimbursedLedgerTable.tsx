@@ -1,7 +1,9 @@
 import { CheckCircle2, Download, Eye, FolderOpen, RotateCcw, Search } from "lucide-react";
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
+import { formatMonthHeading, getRecordMonthKey } from "../../lib/ledgerStatsApi";
 import { useWorkbenchStore } from "../../lib/useWorkbenchStore";
 import type { InvoiceCategory, ReimbursedRecord } from "../../types/agui";
+import type { LedgerDateBasis } from "../../types/ledgerStats";
 import { fmtCents, parseCents } from "../sheets/sheetFormat";
 
 const CATEGORY_LABEL: Record<InvoiceCategory, string> = {
@@ -13,6 +15,8 @@ const CATEGORY_LABEL: Record<InvoiceCategory, string> = {
 
 interface Props {
   records: ReimbursedRecord[];
+  dateBasis: LedgerDateBasis;
+  periodLabel?: string | undefined;
   localSubmittedIds: Set<string>;
   onRevertToConfirmed: (id: string) => Promise<void>;
   onOpenBatch: (batchId: string) => Promise<void>;
@@ -175,6 +179,8 @@ function LedgerTableRow({
 
 export function ReimbursedLedgerTable({
   records,
+  dateBasis,
+  periodLabel,
   localSubmittedIds,
   onRevertToConfirmed,
   onOpenBatch,
@@ -193,6 +199,18 @@ export function ReimbursedLedgerTable({
         matchesQuery(r, q),
     );
   }, [records, query, catFilter, sourceFilter]);
+
+  const groupedByMonth = useMemo(() => {
+    const map = new Map<string, { rows: ReimbursedRecord[]; totalCents: number }>();
+    for (const r of filtered) {
+      const monthKey = getRecordMonthKey(r, dateBasis);
+      const bucket = map.get(monthKey) ?? { rows: [], totalCents: 0 };
+      bucket.rows.push(r);
+      bucket.totalCents += parseCents(r.amountYuan);
+      map.set(monthKey, bucket);
+    }
+    return Array.from(map.entries()).sort((a, b) => b[0].localeCompare(a[0]));
+  }, [filtered, dateBasis]);
 
   const filteredCents = useMemo(
     () => filtered.reduce((s, r) => s + parseCents(r.amountYuan), 0),
@@ -284,22 +302,44 @@ export function ReimbursedLedgerTable({
             </tr>
           </thead>
           <tbody className="divide-y divide-black/[0.05]">
-            {filtered.length === 0 ? (
+            {groupedByMonth.length === 0 ? (
               <tr>
                 <td colSpan={6} className="px-4 py-10 text-center text-[12px] text-[#86868b]">
-                  没有匹配的台账记录，请调整搜索关键词或筛选条件。
+                  {periodLabel ? `「${periodLabel}」暂无匹配的台账记录` : "没有匹配的台账记录"}
+                  ，请调整账期、搜索关键词或筛选条件。
                 </td>
               </tr>
             ) : (
-              filtered.map((row) => (
-                <LedgerTableRow
-                  key={row.id}
-                  row={row}
-                  canRevert={localSubmittedIds.has(row.id)}
-                  onRevert={() => void onRevertToConfirmed(row.id)}
-                  onOpenBatch={(bid) => void onOpenBatch(bid)}
-                  onPreviewOriginal={openOriginalPreview}
-                />
+              groupedByMonth.map(([monthKey, group]) => (
+                <Fragment key={monthKey}>
+                  <tr className="bg-[#f5f5f7]/80">
+                    <td
+                      colSpan={4}
+                      className="px-3.5 py-2 text-[11.5px] font-semibold text-[#1d1d1f]"
+                    >
+                      <span>{formatMonthHeading(monthKey)}</span>
+                      <span className="apple-num ml-2 font-normal text-[#86868b]">
+                        共 {group.rows.length} 笔
+                      </span>
+                    </td>
+                    <td className="apple-num px-3.5 py-2 text-right text-[12px] font-semibold text-[#1d1d1f]">
+                      ¥{fmtCents(group.totalCents)}
+                    </td>
+                    <td className="px-3.5 py-2 text-right text-[10.5px] text-[#86868b]">
+                      月度小计
+                    </td>
+                  </tr>
+                  {group.rows.map((row) => (
+                    <LedgerTableRow
+                      key={row.id}
+                      row={row}
+                      canRevert={localSubmittedIds.has(row.id)}
+                      onRevert={() => void onRevertToConfirmed(row.id)}
+                      onOpenBatch={(bid) => void onOpenBatch(bid)}
+                      onPreviewOriginal={openOriginalPreview}
+                    />
+                  ))}
+                </Fragment>
               ))
             )}
           </tbody>

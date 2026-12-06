@@ -10,6 +10,7 @@ use invoice_agent::skills::{
 use invoice_agent::steering::SteeringHandle;
 use invoice_core::db::Ledger;
 use invoice_core::model::{AppConfig, CompanyConfig, UserProfile};
+use invoice_ingest::ocr::RapidOcrEngine;
 use serde_json::Value;
 
 use crate::feishu_cli::{env_or_dotenv, load_dotenv_map};
@@ -56,6 +57,7 @@ pub struct ServerState {
     pub live_run: Arc<Mutex<LiveRunSnapshot>>,
     pub run_hub: RunHub,
     pub steering: SteeringHandle,
+    pub ocr_engine: Arc<RapidOcrEngine>,
     pub habit_distiller: Arc<HabitDistillerState>,
     pub pending_feishu_auth: Arc<tokio::sync::Mutex<Option<PendingDeviceAuth>>>,
     pub pending_feishu_reg: Arc<tokio::sync::Mutex<Option<PendingDeviceAuth>>>,
@@ -143,6 +145,7 @@ impl ServerState {
             &self.output_dir,
             &self.db_path_str,
             self.steering.clone(),
+            Arc::clone(&self.ocr_engine),
         );
         if let Ok(mut guard) = self.runtime.write() {
             *guard = rt;
