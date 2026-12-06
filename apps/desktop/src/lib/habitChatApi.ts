@@ -45,6 +45,9 @@ export function applyHabitEvent(prev: TimelineItem[], ev: AgUiEvent): TimelineIt
         : item,
     );
   }
+  if (ev.type === "INTERACTIVE_CARD") {
+    return [...prev, { kind: "card", id: ev.card.card_id, card: ev.card, state: "pending" }];
+  }
   if (ev.type === "RUN_ERROR") {
     return [
       ...prev,
@@ -98,4 +101,16 @@ export async function streamHabitChat(
       if (ev) onEvent(ev);
     }
   }
+}
+
+export async function applyHabitChanges(
+  changes: Array<{ op: string; key: string; content?: string }>,
+): Promise<{ memories?: unknown[]; suggestions?: unknown[] }> {
+  const resp = await fetch("/api/memories/apply-changes", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ changes }),
+  });
+  if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+  return (await resp.json()) as { memories?: unknown[]; suggestions?: unknown[] };
 }

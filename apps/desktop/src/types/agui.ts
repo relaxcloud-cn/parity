@@ -8,7 +8,8 @@ export type CardType =
   | "duplicate_alert"
   | "classify_confirm"
   | "print_packet"
-  | "approval_confirm";
+  | "approval_confirm"
+  | "habit_change_proposal";
 
 export type NavSection = "batches" | "workbench" | "approvals" | "memory" | "usage" | "settings";
 

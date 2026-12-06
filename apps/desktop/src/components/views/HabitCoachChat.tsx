@@ -1,10 +1,11 @@
 import { ArrowUp, ClipboardList, Loader2, RotateCcw, Sparkles } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { applyHabitEvent, streamHabitChat } from "../../lib/habitChatApi";
+import { applyHabitChanges, applyHabitEvent, streamHabitChat } from "../../lib/habitChatApi";
 import { groupTimelineItems } from "../../lib/toolDisplay";
 import type { AgUiEvent, MemoryEntry, TimelineItem } from "../../types/agui";
 import { MarkdownContent } from "../MarkdownContent";
 import { TurnActivityBlock } from "../TurnActivityBlock";
+import { HabitChangeProposalCard, type ProposedHabitChange } from "./HabitChangeProposalCard";
 import { HabitOnboardingCard, type HabitSurveyItem } from "./HabitOnboardingCard";
 
 const SKIP_STORAGE_KEY = "invoice_agent_habit_survey_skipped";
@@ -135,6 +136,40 @@ export function HabitCoachChat({
     }
   };
 
+  const handleApplyProposal = async (cardId: string, selected: ProposedHabitChange[]) => {
+    const payload = selected.map((c) => ({
+      op: c.op,
+      key: c.key,
+      ...(c.content ? { content: c.content } : {}),
+    }));
+    const data = await applyHabitChanges(payload);
+    if (Array.isArray(data.memories)) onSyncMemories(data.memories as MemoryEntry[]);
+    if (Array.isArray(data.suggestions)) {
+      onSyncSuggestions(data.suggestions as HabitSuggestionItem[]);
+    }
+    setTimeline((prev) =>
+      prev.map((item) =>
+        item.kind === "card" && item.id === cardId
+          ? {
+              ...item,
+              state: "resolved",
+              resolutionLabel: `已确认应用 ${selected.length} 项报销习惯调整`,
+            }
+          : item,
+      ),
+    );
+  };
+
+  const handleCancelProposal = (cardId: string) => {
+    setTimeline((prev) =>
+      prev.map((item) =>
+        item.kind === "card" && item.id === cardId
+          ? { ...item, state: "resolved", resolutionLabel: "已取消本次调整，原有习惯未变动" }
+          : item,
+      ),
+    );
+  };
+
   const handleSurveySubmit = async (items: HabitSurveyItem[]) => {
     let saved = 0;
     for (const item of items) {
@@ -240,6 +275,17 @@ export function HabitCoachChat({
                   <MarkdownContent content={item.text} streaming={item.streaming} />
                 </div>
               </div>
+            );
+          }
+          if (item.kind === "card" && item.card.card_type === "habit_change_proposal") {
+            return (
+              <HabitChangeProposalCard
+                key={item.id}
+                card={item.card}
+                {...(item.resolutionLabel ? { resolvedLabel: item.resolutionLabel } : {})}
+                onApply={handleApplyProposal}
+                onCancel={handleCancelProposal}
+              />
             );
           }
           return null;

@@ -7,14 +7,16 @@ use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::sse::{Event, KeepAlive, Sse};
 use axum::response::{IntoResponse, Response};
+use chrono::Utc;
 use invoice_agent::agui::{AgUiEvent, EventSink};
 use invoice_agent::llm::Message;
 use invoice_agent::runtime::{AgentRuntime, AgentSession};
 use invoice_agent::tool::ToolRegistry;
-use invoice_agent::tools::habit_tools::{DeleteHabitTool, DismissSuggestionTool, SaveHabitTool};
+use invoice_agent::tools::habit_tools::ProposeHabitChangesTool;
 use invoice_agent::tools::search_tools::WebSearchTool;
+use invoice_core::model::MemoryEntry;
 use serde::Deserialize;
-use serde_json::json;
+use serde_json::{Value, json};
 use tokio::sync::mpsc;
 use tokio_stream::StreamExt;
 use tokio_stream::wrappers::UnboundedReceiverStream;
@@ -33,6 +35,20 @@ pub struct HabitChatRequest {
     pub messages: Vec<HabitChatMessage>,
 }
 
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HabitChangeItem {
+    pub op: String,
+    pub key: String,
+    #[serde(default)]
+    pub content: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct ApplyHabitChangesRequest {
+    pub changes: Vec<HabitChangeItem>,
+}
+
 struct HabitSseSink {
     tx: mpsc::UnboundedSender<AgUiEvent>,
     state: ServerState,
@@ -40,19 +56,7 @@ struct HabitSseSink {
 
 impl HabitSseSink {
     fn emit_snapshot(&self) {
-        let memories = snapshot_memories(&self.state.ledger);
-        let mem_keys: HashSet<&str> = memories.iter().map(|m| m.key.as_str()).collect();
-        let suggestions: Vec<_> = self
-            .state
-            .ledger
-            .lock()
-            .map_or_else(
-                |_| Vec::new(),
-                |g| g.list_pending_habit_suggestions().unwrap_or_default(),
-            )
-            .into_iter()
-            .filter(|s| !mem_keys.contains(s.key.as_str()))
-            .collect();
+        let (memories, suggestions) = snapshot_memories_and_suggestions(&self.state);
         let _ = self.tx.send(AgUiEvent::StateSnapshot {
             snapshot: json!({
                 "memories": memories,
@@ -64,12 +68,25 @@ impl HabitSseSink {
 
 impl EventSink for HabitSseSink {
     fn emit(&self, event: AgUiEvent) {
-        let should_snapshot = matches!(event, AgUiEvent::ToolCallEnd { .. });
         let _ = self.tx.send(event);
-        if should_snapshot {
-            self.emit_snapshot();
-        }
     }
+}
+
+fn snapshot_memories_and_suggestions(state: &ServerState) -> (Vec<MemoryEntry>, Vec<Value>) {
+    let memories = snapshot_memories(&state.ledger);
+    let mem_keys: HashSet<&str> = memories.iter().map(|m| m.key.as_str()).collect();
+    let suggestions: Vec<Value> = state
+        .ledger
+        .lock()
+        .map_or_else(
+            |_| Vec::new(),
+            |g| g.list_pending_habit_suggestions().unwrap_or_default(),
+        )
+        .into_iter()
+        .filter(|s| !mem_keys.contains(s.key.as_str()))
+        .filter_map(|s| serde_json::to_value(s).ok())
+        .collect();
+    (memories, suggestions)
 }
 
 fn build_habit_coach_prompt(state: &ServerState) -> String {
@@ -106,22 +123,17 @@ fn build_habit_coach_prompt(state: &ServerState) -> String {
     .unwrap_or_else(|_| "[]".to_string());
 
     format!(
-        "你是「报销习惯」页面的专属习惯调教助理（与工作台审票会话完全隔离，只负责帮用户快速设定、修改、拆分或删除报销习惯）。\n\
+        "你是「报销习惯」页面的专属习惯调教助理（与工作台审票会话完全隔离，只负责帮用户梳理、调整报销习惯）。\n\
 \n\
 ## 当前状态\n\
 - 已记住的习惯：\n{mem_json}\n\
 - 待确认的新发现：\n{sug_json}\n\
 \n\
 ## 铁律（必须严格遵守）\n\
-1. **必须先调用工具落库，严禁口头说“已改好”却没调工具**：凡是用户要求新增、修改、纠正、拆分或删除任何习惯，必须先实际调用 `save_habit` / `delete_habit` / `dismiss_suggestion` 等工具返回成功后，再回复用户确认。\n\
-2. **一条习惯只管一件事（原子化拆分）**：绝对不要把「客户拜访」「加班打车」「异地出差」等不同业务场景揉成一条大杂烩！如果发现已有条目里混了多件事，主动拆分成独立条目保存（并删掉旧的大杂烩 key）：\n\
-   - 客户拜访 / 市内因公外出：`client_visit_<slug>`\n\
-   - 加班打车：`overtime_taxi_window`\n\
-   - 异地出差与项目：`travel_<slug>` 或 `project_city_map`\n\
-   - 常驻城市 / 办公地 / 居住地：`home_city` / `office_location` / `home_location`\n\
-   - 餐饮与业务招待：`dining_invoice_policy`\n\
-3. **符合真实企业财务报销口径**：严禁编造“日常通勤类”这种不存在的报销分类（普通上下班通勤本身不可报销，只能标疑剔除）。企业市内合规交通只有「加班打车」「市内因公外出/客户拜访」两类。\n\
-4. **查证陌生写字楼/企业**：用户提到不熟悉的写字楼、园区或公司名时，可调用 `web_search`（只传公开地标名）确认所在城市与企业归属后再记录。\n\
+1. **所有增删改必须先出确认卡片，由用户勾选确认后再落库**：凡是准备新增、修改、拆分、删除习惯或忽略建议，一律调用 `propose_habit_changes` 生成变更提案卡片，让用户点击「确认应用」后再真正生效；严禁口头宣称“已经改好了”却不调工具。\n\
+2. **绝不擅自判定用户的某条路线“不可报销/一律剔除”**：只要用户没亲口说过某条路线不能报销，就绝对不要武断写成“普通通勤不可报销”！遇到可能是加班打车、晚归接驳或因公外出的路线，先如实保留为「加班打车/待确认」或温和询问用户用途，由用户拍板。\n\
+3. **一条习惯只管一件事（原子化拆分）**：不要把「客户拜访」「加班打车」「异地出差」等不同业务场景揉成一条大杂烩；按场景拆成清晰条目（`client_visit_*`、`overtime_taxi_window`、`travel_*`、`home_city`、`office_location`、`home_location`、`dining_invoice_policy`）。\n\
+4. **查证陌生写字楼/企业**：用户提到不熟悉的写字楼、园区或公司名时，可调用 `web_search`（只传公开地标名）确认所在城市与企业归属。\n\
 5. **回复简洁自然，严禁泄露内部英文 key 或工具名**。"
     )
 }
@@ -174,11 +186,7 @@ pub async fn post_habit_chat(
         };
 
         let mut registry = ToolRegistry::new();
-        registry.register(Arc::new(SaveHabitTool::new(Arc::clone(&state.ledger))));
-        registry.register(Arc::new(DeleteHabitTool::new(Arc::clone(&state.ledger))));
-        registry.register(Arc::new(DismissSuggestionTool::new(Arc::clone(
-            &state.ledger,
-        ))));
+        registry.register(Arc::new(ProposeHabitChangesTool::new()));
         registry.register(Arc::new(WebSearchTool::new()));
 
         let coach_runtime = AgentRuntime::new(llm, registry);
@@ -217,4 +225,51 @@ pub async fn post_habit_chat(
     Sse::new(stream)
         .keep_alive(KeepAlive::default())
         .into_response()
+}
+
+/// `POST /api/memories/apply-changes`：仅在用户点击确认卡片后批量应用勾选的报销习惯变更
+pub async fn post_apply_habit_changes(
+    State(state): State<ServerState>,
+    Json(req): Json<ApplyHabitChangesRequest>,
+) -> Result<Json<Value>, StatusCode> {
+    let now = Utc::now();
+    {
+        let guard = state
+            .ledger
+            .lock()
+            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+        for item in &req.changes {
+            let key = item.key.trim();
+            if key.is_empty() {
+                continue;
+            }
+            match item.op.as_str() {
+                "upsert" => {
+                    if let Some(content) = item.content.as_deref().map(str::trim)
+                        && !content.is_empty()
+                    {
+                        let _ = guard.upsert_memory(&MemoryEntry {
+                            key: key.to_string(),
+                            content: content.to_string(),
+                            updated_at: now,
+                        });
+                        let _ = guard.set_habit_suggestion_status(key, "accepted");
+                    }
+                }
+                "delete" => {
+                    let _ = guard.delete_memory(key);
+                }
+                "dismiss_suggestion" => {
+                    let _ = guard.set_habit_suggestion_status(key, "dismissed");
+                }
+                _ => {}
+            }
+        }
+    }
+
+    let (memories, suggestions) = snapshot_memories_and_suggestions(&state);
+    Ok(Json(json!({
+        "memories": memories,
+        "suggestions": suggestions,
+    })))
 }

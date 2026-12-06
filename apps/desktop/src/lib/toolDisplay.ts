@@ -18,6 +18,7 @@ export const TOOL_LABELS: Record<string, string> = {
   render_print_packet: "生成报销贴票单",
   approval_submit: "组装报销审批单",
   memory_save: "记住报销习惯",
+  propose_habit_changes: "生成习惯调整确认卡",
   save_habit: "更新报销习惯",
   delete_habit: "删除报销习惯",
   dismiss_suggestion: "忽略待确认建议",

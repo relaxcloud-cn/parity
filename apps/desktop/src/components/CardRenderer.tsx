@@ -49,5 +49,7 @@ export function CardRenderer({ card, state, resolutionLabel, onAction, onInspect
       return <PrintPacketCard card={card} onAction={onAction} />;
     case "approval_confirm":
       return <ApprovalConfirmCard card={card} onAction={onAction} />;
+    case "habit_change_proposal":
+      return null;
   }
 }

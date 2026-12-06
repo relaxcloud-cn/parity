@@ -25,7 +25,7 @@ use crate::web::batch::{
     post_rename_session, snapshot_batch_invoices, snapshot_reimbursed_ledger, snapshot_sessions,
 };
 use crate::web::habit_agent::HabitDistillerState;
-use crate::web::habit_chat::post_habit_chat;
+use crate::web::habit_chat::{post_apply_habit_changes, post_habit_chat};
 use crate::web::hub::{RunHub, get_session_stream};
 use crate::web::invoices::{
     delete_memory_entry, post_invoice_status, post_invoice_update, post_memory_upsert,
@@ -41,7 +41,8 @@ use crate::web::session::{
     resolve_artifact_path, seed_onboarding_timeline, snapshot_memories,
 };
 use crate::web::settings_api::{
-    disconnect_feishu, get_settings, poll_feishu_auth, put_settings, start_feishu_auth,
+    disconnect_feishu, get_feishu_approval_templates, get_settings, poll_feishu_auth, put_settings,
+    start_feishu_auth,
 };
 pub use crate::web::state::{ActiveSessionState, ServerState, WebServerConfig};
 use crate::web::stream::{
@@ -337,6 +338,10 @@ fn build_router(state: ServerState) -> Router {
         .route("/api/invoices/print-pages", post(post_invoice_print_pages))
         .route("/api/memories", post(post_memory_upsert))
         .route("/api/memories/chat", post(post_habit_chat))
+        .route(
+            "/api/memories/apply-changes",
+            post(post_apply_habit_changes),
+        )
         .route("/api/memories/suggestions", get(get_memory_suggestions))
         .route("/api/memories/discover", post(post_discover_habits))
         .route(
@@ -355,5 +360,9 @@ fn build_router(state: ServerState) -> Router {
         .route("/api/feishu/auth/start", post(start_feishu_auth))
         .route("/api/feishu/auth/poll", get(poll_feishu_auth))
         .route("/api/feishu/auth/disconnect", post(disconnect_feishu))
+        .route(
+            "/api/feishu/approvals/templates",
+            get(get_feishu_approval_templates),
+        )
         .with_state(state)
 }

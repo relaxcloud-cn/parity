@@ -6,8 +6,10 @@ use invoice_core::db::Ledger;
 use invoice_core::model::MemoryEntry;
 use serde_json::{Value, json};
 
+use crate::agui::{AgUiCard, CardType};
 use crate::error::AgentError;
 use crate::tool::{AgentTool, ToolContext, ToolOutcome, ToolPermission, ToolSpec};
+use uuid::Uuid;
 
 fn tool_err(tool: &str, message: impl Into<String>) -> AgentError {
     AgentError::ToolExecution {
@@ -208,5 +210,99 @@ impl AgentTool for DismissSuggestionTool {
         Ok(ToolOutcome::Completed(
             json!({ "dismissed": updated, "key": key }),
         ))
+    }
+}
+
+/// 习惯调教助理工具：向用户发起「报销习惯变更提案卡片」，等待用户点击确认后再落库
+#[derive(Debug, Default)]
+pub struct ProposeHabitChangesTool;
+
+impl ProposeHabitChangesTool {
+    pub fn new() -> Self {
+        Self
+    }
+}
+
+#[async_trait]
+impl AgentTool for ProposeHabitChangesTool {
+    fn spec(&self) -> ToolSpec {
+        ToolSpec {
+            name: "propose_habit_changes".to_string(),
+            description: "生成一张「报销习惯调整确认卡」给用户确认（不会擅自修改数据库）。凡是涉及新增、修改、拆分、删除习惯或忽略建议，都必须调用此工具让用户勾选并确认。".to_string(),
+            parameters_schema: json!({
+                "type": "object",
+                "properties": {
+                    "summary": {
+                        "type": "string",
+                        "description": "一句话说明本次准备调整什么"
+                    },
+                    "changes": {
+                        "type": "array",
+                        "description": "待用户确认的变更列表",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "op": {
+                                    "type": "string",
+                                    "enum": ["upsert", "delete", "dismiss_suggestion"],
+                                    "description": "upsert=新增或修改习惯，delete=删除已有习惯，dismiss_suggestion=忽略待确认建议"
+                                },
+                                "key": {
+                                    "type": "string",
+                                    "description": "英文下划线标识（如 home_city、office_location、overtime_taxi_window、client_visit_xxx、travel_xxx）"
+                                },
+                                "label": {
+                                    "type": "string",
+                                    "description": "面向用户的简短中文标题（如：客户拜访习惯、加班打车习惯）"
+                                },
+                                "content": {
+                                    "type": "string",
+                                    "description": "当 op=upsert 时必填：清晰自然的中文习惯内容"
+                                },
+                                "reason": {
+                                    "type": "string",
+                                    "description": "可选：简短说明为何这样调整"
+                                }
+                            },
+                            "required": ["op", "key"]
+                        }
+                    }
+                },
+                "required": ["summary", "changes"]
+            }),
+            permission: ToolPermission::HitlCard,
+        }
+    }
+
+    async fn execute(
+        &self,
+        tool_call_id: &str,
+        args: Value,
+        _ctx: &ToolContext,
+    ) -> Result<ToolOutcome, AgentError> {
+        let summary = args
+            .get("summary")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .unwrap_or("请确认以下报销习惯调整")
+            .to_string();
+        let changes = args
+            .get("changes")
+            .and_then(Value::as_array)
+            .filter(|arr| !arr.is_empty())
+            .ok_or_else(|| tool_err("propose_habit_changes", "changes must be a non-empty array"))?
+            .clone();
+
+        Ok(ToolOutcome::SuspendForCard(AgUiCard {
+            card_id: format!("habit_prop_{}", Uuid::new_v4().simple()),
+            tool_call_id: tool_call_id.to_string(),
+            card_type: CardType::HabitChangeProposal,
+            title: "确认报销习惯调整".to_string(),
+            payload: json!({
+                "summary": summary,
+                "changes": changes,
+            }),
+        }))
     }
 }
