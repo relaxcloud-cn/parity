@@ -365,7 +365,7 @@ fn is_generic_skip_desc(desc: &str) -> bool {
 }
 
 fn merge_existing_invoice(guard: &Ledger, inv: &mut Invoice, has_explicit_id: bool) {
-    let prev = if has_explicit_id {
+    let same_batch_prev = if has_explicit_id {
         guard.get_invoice(inv.id).ok().flatten()
     } else {
         inv.batch_id.as_deref().and_then(|bid| {
@@ -379,12 +379,34 @@ fn merge_existing_invoice(guard: &Ledger, inv: &mut Invoice, has_explicit_id: bo
                 })
         })
     };
-    let Some(prev) = prev else {
-        return;
+    let (prev, adopt_id) = match same_batch_prev {
+        Some(p) => (p, true),
+        None if inv.status == InvoiceStatus::SkippedDuplicate => {
+            let Some(hist) = guard.list_invoices(None).ok().and_then(|list| {
+                list.into_iter().find(|e| {
+                    e.batch_id != inv.batch_id
+                        && !is_generic_skip_desc(&e.description)
+                        && ((inv.invoice_number.is_some()
+                            && e.invoice_number == inv.invoice_number)
+                            || (e.seller_name == inv.seller_name
+                                && e.amount_cents == inv.amount_cents))
+                })
+            }) else {
+                return;
+            };
+            (hist, false)
+        }
+        None => return,
     };
 
-    inv.id = prev.id;
-    inv.batch_id = inv.batch_id.take().or(prev.batch_id);
+    if adopt_id {
+        inv.id = prev.id;
+        inv.batch_id = inv.batch_id.take().or(prev.batch_id);
+        inv.approval_instance_id = inv
+            .approval_instance_id
+            .take()
+            .or(prev.approval_instance_id);
+    }
     if (inv.source_ref.trim().is_empty() || inv.source_ref == "agent_upsert")
         && !prev.source_ref.trim().is_empty()
     {
@@ -412,10 +434,6 @@ fn merge_existing_invoice(guard: &Ledger, inv: &mut Invoice, has_explicit_id: bo
     inv.rail_meta = inv.rail_meta.take().or(prev.rail_meta);
     inv.entertainment_meta = inv.entertainment_meta.take().or(prev.entertainment_meta);
     inv.substitute_meta = inv.substitute_meta.take().or(prev.substitute_meta);
-    inv.approval_instance_id = inv
-        .approval_instance_id
-        .take()
-        .or(prev.approval_instance_id);
     if !prev.description.trim().is_empty()
         && !is_generic_skip_desc(&prev.description)
         && (inv.description.trim().is_empty()
