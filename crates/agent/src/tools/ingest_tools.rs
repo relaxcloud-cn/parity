@@ -139,6 +139,7 @@ fn build_invoice_from_args(args: Value) -> Result<Invoice, AgentError> {
             .as_deref()
             .and_then(|s| Uuid::parse_str(s).ok())
             .unwrap_or_else(Uuid::new_v4),
+        batch_id: None,
         source_ref: input
             .source_ref
             .unwrap_or_else(|| "agent_upsert".to_string()),
@@ -246,10 +247,13 @@ impl AgentTool for LedgerUpsertTool {
         &self,
         _tool_call_id: &str,
         args: Value,
-        _ctx: &ToolContext,
+        ctx: &ToolContext,
     ) -> Result<ToolOutcome, AgentError> {
         let net_cents = args.get("net_amount_cents").and_then(Value::as_i64);
         let mut inv = build_invoice_from_args(args)?;
+        if inv.batch_id.is_none() {
+            inv.batch_id = ctx.batch_id().map(ToString::to_string);
+        }
         let issues = verify_invoice(&inv, &self.config.company, net_cents);
 
         // 若存在阻断性财务问题，禁止直接落为 Confirmed

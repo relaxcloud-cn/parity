@@ -2,8 +2,8 @@ import {
   Activity,
   BookMarked,
   FileCheck2,
+  FolderKanban,
   LayoutGrid,
-  Printer,
   SlidersHorizontal,
 } from "lucide-react";
 import type { ComponentType } from "react";
@@ -17,8 +17,8 @@ interface NavItem {
 }
 
 const PRIMARY_ITEMS: NavItem[] = [
+  { key: "batches", label: "全部批次", icon: FolderKanban },
   { key: "workbench", label: "工作台", icon: LayoutGrid },
-  { key: "print", label: "单据打印", icon: Printer },
   { key: "approvals", label: "审批台账", icon: FileCheck2 },
   { key: "memory", label: "归类规则", icon: BookMarked },
   { key: "usage", label: "运行开销", icon: Activity },

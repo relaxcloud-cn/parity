@@ -73,7 +73,46 @@
     margin: 12mm;
   }
 
+  html,
+  body,
+  #root {
+    height: auto !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+
   .no-print {
     display: none !important;
+  }
+
+  .print-reset {
+    display: block !important;
+    position: static !important;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    height: auto !important;
+    overflow: visible !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: #fff !important;
+  }
+
+  .print-page-break {
+    break-before: page;
+    page-break-before: always;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .print-img-2up {
+    max-height: 118mm !important;
+  }
+
+  .print-img-1up {
+    max-height: 248mm !important;
   }
 }

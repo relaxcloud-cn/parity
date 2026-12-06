@@ -4,7 +4,7 @@ use async_trait::async_trait;
 use chrono::Utc;
 use invoice_core::db::Ledger;
 use invoice_core::dedup::reconcile_invoices;
-use invoice_core::model::{InvoiceStatus, MemoryEntry};
+use invoice_core::model::{HistoricalApproval, InvoiceStatus, MemoryEntry};
 use serde_json::{Value, json};
 
 use crate::error::AgentError;
@@ -39,7 +39,7 @@ impl AgentTool for LedgerQueryTool {
         &self,
         _tool_call_id: &str,
         args: Value,
-        _ctx: &ToolContext,
+        ctx: &ToolContext,
     ) -> Result<ToolOutcome, AgentError> {
         let status_filter: Option<InvoiceStatus> = args
             .get("status")
@@ -50,12 +50,14 @@ impl AgentTool for LedgerQueryTool {
                 tool: "ledger_query".to_string(),
                 message: "ledger lock poisoned".to_string(),
             })?;
-            guard
-                .list_invoices(status_filter)
-                .map_err(|e| AgentError::ToolExecution {
-                    tool: "ledger_query".to_string(),
-                    message: e.to_string(),
-                })?
+            let list_res = match ctx.batch_id() {
+                Some(bid) => guard.list_invoices_by_batch(bid, status_filter),
+                None => guard.list_invoices(status_filter),
+            };
+            list_res.map_err(|e| AgentError::ToolExecution {
+                tool: "ledger_query".to_string(),
+                message: e.to_string(),
+            })?
         };
 
         let total_cents: i64 = invoices.iter().map(|i| i.amount_cents).sum();
@@ -93,26 +95,56 @@ impl AgentTool for DedupCheckTool {
         &self,
         _tool_call_id: &str,
         _args: Value,
-        _ctx: &ToolContext,
+        ctx: &ToolContext,
     ) -> Result<ToolOutcome, AgentError> {
         let (candidates, history) = {
             let guard = self.ledger.lock().map_err(|_| AgentError::ToolExecution {
                 tool: "dedup_check".to_string(),
                 message: "ledger lock poisoned".to_string(),
             })?;
-            let invs = guard
-                .list_invoices(None)
-                .map_err(|e| AgentError::ToolExecution {
-                    tool: "dedup_check".to_string(),
-                    message: e.to_string(),
-                })?;
-            let hist =
+            let invs = match ctx.batch_id() {
+                Some(bid) => guard.list_invoices_by_batch(bid, None),
+                None => guard.list_invoices(None),
+            }
+            .map_err(|e| AgentError::ToolExecution {
+                tool: "dedup_check".to_string(),
+                message: e.to_string(),
+            })?;
+            let mut hist =
                 guard
                     .list_historical_approvals()
                     .map_err(|e| AgentError::ToolExecution {
                         tool: "dedup_check".to_string(),
                         message: e.to_string(),
                     })?;
+            // 跨批次共享已报销台账防重：将其他批次已提交（Submitted）的票据纳入历史审批底库
+            if let Ok(submitted) = guard.list_invoices(Some(InvoiceStatus::Submitted)) {
+                for sub in submitted {
+                    if ctx
+                        .batch_id()
+                        .is_some_and(|b| sub.batch_id.as_deref() == Some(b))
+                    {
+                        continue;
+                    }
+                    let inst_id = sub
+                        .approval_instance_id
+                        .clone()
+                        .unwrap_or_else(|| format!("reimbursed:{}", sub.id));
+                    if !hist.iter().any(|h| h.instance_id == inst_id) {
+                        hist.push(HistoricalApproval {
+                            instance_id: inst_id,
+                            provider: "reimbursed_ledger".to_string(),
+                            title: format!("已报销台账 · {}", sub.seller_name),
+                            status: "APPROVED".to_string(),
+                            submitted_at: sub.created_at,
+                            amount_cents: sub.amount_cents,
+                            invoice_number: sub.invoice_number.clone(),
+                            business_fingerprint: Some(sub.business_fingerprint.clone()),
+                            summary: sub.description.clone(),
+                        });
+                    }
+                }
+            }
             (invs, hist)
         };
 

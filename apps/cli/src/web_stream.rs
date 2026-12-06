@@ -16,6 +16,7 @@ use invoice_agent::telemetry::TelemetrySink;
 use invoice_agent::tool::ToolRegistry;
 use invoice_agent::tools::{register_builtin_tools, register_config_tools};
 use invoice_agent::truncate::ArtifactStore;
+use invoice_agent::vision::{infer_vision_support, parse_vision_override};
 use invoice_core::db::Ledger;
 use invoice_core::model::AppConfig;
 use serde::Deserialize;
@@ -26,10 +27,12 @@ use tokio_stream::wrappers::UnboundedReceiverStream;
 
 use crate::feishu_cli::{build_feishu_connectors, env_or_dotenv};
 use crate::settings_store::DesktopStatus;
+use crate::web_batch::{snapshot_batch_invoices, snapshot_reimbursed_ledger, snapshot_sessions};
+use crate::web_kickoff::build_kickoff_action_prompt;
 use crate::web_server::{ActiveSessionState, ServerState};
 use crate::web_session::{
     RecordingSink, list_print_artifacts, persist_session, save_profile_from_payload,
-    snapshot_invoices, snapshot_memories,
+    snapshot_memories,
 };
 use crate::web_usage::{begin_live_run, finish_live_run, update_live_run_from_event};
 
@@ -60,16 +63,22 @@ pub fn build_runtime_and_status(
     let has_feishu_mail = mail_src.is_some();
     let has_feishu_approval = appr_prov.is_some();
 
+    let model = env_or_dotenv(dotenv, "OPENAI_MODEL").unwrap_or_else(|| "gpt-4o-mini".to_string());
+    let vision_support =
+        parse_vision_override(env_or_dotenv(dotenv, "OPENAI_SUPPORTS_VISION").as_deref())
+            .unwrap_or_else(|| infer_vision_support(&model));
+
     let runtime = env_or_dotenv(dotenv, "OPENAI_API_KEY").map(|api_key| {
         let api_base = env_or_dotenv(dotenv, "OPENAI_API_BASE")
             .unwrap_or_else(|| "https://api.openai.com/v1".to_string());
-        let model =
-            env_or_dotenv(dotenv, "OPENAI_MODEL").unwrap_or_else(|| "gpt-4o-mini".to_string());
-        let llm = Arc::new(OpenAiCompatibleLlm::new(OpenAiConfig {
-            api_base,
-            api_key,
-            model,
-        }));
+        let llm = Arc::new(
+            OpenAiCompatibleLlm::new(OpenAiConfig {
+                api_base,
+                api_key,
+                model: model.clone(),
+            })
+            .with_vision_support(vision_support),
+        );
         let mut registry = ToolRegistry::new();
         register_builtin_tools(
             &mut registry,
@@ -102,13 +111,28 @@ pub fn build_runtime_and_status(
         has_feishu_mail,
         has_feishu_approval,
         db_path: db_path_str.to_string(),
+        llm_model: model,
+        vision_support: vision_support.as_str().to_string(),
     };
     (runtime, status)
+}
+
+#[derive(Debug, Clone, serde::Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UploadedAttachment {
+    pub path: String,
+    pub filename: String,
+    #[serde(default)]
+    pub is_image: bool,
+    #[serde(default)]
+    pub url: String,
 }
 
 #[derive(Debug, Deserialize)]
 pub struct TurnRequest {
     pub prompt: String,
+    #[serde(default)]
+    pub attachments: Vec<UploadedAttachment>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -166,10 +190,12 @@ pub async fn post_turn_abort(
     Json(json!({ "ok": true, "reason": reason }))
 }
 
-pub fn emit_state_snapshot(state: &ServerState, sink: &dyn EventSink) {
+pub fn emit_state_snapshot(state: &ServerState, batch_id: &str, sink: &dyn EventSink) {
     sink.emit(AgUiEvent::StateSnapshot {
         snapshot: json!({
-            "invoices": snapshot_invoices(&state.ledger),
+            "invoices": snapshot_batch_invoices(&state.ledger, batch_id),
+            "reimbursedLedger": snapshot_reimbursed_ledger(&state.ledger),
+            "sessions": snapshot_sessions(&state.ledger),
             "memories": snapshot_memories(&state.ledger),
             "config": state.current_cfg(),
             "artifacts": list_print_artifacts(),
@@ -218,7 +244,7 @@ fn handle_profile_card_save(
     ) {
         Ok(_) => {
             state.reload();
-            emit_state_snapshot(state, sink);
+            emit_state_snapshot(state, &active.session.thread_id, sink);
             if !matches!(active.session.status, RunStatus::Suspended { .. }) {
                 let msg_id = format!("msg_cfg_{}", Utc::now().timestamp_millis());
                 sink.emit(AgUiEvent::TextMessageStart {
@@ -247,6 +273,41 @@ fn handle_profile_card_save(
     }
 }
 
+fn build_prompt_with_attachments(
+    prompt: &str,
+    attachments: &[UploadedAttachment],
+) -> (String, Vec<String>) {
+    if attachments.is_empty() {
+        return (prompt.to_string(), Vec::new());
+    }
+    let mut lines = Vec::new();
+    let mut image_paths = Vec::new();
+    for att in attachments {
+        let safe = att.path.starts_with("data/uploads/") && !att.path.contains("..");
+        if !safe {
+            continue;
+        }
+        let kind = if att.is_image {
+            image_paths.push(att.path.clone());
+            "图片，已直接附带图像内容"
+        } else {
+            "本地文件，可用 inspect_file 读取"
+        };
+        lines.push(format!(
+            "- {}（{}，路径：{}）",
+            att.filename, kind, att.path
+        ));
+    }
+    if lines.is_empty() {
+        return (prompt.to_string(), image_paths);
+    }
+    let combined = format!(
+        "{prompt}\n\n[附带文件]\n{}\n（请严格按用户上述要求处理；如需读取本地 PDF/OFD 文件内容再调用 `inspect_file`，不要在用户未要求入账时擅自入账。）",
+        lines.join("\n")
+    );
+    (combined, image_paths)
+}
+
 pub async fn post_turn(State(state): State<ServerState>, Json(req): Json<TurnRequest>) -> Response {
     let (tx, rx) = mpsc::unbounded_channel();
     tokio::spawn(async move {
@@ -256,7 +317,8 @@ pub async fn post_turn(State(state): State<ServerState>, Json(req): Json<TurnReq
         timeline.push(json!({
             "kind": "user",
             "id": format!("u_{}", Utc::now().timestamp_millis()),
-            "text": req.prompt
+            "text": req.prompt,
+            "attachments": req.attachments,
         }));
         let started_at = begin_live_run(
             &state.live_run,
@@ -272,10 +334,12 @@ pub async fn post_turn(State(state): State<ServerState>, Json(req): Json<TurnReq
         let mut run_status = "completed";
 
         if let Some(runtime) = runtime {
+            let (agent_prompt, image_paths) =
+                build_prompt_with_attachments(&req.prompt, &req.attachments);
             let res = runtime
-                .start_turn(&mut active.session, req.prompt, &sink)
+                .start_turn_with_images(&mut active.session, agent_prompt, image_paths, &sink)
                 .await;
-            emit_state_snapshot(&state, &sink);
+            emit_state_snapshot(&state, &active.session.thread_id, &sink);
             if let Err(err) = res {
                 run_status = "error";
                 sink.emit(AgUiEvent::RunError {
@@ -306,6 +370,53 @@ pub async fn post_turn(State(state): State<ServerState>, Json(req): Json<TurnReq
     sse_response(rx)
 }
 
+async fn handle_kickoff_card_action(
+    state: &ServerState,
+    active: &mut ActiveSessionState,
+    action_name: &str,
+    maybe_prompt: Option<String>,
+    sink: &dyn EventSink,
+) -> &'static str {
+    let Some(kickoff_prompt) = maybe_prompt else {
+        if action_name == "start_batch_kickoff" {
+            let msg_id = format!("msg_local_{}", Utc::now().timestamp_millis());
+            sink.emit(AgUiEvent::TextMessageStart {
+                message_id: msg_id.clone(),
+                role: "assistant".to_string(),
+            });
+            sink.emit(AgUiEvent::TextMessageContent {
+                message_id: msg_id.clone(),
+                delta: "好的，本批次仅处理本地上传文件。你可以直接把 PDF、OFD 或发票/收据照片拖进对话区，或点击输入框左侧回形针 / 粘贴截图上传。".to_string(),
+            });
+            sink.emit(AgUiEvent::TextMessageEnd { message_id: msg_id });
+        }
+        sink.emit(AgUiEvent::RunFinished {
+            run_id: "run_kickoff_ready".to_string(),
+        });
+        return "completed";
+    };
+
+    let Some(runtime) = state.runtime.read().ok().and_then(|g| g.clone()) else {
+        sink.emit(AgUiEvent::RunFinished {
+            run_id: "run_no_key".to_string(),
+        });
+        return "no_key";
+    };
+
+    let res = runtime
+        .start_turn(&mut active.session, kickoff_prompt, sink)
+        .await;
+    emit_state_snapshot(state, &active.session.thread_id, sink);
+    if let Err(err) = res {
+        sink.emit(AgUiEvent::RunError {
+            run_id: "run_error".to_string(),
+            message: err.to_string(),
+        });
+        return "error";
+    }
+    "completed"
+}
+
 pub async fn post_card_action(
     State(state): State<ServerState>,
     Json(action): Json<CardAction>,
@@ -315,17 +426,25 @@ pub async fn post_card_action(
         let mut active = state.active.lock().await;
         state.steering.reset_abort();
         let mut timeline = active.timeline.clone();
-        let label = if action.action == "save_profile_config" {
-            "已保存报销档案与偏好"
+        let kickoff_action = build_kickoff_action_prompt(&action);
+        let label = if let Some((ref k_label, _)) = kickoff_action {
+            k_label.clone()
+        } else if action.action == "save_profile_config" {
+            "已保存报销档案与偏好".to_string()
+        } else if action.action == "feishu_authorized" {
+            state.reload();
+            "飞书授权成功 · 继续同步".to_string()
+        } else if action.action == "skip_feishu_auth" {
+            "已改为本地上传票据".to_string()
         } else {
-            "已确认处理"
+            "已确认处理".to_string()
         };
-        mark_card_resolved(&mut timeline, &action.card_id, label);
+        mark_card_resolved(&mut timeline, &action.card_id, &label);
         let started_at = begin_live_run(
             &state.live_run,
             &active.session.thread_id,
             &state.current_model(),
-            label,
+            &label,
         );
         let sink = LiveRecordingSink {
             inner: RecordingSink::new(tx, timeline),
@@ -333,13 +452,29 @@ pub async fn post_card_action(
         };
         let mut run_status = "completed";
 
-        let handled = action.action == "save_profile_config"
+        let mut handled = action.action == "save_profile_config"
             && handle_profile_card_save(&state, &active, &action, &sink);
+
+        if !handled
+            && !matches!(active.session.status, RunStatus::Suspended { .. })
+            && let Some((_, maybe_prompt)) = kickoff_action
+        {
+            handled = true;
+            run_status = handle_kickoff_card_action(
+                &state,
+                &mut active,
+                &action.action,
+                maybe_prompt,
+                &sink,
+            )
+            .await;
+        }
+
         if !handled && let Some(runtime) = state.runtime.read().ok().and_then(|g| g.clone()) {
             let res = runtime
                 .resume_with_card_action(&mut active.session, action, &sink)
                 .await;
-            emit_state_snapshot(&state, &sink);
+            emit_state_snapshot(&state, &active.session.thread_id, &sink);
             if let Err(err) = res {
                 run_status = "error";
                 sink.emit(AgUiEvent::RunError {

@@ -96,6 +96,32 @@ export const SLASH_COMMANDS: SlashCommand[] = [
         : "请展示我当前的个人与开票抬头信息，如需修改请提供确认卡片",
   },
   {
+    command: "/skill:reconcile-and-pack",
+    aliases: ["skill", "剧本", "全量对账"],
+    label: "加载剧本：全量对账打包",
+    description: "显式加载 reconcile-and-pack 剧本执行端到端对账与打包",
+    group: "workflow",
+    argHint: "如：11月",
+    kind: "prompt",
+    buildPrompt: (arg) =>
+      arg
+        ? `请先加载 reconcile-and-pack 技能剧本，并按规范处理：${arg}`
+        : "请先加载 reconcile-and-pack 技能剧本，按规范对当前批次执行对账与打包",
+  },
+  {
+    command: "/skill:foreign-receipts",
+    aliases: ["海外", "国外", "收据"],
+    label: "加载剧本：海外收据报销",
+    description: "显式加载 foreign-receipts 剧本处理境外无税号收据",
+    group: "workflow",
+    argHint: "可选补充汇率或说明",
+    kind: "prompt",
+    buildPrompt: (arg) =>
+      arg
+        ? `请先加载 foreign-receipts 技能剧本，并按规范处理海外收据：${arg}`
+        : "请先加载 foreign-receipts 技能剧本，按规范处理当前海外收据",
+  },
+  {
     command: "/new",
     aliases: ["新建", "新批次"],
     label: "新建核验批次",
@@ -107,8 +133,8 @@ export const SLASH_COMMANDS: SlashCommand[] = [
   {
     command: "/print",
     aliases: ["打印", "单据"],
-    label: "打开单据与打印",
-    description: "切换到报销贴票单排版与打印视图",
+    label: "打开贴票单打印预览",
+    description: "在工作台内打开 A4 报销贴票单打印预览与打印",
     group: "shortcut",
     kind: "action",
     action: "open_print",
@@ -149,6 +175,16 @@ export function resolveSlashCommand(rawInput: string): ResolvedSlash | null {
   const spaceIdx = trimmed.indexOf(" ");
   const token = (spaceIdx === -1 ? trimmed : trimmed.slice(0, spaceIdx)).toLowerCase();
   const arg = spaceIdx === -1 ? "" : trimmed.slice(spaceIdx + 1).trim();
+
+  if (token.startsWith("/skill:")) {
+    const skillName = token.slice("/skill:".length).trim();
+    if (skillName.length > 0) {
+      const prompt = arg
+        ? `请先调用 load_skill 加载「${skillName}」技能剧本，并严格按其规范处理：${arg}`
+        : `请先调用 load_skill 加载「${skillName}」技能剧本，并按其规范指导当前任务`;
+      return { kind: "prompt", prompt };
+    }
+  }
 
   const matched = SLASH_COMMANDS.find(
     (cmd) =>

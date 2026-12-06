@@ -10,6 +10,8 @@ use crate::llm::TokenUsage;
 #[serde(rename_all = "snake_case")]
 pub enum CardType {
     ProfileSetup,
+    BatchKickoff,
+    FeishuAuth,
     DuplicateAlert,
     ClassifyConfirm,
     PrintPacket,

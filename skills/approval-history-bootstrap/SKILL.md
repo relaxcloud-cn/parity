@@ -1,6 +1,7 @@
 ---
 name: approval-history-bootstrap
-description: 可选的历史报销审批冷启动同步、本地底库检索与报销习惯提炼剧本（不强制依赖飞书）
+description: 可选的历史报销审批冷启动同步、本地底库检索与报销习惯提炼剧本（仅当用户明确要求同步历史审批或执行 /bootstrap 时使用）
+disable-model-invocation: true
 ---
 
 # 历史报销审批冷启动与本地底库剧本（可选）

@@ -1,7 +1,9 @@
-import { Check, Copy, Loader2, Plus, Sparkles } from "lucide-react";
+import { Check, Copy, FileText, Loader2, Plus, Sparkles, Upload } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { SlashLocalAction } from "../lib/slashCommands";
+import { uploadLocalFiles } from "../lib/uploadApi";
 import { useWorkbenchStore } from "../lib/useWorkbenchStore";
+import type { UploadedAttachment } from "../types/agui";
 import { CardRenderer } from "./CardRenderer";
 import { ChatComposer } from "./ChatComposer";
 import { MarkdownContent } from "./MarkdownContent";
@@ -28,6 +30,7 @@ const TOOL_LABELS: Record<string, string> = {
   memory_save: "保存归类规则",
   config_get: "读取报销档案配置",
   config_update: "保存报销档案配置",
+  load_skill: "按需加载专业核验剧本",
   show_card: "生成核验确认项",
 };
 
@@ -35,11 +38,13 @@ export function AgentStreamPane() {
   const {
     timeline,
     running,
+    desktopStatus,
     activeThreadId,
     sessions,
     sessionUsage,
     liveTurnTokens,
     setActiveNav,
+    openPrintPreview,
     startPrompt,
     steerTurn,
     abortTurn,
@@ -49,7 +54,30 @@ export function AgentStreamPane() {
     switchSession,
   } = useWorkbenchStore();
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [pendingAttachments, setPendingAttachments] = useState<UploadedAttachment[]>([]);
+  const [uploading, setUploading] = useState(false);
+  const [dragOver, setDragOver] = useState(false);
   const bottomRef = useRef<HTMLDivElement | null>(null);
+
+  const handleAddFiles = async (files: File[] | FileList) => {
+    setUploading(true);
+    try {
+      const uploaded = await uploadLocalFiles(files);
+      if (uploaded.length > 0) {
+        setPendingAttachments((prev) => [...prev, ...uploaded]);
+      }
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleDrop = (e: React.DragEvent<HTMLElement>) => {
+    e.preventDefault();
+    setDragOver(false);
+    if (e.dataTransfer.files.length > 0) {
+      void handleAddFiles(e.dataTransfer.files);
+    }
+  };
 
   const hasActiveStream = timeline.some((item) => item.kind === "assistant" && item.streaming);
   const lastTextLen = timeline.reduce(
@@ -66,7 +94,7 @@ export function AgentStreamPane() {
     if (action === "new_session") {
       void createNewSession();
     } else if (action === "open_print") {
-      setActiveNav("print");
+      openPrintPreview();
     } else if (action === "open_settings") {
       setActiveNav("settings");
     }
@@ -83,7 +111,30 @@ export function AgentStreamPane() {
   };
 
   return (
-    <section className="no-print apple-surface flex h-full flex-col overflow-hidden rounded-[20px]">
+    <section
+      onDragOver={(e) => {
+        e.preventDefault();
+        setDragOver(true);
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+          setDragOver(false);
+        }
+      }}
+      onDrop={handleDrop}
+      className="no-print apple-surface relative flex h-full flex-col overflow-hidden rounded-[20px]"
+    >
+      {dragOver && (
+        <div className="pointer-events-none absolute inset-2 z-20 flex flex-col items-center justify-center rounded-[18px] border-2 border-dashed border-[#0071e3] bg-white/90 backdrop-blur-xs">
+          <Upload className="h-7 w-7 text-[#0071e3]" />
+          <p className="mt-2 text-[13.5px] font-semibold text-[#1d1d1f]">
+            松开即可上传发票 PDF / OFD 或图片收据
+          </p>
+          <p className="mt-1 text-[11.5px] text-[#6e6e73]">
+            支持多文件上传，图片将自动发送给模型识别
+          </p>
+        </div>
+      )}
       <div className="flex items-center justify-between border-b border-black/[0.05] px-5 py-3">
         <div className="flex items-center gap-2.5">
           <span className="inline-flex items-center gap-2 text-[13px] font-semibold tracking-[-0.01em] text-[#1d1d1f]">
@@ -152,7 +203,39 @@ export function AgentStreamPane() {
         {timeline.map((item) => {
           if (item.kind === "user") {
             return (
-              <div key={item.id} className="apple-enter flex justify-end">
+              <div key={item.id} className="apple-enter flex flex-col items-end gap-1.5">
+                {item.attachments && item.attachments.length > 0 && (
+                  <div className="flex max-w-[82%] flex-wrap justify-end gap-1.5">
+                    {item.attachments.map((att) =>
+                      att.isImage ? (
+                        <a
+                          key={att.path}
+                          href={att.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="overflow-hidden rounded-xl border border-black/[0.08] bg-white shadow-xs"
+                        >
+                          <img
+                            src={att.url}
+                            alt={att.filename}
+                            className="max-h-36 max-w-[180px] object-cover"
+                          />
+                        </a>
+                      ) : (
+                        <a
+                          key={att.path}
+                          href={att.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-black/[0.08] bg-[#f5f5f7] px-2.5 py-1.5 text-[11.5px] font-medium text-[#1d1d1f] hover:bg-black/[0.06]"
+                        >
+                          <FileText className="h-3.5 w-3.5 text-[#0071e3]" />
+                          <span className="max-w-[160px] truncate">{att.filename}</span>
+                        </a>
+                      ),
+                    )}
+                  </div>
+                )}
                 <div className="max-w-[82%] rounded-[20px] rounded-br-[6px] bg-[#0071e3] px-4 py-2.5 text-[13px] leading-relaxed text-white shadow-[0_1px_2px_rgba(0,113,227,0.22)]">
                   {item.text}
                 </div>
@@ -234,8 +317,17 @@ export function AgentStreamPane() {
 
       <ChatComposer
         running={running}
+        uploading={uploading}
+        pendingAttachments={pendingAttachments}
+        visionUnsupported={desktopStatus?.visionSupport === "unsupported"}
+        llmModel={desktopStatus?.llmModel ?? ""}
         sessionUsage={sessionUsage}
         liveTurnTokens={liveTurnTokens}
+        onAddFiles={handleAddFiles}
+        onRemoveAttachment={(path) =>
+          setPendingAttachments((prev) => prev.filter((a) => a.path !== path))
+        }
+        onClearAttachments={() => setPendingAttachments([])}
         onSubmitPrompt={startPrompt}
         onSteer={steerTurn}
         onAbort={abortTurn}

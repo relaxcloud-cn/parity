@@ -32,6 +32,7 @@ fn make_daily_taxi(day: u32, cents: i64) -> Invoice {
     let date = NaiveDate::from_ymd_opt(2026, 11, day).unwrap();
     Invoice {
         id: Uuid::new_v4(),
+        batch_id: None,
         source_ref: format!("local:daily-{day}"),
         vendor_kind: InvoiceVendorKind::Didi,
         invoice_number: Some(format!("261120000000000000{day:02}")),

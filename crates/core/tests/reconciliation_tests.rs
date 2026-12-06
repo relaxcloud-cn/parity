@@ -24,6 +24,7 @@ fn make_rail_invoice(
 ) -> Invoice {
     let mut inv = Invoice {
         id: Uuid::new_v4(),
+        batch_id: None,
         source_ref: "mail:sample-msg".to_string(),
         vendor_kind: InvoiceVendorKind::Railway12306,
         invoice_number: invoice_number.map(ToString::to_string),

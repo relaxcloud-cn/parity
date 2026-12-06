@@ -1,7 +1,6 @@
 use std::sync::Arc;
 use std::time::Instant;
 
-use serde::{Deserialize, Serialize};
 use serde_json::json;
 use uuid::Uuid;
 
@@ -9,56 +8,11 @@ use crate::agui::{AgUiCard, AgUiEvent, CardAction, CardType, EventSink};
 use crate::compaction::{CompactionConfig, compact_if_needed};
 use crate::error::AgentError;
 use crate::llm::{LlmClient, Message};
+pub use crate::session::{AgentSession, RunStatus};
 use crate::steering::SteeringHandle;
-use crate::telemetry::{TelemetrySink, TraceMeta};
+use crate::telemetry::TelemetrySink;
 use crate::tool::{ToolCall, ToolContext, ToolOutcome, ToolRegistry};
 use crate::truncate::ArtifactStore;
-
-/// 单次会话的运行状态（可序列化落盘，实现关软件重开后恢复卡片交互或中断续跑）
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(tag = "state", rename_all = "snake_case")]
-pub enum RunStatus {
-    Idle,
-    Running,
-    Suspended { pending_card: AgUiCard },
-    Completed { final_message: String },
-    Aborted { reason: String },
-}
-
-/// 可持久化的 Agent 会话状态
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct AgentSession {
-    pub thread_id: String,
-    pub run_id: String,
-    pub messages: Vec<Message>,
-    pub status: RunStatus,
-    pub step_count: usize,
-    pub max_steps: usize,
-    #[serde(default)]
-    pub usage: crate::llm::TokenUsage,
-}
-
-impl AgentSession {
-    pub fn new(system_prompt: impl Into<String>, max_steps: usize) -> Self {
-        Self {
-            thread_id: format!("thread_{}", Uuid::new_v4().simple()),
-            run_id: format!("run_{}", Uuid::new_v4().simple()),
-            messages: vec![Message::system(system_prompt)],
-            status: RunStatus::Idle,
-            step_count: 0,
-            max_steps,
-            usage: crate::llm::TokenUsage::default(),
-        }
-    }
-
-    fn trace_meta(&self) -> TraceMeta<'_> {
-        TraceMeta {
-            run_id: &self.run_id,
-            thread_id: &self.thread_id,
-            step: self.step_count,
-        }
-    }
-}
 
 enum BatchOutcome {
     Continue,
@@ -132,11 +86,36 @@ impl AgentRuntime {
         user_input: impl Into<String>,
         sink: &dyn EventSink,
     ) -> Result<RunStatus, AgentError> {
+        self.start_turn_with_images(session, user_input, Vec::new(), sink)
+            .await
+    }
+
+    pub async fn start_turn_with_images(
+        &self,
+        session: &mut AgentSession,
+        user_input: impl Into<String>,
+        image_paths: Vec<String>,
+        sink: &dyn EventSink,
+    ) -> Result<RunStatus, AgentError> {
         let input = user_input.into();
+        // 若上一轮因交互卡片挂起但用户选择直接发新消息，先补齐合成的 tool_result 以保持消息协议完整
+        if let RunStatus::Suspended { pending_card } = &session.status {
+            let synthetic = json!({
+                "card_id": pending_card.card_id,
+                "status": "superseded_by_user_message",
+                "note": "用户未点击卡片，而是直接发送了新的对话消息，请优先回应用户最新意图。"
+            });
+            session.messages.push(Message::tool_result(
+                pending_card.tool_call_id.clone(),
+                synthetic.to_string(),
+            ));
+        }
         session.run_id = format!("run_{}", Uuid::new_v4().simple());
         session.step_count = 0;
         session.status = RunStatus::Running;
-        session.messages.push(Message::user(input.clone()));
+        session
+            .messages
+            .push(Message::user_with_images(input.clone(), image_paths));
 
         if let Some(t) = &self.telemetry {
             t.log_run_start(session.trace_meta(), &input, session.max_steps);
@@ -187,11 +166,22 @@ impl AgentRuntime {
             );
         }
 
+        let next_step = if pending.card_type == CardType::FeishuAuth
+            && action.action == "feishu_authorized"
+        {
+            Some(
+                "飞书授权已刷新并立即生效，请立刻重新调用刚才因授权中断的飞书工具继续原任务，不要再向用户重复询问。",
+            )
+        } else {
+            None
+        };
+
         let tool_payload = json!({
             "card_id": action.card_id,
             "action": action.action,
             "payload": action.payload,
             "approval_card_token": approval_token,
+            "next_step": next_step,
         });
         session.messages.push(Message::tool_result(
             pending.tool_call_id,
@@ -448,7 +438,8 @@ impl AgentRuntime {
             });
 
             let t0 = Instant::now();
-            let outcome = self.registry.dispatch(call, &self.ctx).await;
+            let call_ctx = self.ctx.with_batch_id(session.thread_id.clone());
+            let outcome = self.registry.dispatch(call, &call_ctx).await;
             let dur_ms = elapsed_ms(t0);
             sink.emit(AgUiEvent::ToolCallEnd {
                 tool_call_id: call.id.clone(),

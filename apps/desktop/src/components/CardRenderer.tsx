@@ -1,8 +1,10 @@
 import { CheckCircle2 } from "lucide-react";
 import type { AgUiCard, CardAction, CardState } from "../types/agui";
 import { ApprovalConfirmCard } from "./cards/ApprovalConfirmCard";
+import { BatchKickoffCard } from "./cards/BatchKickoffCard";
 import { ClassifyConfirmCard } from "./cards/ClassifyConfirmCard";
 import { DuplicateAlertCard } from "./cards/DuplicateAlertCard";
+import { FeishuAuthCard } from "./cards/FeishuAuthCard";
 import { PrintPacketCard } from "./cards/PrintPacketCard";
 import { ProfileSetupCard } from "./cards/ProfileSetupCard";
 
@@ -30,6 +32,10 @@ export function CardRenderer({ card, state, resolutionLabel, onAction, onInspect
   switch (card.card_type) {
     case "profile_setup":
       return <ProfileSetupCard card={card} onAction={onAction} />;
+    case "batch_kickoff":
+      return <BatchKickoffCard card={card} onAction={onAction} />;
+    case "feishu_auth":
+      return <FeishuAuthCard card={card} onAction={onAction} />;
     case "duplicate_alert":
       return (
         <DuplicateAlertCard card={card} onAction={onAction} onInspectInvoice={onInspectInvoice} />

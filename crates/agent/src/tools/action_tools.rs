@@ -24,7 +24,9 @@ impl AgentTool for ShowCardTool {
                 1) approval_confirm: { \"totalYuan\": \"221.90\", \"items\": [{ \"id\": \"<invoice_uuid>\", \"title\": \"日期 · 商户 · 摘要\", \"amountYuan\": \"100.00\" }] }；\
                 2) duplicate_alert: { \"invoiceId\", \"candidateDate\", \"candidateSummary\", \"matchedApprovalId\", \"matchedTitle\", \"matchedReason\" }；\
                 3) classify_confirm: { \"invoiceId\", \"suggestedCategory\": \"daily|travel|entertainment\", \"date\", \"vendor\", \"amountYuan\" }；\
-                4) print_packet: { \"totalYuan\", \"dailyCount\", \"travelCount\", \"entertainmentCount\" }"
+                4) print_packet: { \"totalYuan\", \"dailyCount\", \"travelCount\", \"entertainmentCount\" }；\
+                5) batch_kickoff: { \"startDate\", \"endDate\", \"source\": \"mail|local\", \"defaultFolder\", \"focusCategory\" }；\
+                6) feishu_auth: { \"failedTool\", \"scopeLabel\", \"reason\", \"errorCode\", \"autoStartQr\": true }"
                 .to_string(),
             parameters_schema: json!({
                 "type": "object",
@@ -33,7 +35,7 @@ impl AgentTool for ShowCardTool {
                     "card_id": { "type": "string" },
                     "card_type": {
                         "type": "string",
-                        "enum": ["approval_confirm", "duplicate_alert", "classify_confirm", "print_packet"]
+                        "enum": ["profile_setup", "batch_kickoff", "feishu_auth", "approval_confirm", "duplicate_alert", "classify_confirm", "print_packet"]
                     },
                     "title": { "type": "string" },
                     "payload": { "type": "object" }

@@ -1,4 +1,4 @@
-import { ReceiptText } from "lucide-react";
+import { Check, FileSpreadsheet, ReceiptText, SlidersHorizontal } from "lucide-react";
 import { type LedgerFilter, useWorkbenchStore } from "../lib/useWorkbenchStore";
 import type { InvoiceCategory, InvoiceRow, InvoiceStatus } from "../types/agui";
 
@@ -57,7 +57,15 @@ function matchesFilter(row: InvoiceRow, filter: LedgerFilter): boolean {
 }
 
 export function SourcesPane() {
-  const { invoices, filter, setFilter, selectedInvoiceId, selectInvoice } = useWorkbenchStore();
+  const {
+    invoices,
+    filter,
+    setFilter,
+    selectedInvoiceId,
+    selectInvoice,
+    openInvoiceSheet,
+    updateInvoice,
+  } = useWorkbenchStore();
   const visible = invoices.filter((r) => matchesFilter(r, filter));
   const readyCount = invoices.filter(
     (r) => r.status === "confirmed" || r.status === "submitted",
@@ -94,48 +102,96 @@ export function SourcesPane() {
         </div>
       </div>
 
-      <div className="flex-1 space-y-1 overflow-y-auto p-2.5">
+      <div className="flex-1 space-y-1.5 overflow-y-auto p-2.5">
         {visible.length === 0 && (
           <div className="mt-6 rounded-2xl border border-dashed border-black/[0.08] bg-[#f5f5f7]/60 px-5 py-7 text-center text-[12px] leading-relaxed text-[#6e6e73]">
-            当前筛选条件下暂无票据。点击上方「归集新票据」或在右侧发起核验。
+            当前筛选条件下暂无票据。点击上方「同步并核验票据」或在中间发起核验。
           </div>
         )}
         {visible.map((row) => {
           const meta = STATUS_META[row.status];
           const selected = row.id === selectedInvoiceId;
+          const canQuickConfirm = row.status !== "confirmed" && row.status !== "submitted";
           return (
-            <button
+            <div
               key={row.id}
-              type="button"
-              onClick={() => selectInvoice(row.id)}
-              className={`apple-ease w-full rounded-[14px] border px-3 py-2.5 text-left ${
+              className={`group apple-ease rounded-[14px] border px-3 py-2.5 ${
                 selected
                   ? "border-[#0071e3]/30 bg-[#0071e3]/[0.06]"
                   : "border-transparent bg-transparent hover:bg-black/[0.03]"
               }`}
             >
-              <div className="flex items-center justify-between gap-2">
-                <span className="flex min-w-0 items-center gap-2">
-                  <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${meta.dot}`} />
-                  <span className="truncate text-[12.5px] font-medium text-[#1d1d1f]">
-                    {row.vendor}
+              <button
+                type="button"
+                onClick={() => selectInvoice(row.id)}
+                className="w-full text-left"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="flex min-w-0 items-center gap-2">
+                    <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${meta.dot}`} />
+                    <span className="truncate text-[12.5px] font-medium text-[#1d1d1f]">
+                      {row.vendor}
+                    </span>
                   </span>
-                </span>
-                <span className="apple-num shrink-0 text-[13px] font-semibold text-[#1d1d1f]">
-                  ¥{row.amountYuan}
-                </span>
+                  <span className="apple-num shrink-0 text-[13px] font-semibold text-[#1d1d1f]">
+                    ¥{row.amountYuan}
+                  </span>
+                </div>
+                <p className="mt-1 truncate pl-3.5 text-[11.5px] text-[#6e6e73]">
+                  {row.description}
+                </p>
+                <div className="mt-1.5 flex items-center justify-between pl-3.5 text-[11px]">
+                  <span className="apple-num truncate text-[#86868b]">
+                    {row.serviceDate} · {CATEGORY_LABEL[row.category]}
+                    {row.projectName ? ` · ${row.projectName}` : ""}
+                  </span>
+                  <span
+                    className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium ${meta.badge}`}
+                  >
+                    {meta.label}
+                  </span>
+                </div>
+              </button>
+
+              <div
+                className={`mt-2 flex items-center gap-1.5 pl-3.5 transition-opacity ${
+                  selected ? "opacity-100" : "opacity-0 group-hover:opacity-100"
+                }`}
+              >
+                <button
+                  type="button"
+                  onClick={() => selectInvoice(row.id)}
+                  className="apple-ease inline-flex items-center gap-1 rounded-full border border-black/[0.08] bg-white px-2.5 py-0.5 text-[10.5px] font-medium text-[#1d1d1f] hover:border-[#0071e3]/40 hover:text-[#0071e3]"
+                >
+                  <SlidersHorizontal className="h-2.5 w-2.5" />
+                  编辑归类
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    selectInvoice(row.id);
+                    openInvoiceSheet(row.category);
+                  }}
+                  className="apple-ease inline-flex items-center gap-1 rounded-full border border-black/[0.08] bg-white px-2.5 py-0.5 text-[10.5px] font-medium text-[#1d1d1f] hover:border-[#1d7a36]/40 hover:text-[#1d7a36]"
+                >
+                  <FileSpreadsheet className="h-2.5 w-2.5" />
+                  贴票单
+                </button>
+                {canQuickConfirm && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      selectInvoice(row.id);
+                      void updateInvoice({ id: row.id, status: "confirmed" });
+                    }}
+                    className="apple-ease inline-flex items-center gap-1 rounded-full bg-[#34c759]/12 px-2.5 py-0.5 text-[10.5px] font-medium text-[#1d7a36] hover:bg-[#34c759]/20"
+                  >
+                    <Check className="h-2.5 w-2.5" />
+                    确认报销
+                  </button>
+                )}
               </div>
-              <p className="mt-1 truncate pl-3.5 text-[11.5px] text-[#6e6e73]">{row.description}</p>
-              <div className="mt-1.5 flex items-center justify-between pl-3.5 text-[11px]">
-                <span className="apple-num text-[#86868b]">
-                  {row.serviceDate} · {CATEGORY_LABEL[row.category]}
-                  {row.projectName ? ` · ${row.projectName}` : ""}
-                </span>
-                <span className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${meta.badge}`}>
-                  {meta.label}
-                </span>
-              </div>
-            </button>
+            </div>
           );
         })}
       </div>

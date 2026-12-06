@@ -5,6 +5,7 @@ pub mod file_tools;
 pub mod ingest_tools;
 pub mod ledger_tools;
 pub mod mail_tools;
+pub mod skill_tools;
 
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -21,6 +22,7 @@ use file_tools::{InspectFileTool, RenderPrintPacketTool};
 use ingest_tools::{FetchUrlTool, LedgerUpsertTool};
 use ledger_tools::{DedupCheckTool, LedgerQueryTool, MemorySaveTool};
 use mail_tools::{MailReadTool, MailSearchTool};
+use skill_tools::LoadSkillTool;
 
 /// 注册全套内置 Agent-Native 原子工具（按已启用的外部连接器按需挂载）
 pub fn register_builtin_tools(
@@ -50,19 +52,18 @@ pub fn register_builtin_tools(
         output_dir,
     )));
     registry.register(Arc::new(ShowCardTool));
+    registry.register(Arc::new(LoadSkillTool::new(PathBuf::from("skills"))));
     registry.register(Arc::new(ReadArtifactTool::new(Arc::new(
         ArtifactStore::new("data/artifacts"),
     ))));
 
-    if let Some(src) = mail_source {
-        registry.register(Arc::new(MailSearchTool::new(Arc::clone(&src))));
-        registry.register(Arc::new(MailReadTool::new(src)));
-    }
+    registry.register(Arc::new(MailSearchTool::new_optional(mail_source.clone())));
+    registry.register(Arc::new(MailReadTool::new_optional(mail_source)));
+    registry.register(Arc::new(ApprovalHistorySyncTool::new_optional(
+        Arc::clone(&ledger),
+        approval_provider.clone(),
+    )));
     if let Some(provider) = approval_provider {
-        registry.register(Arc::new(ApprovalHistorySyncTool::new(
-            Arc::clone(&ledger),
-            Arc::clone(&provider),
-        )));
         registry.register(Arc::new(ApprovalSubmitTool::new(ledger, provider)));
     }
 }

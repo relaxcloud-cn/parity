@@ -1,4 +1,6 @@
 use std::collections::BTreeMap;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use async_trait::async_trait;
@@ -9,6 +11,9 @@ use serde_json::{Value, json};
 use crate::error::AgentError;
 use crate::llm::{LlmClient, LlmResponse, Message, Role, TokenUsage};
 use crate::tool::{ToolCall, ToolSpec};
+use crate::vision::{
+    VisionSupport, infer_vision_support, is_vision_rejection_error, serialize_openai_message,
+};
 
 /// 兼容 `OpenAI` / `DeepSeek` / Gemini / Ollama 的统一 LLM 配置
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -22,6 +27,8 @@ pub struct OpenAiConfig {
 pub struct OpenAiCompatibleLlm {
     cfg: OpenAiConfig,
     http: Client,
+    vision_support: VisionSupport,
+    vision_rejected: Arc<AtomicBool>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -242,17 +249,51 @@ fn estimate_messages_tokens(messages: &[Message]) -> u64 {
 
 impl OpenAiCompatibleLlm {
     pub fn new(cfg: OpenAiConfig) -> Self {
+        let vision_support = infer_vision_support(&cfg.model);
         let http = Client::builder()
             .timeout(Duration::from_secs(120))
             .build()
             .unwrap_or_else(|_| Client::new());
-        Self { cfg, http }
+        Self {
+            cfg,
+            http,
+            vision_support,
+            vision_rejected: Arc::new(AtomicBool::new(false)),
+        }
     }
 
-    fn build_request_body(&self, messages: &[Message], tools: &[ToolSpec], stream: bool) -> Value {
+    #[must_use]
+    pub fn with_vision_support(mut self, support: VisionSupport) -> Self {
+        self.vision_support = support;
+        self
+    }
+
+    #[must_use]
+    pub fn effective_vision_support(&self) -> VisionSupport {
+        if self.vision_rejected.load(Ordering::Relaxed) {
+            VisionSupport::Unsupported
+        } else {
+            self.vision_support
+        }
+    }
+
+    fn allow_vision(&self) -> bool {
+        self.effective_vision_support() != VisionSupport::Unsupported
+    }
+
+    fn build_request_body(
+        &self,
+        messages: &[Message],
+        tools: &[ToolSpec],
+        stream: bool,
+        allow_vision: bool,
+    ) -> Value {
         let mut obj = json!({
             "model": self.cfg.model,
-            "messages": messages.iter().map(serialize_message).collect::<Vec<_>>(),
+            "messages": messages
+                .iter()
+                .map(|m| serialize_openai_message(m, allow_vision, &self.cfg.model))
+                .collect::<Vec<_>>(),
             "tools": tools.iter().map(serialize_tool).collect::<Vec<_>>(),
             "stream": stream,
         });
@@ -261,42 +302,58 @@ impl OpenAiCompatibleLlm {
         }
         obj
     }
-}
 
-fn serialize_message(msg: &Message) -> Value {
-    let role = match msg.role {
-        Role::System => "system",
-        Role::User => "user",
-        Role::Assistant => "assistant",
-        Role::Tool => "tool",
-    };
-
-    let mut obj = json!({
-        "role": role,
-        "content": msg.content,
-    });
-
-    if let Some(id) = &msg.tool_call_id {
-        obj["tool_call_id"] = Value::String(id.clone());
-    }
-    if !msg.tool_calls.is_empty() {
-        let calls: Vec<Value> = msg
-            .tool_calls
+    async fn send_with_vision_fallback(
+        &self,
+        messages: &[Message],
+        tools: &[ToolSpec],
+        stream: bool,
+    ) -> Result<reqwest::Response, AgentError> {
+        let url = format!(
+            "{}/chat/completions",
+            self.cfg.api_base.trim_end_matches('/')
+        );
+        let has_images = messages
             .iter()
-            .map(|tc| {
-                json!({
-                    "id": tc.id,
-                    "type": "function",
-                    "function": {
-                        "name": tc.name,
-                        "arguments": tc.arguments.to_string(),
-                    }
-                })
-            })
-            .collect();
-        obj["tool_calls"] = Value::Array(calls);
+            .any(|m| m.role == Role::User && !m.image_paths.is_empty());
+        let allow_vision = self.allow_vision();
+        let body = self.build_request_body(messages, tools, stream, allow_vision);
+        let resp = self
+            .http
+            .post(&url)
+            .bearer_auth(&self.cfg.api_key)
+            .json(&body)
+            .send()
+            .await
+            .map_err(|e| AgentError::Llm(e.to_string()))?;
+
+        if resp.status().is_success() {
+            return Ok(resp);
+        }
+
+        let status = resp.status();
+        let text = resp.text().await.unwrap_or_default();
+        if has_images && allow_vision && is_vision_rejection_error(status.as_u16(), &text) {
+            self.vision_rejected.store(true, Ordering::Relaxed);
+            let fallback_body = self.build_request_body(messages, tools, stream, false);
+            let retry = self
+                .http
+                .post(&url)
+                .bearer_auth(&self.cfg.api_key)
+                .json(&fallback_body)
+                .send()
+                .await
+                .map_err(|e| AgentError::Llm(e.to_string()))?;
+            if retry.status().is_success() {
+                return Ok(retry);
+            }
+            let r_status = retry.status();
+            let r_text = retry.text().await.unwrap_or_default();
+            return Err(AgentError::Llm(format!("http {r_status}: {r_text}")));
+        }
+
+        Err(AgentError::Llm(format!("http {status}: {text}")))
     }
-    obj
 }
 
 fn serialize_tool(spec: &ToolSpec) -> Value {
@@ -317,25 +374,9 @@ impl LlmClient for OpenAiCompatibleLlm {
         messages: &[Message],
         tools: &[ToolSpec],
     ) -> Result<LlmResponse, AgentError> {
-        let url = format!(
-            "{}/chat/completions",
-            self.cfg.api_base.trim_end_matches('/')
-        );
-        let body = self.build_request_body(messages, tools, false);
         let resp = self
-            .http
-            .post(url)
-            .bearer_auth(&self.cfg.api_key)
-            .json(&body)
-            .send()
-            .await
-            .map_err(|e| AgentError::Llm(e.to_string()))?;
-
-        if !resp.status().is_success() {
-            let status = resp.status();
-            let text = resp.text().await.unwrap_or_default();
-            return Err(AgentError::Llm(format!("http {status}: {text}")));
-        }
+            .send_with_vision_fallback(messages, tools, false)
+            .await?;
 
         let parsed: ChatCompletionResponse = resp
             .json()
@@ -396,25 +437,9 @@ impl LlmClient for OpenAiCompatibleLlm {
         tools: &[ToolSpec],
         on_delta: &mut (dyn for<'a> FnMut(&'a str) + Send),
     ) -> Result<LlmResponse, AgentError> {
-        let url = format!(
-            "{}/chat/completions",
-            self.cfg.api_base.trim_end_matches('/')
-        );
-        let body = self.build_request_body(messages, tools, true);
         let mut resp = self
-            .http
-            .post(url)
-            .bearer_auth(&self.cfg.api_key)
-            .json(&body)
-            .send()
-            .await
-            .map_err(|e| AgentError::Llm(e.to_string()))?;
-
-        if !resp.status().is_success() {
-            let status = resp.status();
-            let text = resp.text().await.unwrap_or_default();
-            return Err(AgentError::Llm(format!("http {status}: {text}")));
-        }
+            .send_with_vision_fallback(messages, tools, true)
+            .await?;
 
         let mut acc = StreamAccumulator::default();
         let mut buf = String::new();

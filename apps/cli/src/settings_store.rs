@@ -14,6 +14,8 @@ pub struct DesktopStatus {
     pub has_feishu_mail: bool,
     pub has_feishu_approval: bool,
     pub db_path: String,
+    pub llm_model: String,
+    pub vision_support: String,
 }
 
 #[derive(Debug, Clone, Serialize)]

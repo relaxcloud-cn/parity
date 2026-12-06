@@ -159,6 +159,7 @@ async fn approval_provider_dry_run_never_performs_network_request() {
 
     let inv = Invoice {
         id: uuid::Uuid::new_v4(),
+        batch_id: None,
         source_ref: "local:1".to_string(),
         vendor_kind: InvoiceVendorKind::Didi,
         invoice_number: None,

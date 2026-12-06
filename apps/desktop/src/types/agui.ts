@@ -2,12 +2,14 @@ import type { EventType } from "@ag-ui/core";
 
 export type CardType =
   | "profile_setup"
+  | "batch_kickoff"
+  | "feishu_auth"
   | "duplicate_alert"
   | "classify_confirm"
   | "print_packet"
   | "approval_confirm";
 
-export type NavSection = "workbench" | "print" | "approvals" | "memory" | "usage" | "settings";
+export type NavSection = "batches" | "workbench" | "approvals" | "memory" | "usage" | "settings";
 
 export type CardState = "pending" | "submitting" | "resolved" | "dismissed";
 
@@ -80,6 +82,8 @@ export interface DesktopStatus {
   hasFeishuMail: boolean;
   hasFeishuApproval: boolean;
   dbPath: string;
+  llmModel?: string;
+  visionSupport?: "supported" | "unsupported" | "auto";
 }
 
 export interface AppConfigSummary {
@@ -105,6 +109,22 @@ export interface SessionSummary {
   title: string;
   status: string;
   updatedAt: string;
+  invoiceCount?: number;
+  confirmedCount?: number;
+  submittedCount?: number;
+  totalAmountYuan?: string;
+}
+
+export interface ReimbursedRecord {
+  id: string;
+  source: string;
+  title: string;
+  summary: string;
+  amountYuan: string;
+  status: string;
+  submittedAt: string;
+  invoiceNumber?: string;
+  batchId?: string;
 }
 
 export interface ActiveSessionPayload {
@@ -164,6 +184,7 @@ export interface UsageOverviewPayload {
 
 export interface WorkbenchInitPayload {
   invoices: InvoiceRow[];
+  reimbursedLedger?: ReimbursedRecord[];
   status: DesktopStatus;
   config?: AppConfigSummary;
   memories?: MemoryEntry[];
@@ -172,8 +193,16 @@ export interface WorkbenchInitPayload {
   sessions?: SessionSummary[];
 }
 
+export interface UploadedAttachment {
+  path: string;
+  filename: string;
+  isImage: boolean;
+  url: string;
+  sizeBytes?: number;
+}
+
 export type TimelineItem =
-  | { kind: "user"; id: string; text: string }
+  | { kind: "user"; id: string; text: string; attachments?: UploadedAttachment[] }
   | { kind: "assistant"; id: string; text: string; streaming?: boolean }
   | { kind: "tool"; id: string; toolName: string; done: boolean }
   | { kind: "card"; id: string; card: AgUiCard; state: CardState; resolutionLabel?: string };

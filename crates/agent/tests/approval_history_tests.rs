@@ -42,6 +42,7 @@ impl ApprovalProvider for FakeApprovalProvider {
 fn sample_duplicate_invoice() -> Invoice {
     Invoice {
         id: Uuid::new_v4(),
+        batch_id: None,
         source_ref: "local".to_string(),
         vendor_kind: InvoiceVendorKind::Railway12306,
         invoice_number: Some("26119121164000191104".to_string()),

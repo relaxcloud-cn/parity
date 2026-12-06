@@ -284,3 +284,95 @@ async fn external_write_blocked_without_token_and_single_use_after_card_confirm(
     assert!(matches!(completed, RunStatus::Completed { .. }));
     assert_eq!(submitted_count.load(Ordering::SeqCst), 1);
 }
+
+struct FailingAuthMailSource;
+
+#[async_trait]
+impl invoice_core::model::InvoiceSource for FailingAuthMailSource {
+    fn name(&self) -> &'static str {
+        "feishu_mail"
+    }
+
+    async fn search_messages(
+        &self,
+        _query: &invoice_core::model::MailSearchQuery,
+    ) -> anyhow::Result<Vec<invoice_core::model::MailSummary>> {
+        Err(anyhow::anyhow!(
+            "feishu api error (code 20064): token invalid or expired"
+        ))
+    }
+
+    async fn read_message(
+        &self,
+        _message_id: &str,
+    ) -> anyhow::Result<invoice_core::model::MailDetail> {
+        Err(anyhow::anyhow!(
+            "feishu api error (code 20064): token invalid or expired"
+        ))
+    }
+}
+
+#[tokio::test]
+async fn mail_search_auth_error_emits_feishu_auth_card_and_resumes_after_qr() {
+    let llm = Arc::new(ScriptedLlm::from_steps(vec![
+        Box::new(|_| LlmResponse {
+            usage: None,
+            content: None,
+            tool_calls: vec![ToolCall {
+                id: "call_mail_1".to_string(),
+                name: "mail_search".to_string(),
+                arguments: json!({ "folder": "invoice" }),
+            }],
+        }),
+        Box::new(|messages| {
+            let last = &messages.last().unwrap().content;
+            assert!(last.contains("feishu_authorized"));
+            assert!(last.contains("next_step"));
+            LlmResponse {
+                usage: None,
+                content: Some("授权已生效，已重新同步邮箱。".to_string()),
+                tool_calls: vec![],
+            }
+        }),
+    ]));
+
+    let mut registry = ToolRegistry::new();
+    registry.register(Arc::new(
+        invoice_agent::tools::mail_tools::MailSearchTool::new(Arc::new(FailingAuthMailSource)),
+    ));
+
+    let runtime = AgentRuntime::new(llm, registry);
+    let sink = VecEventSink::new();
+    let mut session = AgentSession::new("You are an invoice agent.", 8);
+
+    let suspended = runtime
+        .start_turn(&mut session, "同步飞书邮箱发票", &sink)
+        .await
+        .unwrap();
+    let card = match suspended {
+        RunStatus::Suspended { pending_card } => pending_card,
+        other => panic!("expected Suspended with FeishuAuth card, got {other:?}"),
+    };
+    assert_eq!(card.card_type, CardType::FeishuAuth);
+    assert_eq!(card.payload["errorCode"], json!("20064"));
+    assert_eq!(card.payload["failedTool"], json!("mail_search"));
+
+    let completed = runtime
+        .resume_with_card_action(
+            &mut session,
+            CardAction {
+                card_id: card.card_id,
+                action: "feishu_authorized".to_string(),
+                payload: json!({ "authorized": true }),
+            },
+            &sink,
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        completed,
+        RunStatus::Completed {
+            final_message: "授权已生效，已重新同步邮箱。".to_string()
+        }
+    );
+}

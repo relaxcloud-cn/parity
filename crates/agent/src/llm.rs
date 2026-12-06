@@ -18,6 +18,8 @@ pub struct Message {
     pub role: Role,
     pub content: String,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub image_paths: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tool_calls: Vec<ToolCall>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tool_call_id: Option<String>,
@@ -28,6 +30,7 @@ impl Message {
         Self {
             role: Role::System,
             content: content.into(),
+            image_paths: Vec::new(),
             tool_calls: Vec::new(),
             tool_call_id: None,
         }
@@ -37,6 +40,17 @@ impl Message {
         Self {
             role: Role::User,
             content: content.into(),
+            image_paths: Vec::new(),
+            tool_calls: Vec::new(),
+            tool_call_id: None,
+        }
+    }
+
+    pub fn user_with_images(content: impl Into<String>, image_paths: Vec<String>) -> Self {
+        Self {
+            role: Role::User,
+            content: content.into(),
+            image_paths,
             tool_calls: Vec::new(),
             tool_call_id: None,
         }
@@ -46,6 +60,7 @@ impl Message {
         Self {
             role: Role::Assistant,
             content: content.into(),
+            image_paths: Vec::new(),
             tool_calls,
             tool_call_id: None,
         }
@@ -55,6 +70,7 @@ impl Message {
         Self {
             role: Role::Tool,
             content: content.into(),
+            image_paths: Vec::new(),
             tool_calls: Vec::new(),
             tool_call_id: Some(tool_call_id.into()),
         }

@@ -26,6 +26,7 @@ fn company_cfg() -> CompanyConfig {
 fn sample_didi_invoice() -> Invoice {
     Invoice {
         id: Uuid::new_v4(),
+        batch_id: None,
         source_ref: "mail:didi-01".to_string(),
         vendor_kind: InvoiceVendorKind::Didi,
         invoice_number: Some("26112000000055555555".to_string()),
@@ -176,4 +177,66 @@ fn exact_yuan_and_chinese_capital_formatting_handles_financial_edges() {
     assert_eq!(to_chinese_capital(10_005).unwrap(), "壹佰元零伍分");
     assert_eq!(to_chinese_capital(1_000_000).unwrap(), "壹万元整");
     assert!(to_chinese_capital(-1).is_err());
+}
+
+#[test]
+fn ledger_isolates_batch_invoices_while_sharing_submitted_reimbursements() {
+    let ledger = Ledger::open_in_memory().unwrap();
+    let now = Utc::now();
+
+    let mut a_pending = sample_didi_invoice();
+    a_pending.batch_id = Some("batch_a".to_string());
+    a_pending.status = InvoiceStatus::Pending;
+
+    let mut a_submitted = sample_didi_invoice();
+    a_submitted.batch_id = Some("batch_a".to_string());
+    a_submitted.status = InvoiceStatus::Submitted;
+    a_submitted.invoice_number = Some("26112000000066666666".to_string());
+
+    let mut b_pending = sample_didi_invoice();
+    b_pending.batch_id = Some("batch_b".to_string());
+    b_pending.status = InvoiceStatus::Pending;
+    b_pending.invoice_number = Some("26112000000077777777".to_string());
+
+    ledger.upsert_invoice(&a_pending, now).unwrap();
+    ledger.upsert_invoice(&a_submitted, now).unwrap();
+    ledger.upsert_invoice(&b_pending, now).unwrap();
+
+    let batch_a = ledger.list_invoices_by_batch("batch_a", None).unwrap();
+    assert_eq!(batch_a.len(), 2);
+    assert!(batch_a.iter().any(|i| i.id == a_pending.id));
+    assert!(batch_a.iter().any(|i| i.id == a_submitted.id));
+
+    let batch_b = ledger.list_invoices_by_batch("batch_b", None).unwrap();
+    assert_eq!(batch_b.len(), 1);
+    assert_eq!(batch_b[0].id, b_pending.id);
+
+    let shared_reimbursed = ledger
+        .list_invoices(Some(InvoiceStatus::Submitted))
+        .unwrap();
+    assert_eq!(shared_reimbursed.len(), 1);
+    assert_eq!(shared_reimbursed[0].id, a_submitted.id);
+
+    // 删除 batch_a：清除未报销草稿，保留已报销票据在共享台账中
+    let rec = invoice_core::db::WorkbenchSessionRecord {
+        thread_id: "batch_a".to_string(),
+        title: "测试批次 A".to_string(),
+        status: "active".to_string(),
+        agent_session_json: "{}".to_string(),
+        timeline_json: "[]".to_string(),
+        created_at: now,
+        updated_at: now,
+    };
+    ledger.upsert_workbench_session(&rec).unwrap();
+    assert!(ledger.delete_workbench_session("batch_a").unwrap());
+    assert!(ledger.get_workbench_session("batch_a").unwrap().is_none());
+    assert!(ledger.get_invoice(a_pending.id).unwrap().is_none());
+    assert!(ledger.get_invoice(a_submitted.id).unwrap().is_some());
+    assert_eq!(
+        ledger
+            .list_invoices(Some(InvoiceStatus::Submitted))
+            .unwrap()
+            .len(),
+        1
+    );
 }

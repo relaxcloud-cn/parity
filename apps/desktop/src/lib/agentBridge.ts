@@ -2,6 +2,10 @@ import type {
   ActiveSessionPayload,
   AgUiEvent,
   CardAction,
+  InvoiceCategory,
+  InvoiceRow,
+  InvoiceStatus,
+  UploadedAttachment,
   UsageOverviewPayload,
   WorkbenchInitPayload,
 } from "../types/agui";
@@ -58,6 +62,37 @@ export async function selectBackendSession(threadId: string): Promise<ActiveSess
   });
   if (!res.ok) return null;
   return (await res.json()) as ActiveSessionPayload;
+}
+
+export async function renameBackendSession(threadId: string, title: string): Promise<boolean> {
+  if (!httpBackendConnected) return false;
+  const res = await fetch("/api/sessions/rename", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ threadId, title }),
+  });
+  return res.ok;
+}
+
+export interface DeleteSessionResponse {
+  ok: boolean;
+  sessions: import("../types/agui").SessionSummary[];
+  reimbursedLedger: import("../types/agui").ReimbursedRecord[];
+  invoices: import("../types/agui").InvoiceRow[];
+  activeSession: ActiveSessionPayload;
+}
+
+export async function deleteBackendSession(
+  threadId: string,
+): Promise<DeleteSessionResponse | null> {
+  if (!httpBackendConnected) return null;
+  const res = await fetch("/api/sessions/delete", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ threadId }),
+  });
+  if (!res.ok) return null;
+  return (await res.json()) as DeleteSessionResponse;
 }
 
 export async function fetchUsageOverview(): Promise<UsageOverviewPayload | null> {
@@ -152,6 +187,7 @@ async function consumeSseStream(
 export async function runAgentTurn(
   prompt: string,
   onEvent: (event: AgUiEvent) => void,
+  attachments: UploadedAttachment[] = [],
 ): Promise<void> {
   if (isTauriRuntime()) {
     const { Channel, invoke } = await import("@tauri-apps/api/core");
@@ -161,7 +197,7 @@ export async function runAgentTurn(
     return;
   }
   if (httpBackendConnected) {
-    await consumeSseStream("/api/turn", { prompt }, onEvent);
+    await consumeSseStream("/api/turn", { prompt, attachments }, onEvent);
     return;
   }
 
@@ -188,5 +224,64 @@ export async function sendCardAction(
 
   for (const ev of buildFollowupDemoEvents(action)) {
     onEvent(ev);
+  }
+}
+
+export interface InvoiceUpdatePatch {
+  id: string;
+  category?: InvoiceCategory;
+  status?: InvoiceStatus;
+  projectName?: string;
+  description?: string;
+  vendor?: string;
+}
+
+export interface PrintAttachmentPage {
+  id: string;
+  invoiceId: string;
+  vendor: string;
+  serviceDate: string;
+  amountYuan: string;
+  docRole: "invoice" | "itinerary" | string;
+  docLabel: string;
+  pageNumber: number;
+  totalPages: number;
+  kind: "image" | "ofd_fallback" | string;
+  imageUrl?: string;
+  originalUrl: string;
+  filename: string;
+}
+
+export async function fetchInvoicePrintPages(ids: string[]): Promise<PrintAttachmentPage[]> {
+  if (!httpBackendConnected || ids.length === 0) return [];
+  try {
+    const res = await fetch("/api/invoices/print-pages", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ids }),
+    });
+    if (!res.ok) return [];
+    const data = (await res.json()) as { pages?: PrintAttachmentPage[] };
+    return Array.isArray(data.pages) ? data.pages : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function updateInvoiceDetails(
+  patch: InvoiceUpdatePatch,
+): Promise<InvoiceRow[] | null> {
+  if (!httpBackendConnected) return null;
+  try {
+    const res = await fetch("/api/invoices/update", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(patch),
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { invoices?: InvoiceRow[] };
+    return Array.isArray(data.invoices) ? data.invoices : null;
+  } catch {
+    return null;
   }
 }

@@ -193,6 +193,7 @@ fn build_invoice_from_fields(
 
     let mut invoice = Invoice {
         id: Uuid::new_v4(),
+        batch_id: None,
         source_ref,
         vendor_kind,
         invoice_number: fields.invoice_number,

@@ -166,27 +166,9 @@ impl AgentTool for RenderPrintPacketTool {
         &self,
         _tool_call_id: &str,
         args: Value,
-        _ctx: &ToolContext,
+        ctx: &ToolContext,
     ) -> Result<ToolOutcome, AgentError> {
-        let out_dir = match args.get("output_dir").and_then(Value::as_str) {
-            Some(raw) if !raw.trim().is_empty() => {
-                let p = PathBuf::from(raw.trim());
-                if p.components()
-                    .any(|c| matches!(c, std::path::Component::ParentDir))
-                {
-                    return Err(AgentError::ToolExecution {
-                        tool: "render_print_packet".to_string(),
-                        message: "output_dir must not contain '..'".to_string(),
-                    });
-                }
-                if p.is_absolute() || p.starts_with(&self.default_output_dir) {
-                    p
-                } else {
-                    self.default_output_dir.join(p)
-                }
-            }
-            _ => self.default_output_dir.clone(),
-        };
+        let out_dir = resolve_packet_output_dir(&args, &self.default_output_dir)?;
         let report_date = args
             .get("report_date")
             .and_then(Value::as_str)
@@ -197,12 +179,14 @@ impl AgentTool for RenderPrintPacketTool {
                 tool: "render_print_packet".to_string(),
                 message: "ledger lock poisoned".to_string(),
             })?;
-            guard
-                .list_invoices(Some(InvoiceStatus::Confirmed))
-                .map_err(|e| AgentError::ToolExecution {
-                    tool: "render_print_packet".to_string(),
-                    message: e.to_string(),
-                })?
+            let res = match ctx.batch_id() {
+                Some(bid) => guard.list_invoices_by_batch(bid, Some(InvoiceStatus::Confirmed)),
+                None => guard.list_invoices(Some(InvoiceStatus::Confirmed)),
+            };
+            res.map_err(|e| AgentError::ToolExecution {
+                tool: "render_print_packet".to_string(),
+                message: e.to_string(),
+            })?
         };
 
         std::fs::create_dir_all(&out_dir).map_err(|e| AgentError::ToolExecution {
@@ -254,5 +238,27 @@ impl AgentTool for RenderPrintPacketTool {
             "xlsx_path": xlsx_path,
             "zip_path": zip_path,
         })))
+    }
+}
+
+fn resolve_packet_output_dir(args: &Value, default_dir: &Path) -> Result<PathBuf, AgentError> {
+    match args.get("output_dir").and_then(Value::as_str) {
+        Some(raw) if !raw.trim().is_empty() => {
+            let p = PathBuf::from(raw.trim());
+            if p.components()
+                .any(|c| matches!(c, std::path::Component::ParentDir))
+            {
+                return Err(AgentError::ToolExecution {
+                    tool: "render_print_packet".to_string(),
+                    message: "output_dir must not contain '..'".to_string(),
+                });
+            }
+            if p.is_absolute() || p.starts_with(default_dir) {
+                Ok(p)
+            } else {
+                Ok(default_dir.join(p))
+            }
+        }
+        _ => Ok(default_dir.to_path_buf()),
     }
 }

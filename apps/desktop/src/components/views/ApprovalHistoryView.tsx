@@ -6,6 +6,8 @@ import { CardRenderer } from "../CardRenderer";
 export function ApprovalHistoryView() {
   const {
     invoices,
+    reimbursedLedger,
+    activeSessionTitle,
     desktopStatus,
     timeline,
     running,
@@ -18,7 +20,9 @@ export function ApprovalHistoryView() {
   const [previewRequested, setPreviewRequested] = useState(false);
 
   const readyToSubmit = invoices.filter((i) => i.status === "confirmed");
-  const submitted = invoices.filter((i) => i.status === "submitted");
+  const localSubmittedIds = new Set(
+    invoices.filter((i) => i.status === "submitted").map((i) => i.id),
+  );
 
   const approvalCards = timeline.filter(
     (item) => item.kind === "card" && item.card.card_type === "approval_confirm",
@@ -44,7 +48,7 @@ export function ApprovalHistoryView() {
                 : "text-[#6e6e73] hover:text-[#1d1d1f]"
             }`}
           >
-            待提交报销单（{readyToSubmit.length}）
+            本批次待提交（{readyToSubmit.length}）
           </button>
           <button
             type="button"
@@ -55,7 +59,7 @@ export function ApprovalHistoryView() {
                 : "text-[#6e6e73] hover:text-[#1d1d1f]"
             }`}
           >
-            历史已报销台账（{submitted.length}）
+            历史已报销台账 · 共享（{reimbursedLedger.length}）
           </button>
         </div>
 
@@ -120,9 +124,11 @@ export function ApprovalHistoryView() {
             {readyToSubmit.length === 0 ? (
               <div className="mx-auto mt-12 max-w-md rounded-2xl border border-dashed border-black/[0.08] bg-[#f5f5f7]/60 p-8 text-center text-[12.5px] text-[#6e6e73]">
                 <Clock className="mx-auto h-6 w-6 text-[#aeaeb2]" />
-                <p className="mt-2.5 font-semibold text-[#1d1d1f]">暂无待提交的可报销单据</p>
+                <p className="mt-2.5 font-semibold text-[#1d1d1f]">
+                  「{activeSessionTitle}」暂无待提交的可报销单据
+                </p>
                 <p className="mt-1 text-[12px] text-[#86868b]">
-                  在「报销工作台」完成合规核验与归类后，票据将自动汇总至此队列。
+                  在当前批次的工作台完成合规核验与归类后，可报销票据将汇总至此队列。
                 </p>
               </div>
             ) : (
@@ -156,44 +162,50 @@ export function ApprovalHistoryView() {
               </div>
             )}
           </>
-        ) : submitted.length === 0 ? (
+        ) : reimbursedLedger.length === 0 ? (
           <div className="mx-auto mt-12 max-w-md rounded-2xl border border-dashed border-black/[0.08] bg-[#f5f5f7]/60 p-8 text-center text-[12.5px] text-[#6e6e73]">
             <CheckCircle2 className="mx-auto h-6 w-6 text-[#aeaeb2]" />
-            <p className="mt-2.5 font-semibold text-[#1d1d1f]">历史已报销台账</p>
+            <p className="mt-2.5 font-semibold text-[#1d1d1f]">历史已报销台账（跨批次共享）</p>
             <p className="mt-1 text-[12px] leading-relaxed text-[#86868b]">
-              集中展示审批中、已通过或手动标记已报销的历史记录，自动写入防重底库，防止跨期重复报销。
+              仅汇总所有批次已提交审批、手动标记已报销或从企业审批同步的历史记录，用于跨批次与跨期补开发票的防重核验；未报销票据仅在各自批次内可见。
             </p>
           </div>
         ) : (
           <div className="divide-y divide-black/[0.05] rounded-2xl border border-black/[0.06] bg-white">
-            {submitted.map((row) => (
+            {reimbursedLedger.map((row) => (
               <div
                 key={row.id}
                 className="flex items-center justify-between gap-4 px-4 py-3.5 text-[12.5px]"
               >
                 <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="font-medium text-[#1d1d1f]">{row.vendor}</span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-medium text-[#1d1d1f]">{row.title}</span>
                     <span className="rounded-full bg-[#34c759]/12 px-2 py-0.5 text-[10.5px] font-medium text-[#1d7a36]">
-                      已报销
+                      {row.status === "PENDING" ? "审批中" : "已报销"}
+                    </span>
+                    <span className="rounded-full bg-black/[0.05] px-2 py-0.5 text-[10.5px] text-[#6e6e73]">
+                      {row.source === "feishu" ? "企业审批" : "已入台账"}
                     </span>
                   </div>
                   <div className="mt-0.5 truncate text-[11.5px] text-[#86868b]">
-                    {row.serviceDate} · {row.description}
+                    {row.submittedAt} · {row.summary}
+                    {row.invoiceNumber ? ` · 票号 ${row.invoiceNumber}` : ""}
                   </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-3">
                   <span className="apple-num text-[14px] font-semibold text-[#6e6e73]">
                     ¥{row.amountYuan}
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => void updateInvoiceStatus([row.id], "confirmed")}
-                    className="apple-ease inline-flex items-center gap-1 rounded-full border border-black/[0.09] bg-[#f5f5f7] px-3 py-1 text-[11.5px] font-medium text-[#6e6e73] hover:bg-black/[0.07] hover:text-[#1d1d1f] active:scale-[0.98]"
-                  >
-                    <RotateCcw className="h-3 w-3" />
-                    移回待提交
-                  </button>
+                  {localSubmittedIds.has(row.id) && (
+                    <button
+                      type="button"
+                      onClick={() => void updateInvoiceStatus([row.id], "confirmed")}
+                      className="apple-ease inline-flex items-center gap-1 rounded-full border border-black/[0.09] bg-[#f5f5f7] px-3 py-1 text-[11.5px] font-medium text-[#6e6e73] hover:bg-black/[0.07] hover:text-[#1d1d1f] active:scale-[0.98]"
+                    >
+                      <RotateCcw className="h-3 w-3" />
+                      移回待提交
+                    </button>
+                  )}
                 </div>
               </div>
             ))}

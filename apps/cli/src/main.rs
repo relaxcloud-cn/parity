@@ -1,9 +1,14 @@
 mod feishu_cli;
 mod settings_api;
 mod settings_store;
+mod web_batch;
+mod web_invoices;
+mod web_kickoff;
+mod web_print;
 mod web_server;
 mod web_session;
 mod web_stream;
+mod web_uploads;
 mod web_usage;
 
 use std::collections::HashMap;
@@ -16,7 +21,9 @@ use clap::{Parser, Subcommand};
 use invoice_agent::agui::{AgUiEvent, EventSink};
 use invoice_agent::openai::{OpenAiCompatibleLlm, OpenAiConfig};
 use invoice_agent::runtime::{AgentRuntime, AgentSession};
-use invoice_agent::skills::{build_system_prompt, load_all_skills};
+use invoice_agent::skills::{
+    PromptCapabilities, build_progressive_system_prompt_with_caps, discover_skill_catalog,
+};
 use invoice_agent::telemetry::TelemetrySink;
 use invoice_agent::tool::ToolRegistry;
 use invoice_agent::tools::register_builtin_tools;
@@ -150,7 +157,7 @@ async fn run_agent(
         .map_err(|_| anyhow::anyhow!("ledger lock poisoned"))?
         .list_memories()?;
 
-    let active_skills = load_all_skills(skills_dir);
+    let skill_catalog = discover_skill_catalog(skills_dir);
 
     let api_key = env_or_dotenv(dotenv, "OPENAI_API_KEY")
         .context("set OPENAI_API_KEY in .env or environment")?;
@@ -159,11 +166,22 @@ async fn run_agent(
     let model = env_or_dotenv(dotenv, "OPENAI_MODEL").unwrap_or_else(|| "gpt-4o-mini".to_string());
 
     let (mail_src, appr_prov) = build_feishu_connectors(dotenv, &cli.feishu_token, cfg);
-    let llm = Arc::new(OpenAiCompatibleLlm::new(OpenAiConfig {
-        api_base,
-        api_key,
-        model,
-    }));
+    let caps = PromptCapabilities {
+        has_feishu_mail: mail_src.is_some(),
+        has_feishu_approval: appr_prov.is_some(),
+    };
+    let vision_support = invoice_agent::vision::parse_vision_override(
+        env_or_dotenv(dotenv, "OPENAI_SUPPORTS_VISION").as_deref(),
+    )
+    .unwrap_or_else(|| invoice_agent::vision::infer_vision_support(&model));
+    let llm = Arc::new(
+        OpenAiCompatibleLlm::new(OpenAiConfig {
+            api_base,
+            api_key,
+            model,
+        })
+        .with_vision_support(vision_support),
+    );
     let mut registry = ToolRegistry::new();
     register_builtin_tools(&mut registry, ledger, cfg, output_dir, mail_src, appr_prov);
 
@@ -174,7 +192,10 @@ async fn run_agent(
     let runtime = AgentRuntime::new(llm, registry)
         .with_telemetry(Arc::clone(&telemetry))
         .with_artifact_store(Arc::new(ArtifactStore::new("data/artifacts")));
-    let mut session = AgentSession::new(build_system_prompt(&memories, &active_skills), 12);
+    let mut session = AgentSession::new(
+        build_progressive_system_prompt_with_caps(&memories, &skill_catalog, caps),
+        12,
+    );
     let status = runtime
         .start_turn(&mut session, prompt, &StdoutSink)
         .await?;

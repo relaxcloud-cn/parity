@@ -42,15 +42,28 @@ pub enum ToolOutcome {
     SuspendForCard(AgUiCard),
 }
 
-/// 运行时安全上下文：管理经由 AG-UI 确认卡签发的一次性外部写操作令牌
+/// 运行时安全上下文：管理经由 AG-UI 确认卡签发的一次性外部写操作令牌与当前报销批次上下文
 #[derive(Debug, Default, Clone)]
 pub struct ToolContext {
     approval_tokens: Arc<Mutex<HashSet<String>>>,
+    batch_id: Option<String>,
 }
 
 impl ToolContext {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    #[must_use]
+    pub fn with_batch_id(&self, batch_id: impl Into<String>) -> Self {
+        Self {
+            approval_tokens: Arc::clone(&self.approval_tokens),
+            batch_id: Some(batch_id.into()),
+        }
+    }
+
+    pub fn batch_id(&self) -> Option<&str> {
+        self.batch_id.as_deref()
     }
 
     /// 仅当用户在 `ApprovalConfirm` 卡片点击确认后由 Runtime 签发

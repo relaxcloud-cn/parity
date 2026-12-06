@@ -92,6 +92,9 @@ pub struct EntertainmentMeta {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Invoice {
     pub id: Uuid,
+    /// 所属报销批次 ID（对应 `workbench_sessions.thread_id`，按批次隔离导入票据）
+    #[serde(default)]
+    pub batch_id: Option<String>,
     /// 来源标识（如 `feishu_mail:<message_id>` 或 `local_file:<sha256>`）
     pub source_ref: String,
     pub vendor_kind: InvoiceVendorKind,

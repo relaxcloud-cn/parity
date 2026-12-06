@@ -8,6 +8,7 @@ use serde_json::{Value, json};
 
 use crate::error::AgentError;
 use crate::tool::{AgentTool, ToolContext, ToolOutcome, ToolPermission, ToolSpec};
+use crate::tools::mail_tools::{build_feishu_auth_card, is_feishu_auth_error};
 
 /// 本地历史审批知识库只读查询（无外部网络依赖，即使未接入飞书也可作为 Agent 基建使用）
 #[derive(Debug)]
@@ -97,19 +98,29 @@ impl AgentTool for ApprovalHistoryQueryTool {
 /// 可选冷启动 / 增量同步工具：从外部审批系统（如飞书审批）只读拉取历史报销单并落入本地 `SQLite` 底库
 pub struct ApprovalHistorySyncTool {
     ledger: Arc<Mutex<Ledger>>,
-    provider: Arc<dyn ApprovalProvider>,
+    provider: Option<Arc<dyn ApprovalProvider>>,
 }
 
 impl std::fmt::Debug for ApprovalHistorySyncTool {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("ApprovalHistorySyncTool")
-            .field("provider", &self.provider.name())
+            .field("provider", &self.provider.as_ref().map(|p| p.name()))
             .finish_non_exhaustive()
     }
 }
 
 impl ApprovalHistorySyncTool {
     pub fn new(ledger: Arc<Mutex<Ledger>>, provider: Arc<dyn ApprovalProvider>) -> Self {
+        Self {
+            ledger,
+            provider: Some(provider),
+        }
+    }
+
+    pub fn new_optional(
+        ledger: Arc<Mutex<Ledger>>,
+        provider: Option<Arc<dyn ApprovalProvider>>,
+    ) -> Self {
         Self { ledger, provider }
     }
 }
@@ -129,18 +140,39 @@ impl AgentTool for ApprovalHistorySyncTool {
 
     async fn execute(
         &self,
-        _tool_call_id: &str,
+        tool_call_id: &str,
         _args: Value,
         _ctx: &ToolContext,
     ) -> Result<ToolOutcome, AgentError> {
-        let fetched = self
-            .provider
-            .fetch_historical_approvals()
-            .await
-            .map_err(|e| AgentError::ToolExecution {
-                tool: "approval_history_sync".to_string(),
-                message: e.to_string(),
-            })?;
+        let Some(provider) = &self.provider else {
+            return Ok(ToolOutcome::SuspendForCard(build_feishu_auth_card(
+                tool_call_id,
+                "approval_history_sync",
+                "同步历史报销审批",
+                "尚未连接飞书审批服务，请扫码授权并确认审批配置后自动继续同步。",
+                true,
+            )));
+        };
+
+        let fetched = match provider.fetch_historical_approvals().await {
+            Ok(items) => items,
+            Err(err) => {
+                let msg = err.to_string();
+                if is_feishu_auth_error(&msg) {
+                    return Ok(ToolOutcome::SuspendForCard(build_feishu_auth_card(
+                        tool_call_id,
+                        "approval_history_sync",
+                        "同步历史报销审批",
+                        &msg,
+                        false,
+                    )));
+                }
+                return Err(AgentError::ToolExecution {
+                    tool: "approval_history_sync".to_string(),
+                    message: msg,
+                });
+            }
+        };
 
         let now = Utc::now();
         let mut approved_count = 0usize;
@@ -168,7 +200,7 @@ impl AgentTool for ApprovalHistorySyncTool {
                     sample_titles.push(item.title.clone());
                 }
             }
-            let cursor_key = format!("approval_history:{}", self.provider.name());
+            let cursor_key = format!("approval_history:{}", provider.name());
             guard
                 .set_sync_cursor(&cursor_key, &now.to_rfc3339(), now)
                 .map_err(|e| AgentError::ToolExecution {
@@ -178,7 +210,7 @@ impl AgentTool for ApprovalHistorySyncTool {
         }
 
         Ok(ToolOutcome::Completed(json!({
-            "provider": self.provider.name(),
+            "provider": provider.name(),
             "synced_count": fetched.len(),
             "approved_count": approved_count,
             "pending_count": pending_count,

@@ -24,6 +24,7 @@ pub struct Ledger {
 const SCHEMA_SQL: &str = r"
 CREATE TABLE IF NOT EXISTS invoices (
     id TEXT PRIMARY KEY,
+    batch_id TEXT,
     source_ref TEXT NOT NULL,
     invoice_number TEXT,
     business_fingerprint TEXT NOT NULL,
@@ -110,6 +111,7 @@ impl Ledger {
 
     fn from_connection(conn: Connection) -> Result<Self, CoreError> {
         conn.execute_batch(SCHEMA_SQL)?;
+        ensure_invoices_batch_column(&conn)?;
         Ok(Self { conn })
     }
 
@@ -118,10 +120,11 @@ impl Ledger {
         let status = serde_json::to_string(&invoice.status)?;
         self.conn.execute(
             "INSERT INTO invoices (
-                id, source_ref, invoice_number, business_fingerprint,
+                id, batch_id, source_ref, invoice_number, business_fingerprint,
                 status, amount_cents, payload_json, created_at, updated_at
-             ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
+             ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
              ON CONFLICT(id) DO UPDATE SET
+                batch_id = COALESCE(excluded.batch_id, invoices.batch_id),
                 invoice_number = excluded.invoice_number,
                 business_fingerprint = excluded.business_fingerprint,
                 status = excluded.status,
@@ -130,6 +133,7 @@ impl Ledger {
                 updated_at = excluded.updated_at",
             params![
                 invoice.id.to_string(),
+                invoice.batch_id,
                 invoice.source_ref,
                 invoice.invoice_number,
                 invoice.business_fingerprint,
@@ -182,6 +186,62 @@ impl Ledger {
         Ok(results)
     }
 
+    pub fn list_invoices_by_batch(
+        &self,
+        batch_id: &str,
+        status_filter: Option<InvoiceStatus>,
+    ) -> Result<Vec<Invoice>, CoreError> {
+        let mut results = Vec::new();
+        if let Some(status) = status_filter {
+            let status_json = serde_json::to_string(&status)?;
+            let mut stmt = self.conn.prepare(
+                "SELECT payload_json FROM invoices
+                 WHERE batch_id = ?1 AND status = ?2
+                 ORDER BY created_at ASC",
+            )?;
+            let rows = stmt.query_map(params![batch_id, status_json], |row| {
+                row.get::<_, String>(0)
+            })?;
+            for row in rows {
+                results.push(serde_json::from_str(&row?)?);
+            }
+        } else {
+            let mut stmt = self.conn.prepare(
+                "SELECT payload_json FROM invoices
+                 WHERE batch_id = ?1
+                 ORDER BY created_at ASC",
+            )?;
+            let rows = stmt.query_map(params![batch_id], |row| row.get::<_, String>(0))?;
+            for row in rows {
+                results.push(serde_json::from_str(&row?)?);
+            }
+        }
+        Ok(results)
+    }
+
+    /// 将历史存量未绑定批次的票据归属到指定批次（平滑升级旧数据库）
+    pub fn assign_orphan_invoices_to_batch(&self, batch_id: &str) -> Result<usize, CoreError> {
+        let mut stmt = self
+            .conn
+            .prepare("SELECT id, payload_json FROM invoices WHERE batch_id IS NULL")?;
+        let rows: Vec<(String, String)> = stmt
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
+            .collect::<Result<_, _>>()?;
+        let mut updated = 0usize;
+        for (id, raw) in rows {
+            if let Ok(mut inv) = serde_json::from_str::<Invoice>(&raw) {
+                inv.batch_id = Some(batch_id.to_string());
+                let next_json = serde_json::to_string(&inv)?;
+                self.conn.execute(
+                    "UPDATE invoices SET batch_id = ?1, payload_json = ?2 WHERE id = ?3",
+                    params![batch_id, next_json, id],
+                )?;
+                updated += 1;
+            }
+        }
+        Ok(updated)
+    }
+
     pub fn upsert_historical_approval(
         &self,
         approval: &HistoricalApproval,
@@ -221,4 +281,19 @@ impl Ledger {
         }
         Ok(results)
     }
+}
+
+fn ensure_invoices_batch_column(conn: &Connection) -> Result<(), CoreError> {
+    let mut stmt = conn.prepare("PRAGMA table_info(invoices)")?;
+    let cols: Vec<String> = stmt
+        .query_map([], |row| row.get::<_, String>(1))?
+        .collect::<Result<_, _>>()?;
+    if !cols.iter().any(|c| c == "batch_id") {
+        conn.execute("ALTER TABLE invoices ADD COLUMN batch_id TEXT", [])?;
+    }
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_invoices_batch ON invoices(batch_id)",
+        [],
+    )?;
+    Ok(())
 }

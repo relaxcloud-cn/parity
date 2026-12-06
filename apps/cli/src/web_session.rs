@@ -396,7 +396,12 @@ pub fn resolve_artifact_path(rel_path: &str) -> Option<(PathBuf, &'static str)> 
     {
         return None;
     }
-    if !(rel_path.starts_with("data/print_packets/") || rel_path.starts_with("output/")) {
+    if !(rel_path.starts_with("data/print_packets/")
+        || rel_path.starts_with("output/")
+        || rel_path.starts_with("data/uploads/")
+        || rel_path.starts_with("data/attachments/")
+        || rel_path.starts_with("data/preview_cache/"))
+    {
         return None;
     }
     if !clean.is_file() {
@@ -409,6 +414,11 @@ pub fn resolve_artifact_path(rel_path: &str) -> Option<(PathBuf, &'static str)> 
         }
         Some(ext) if ext.eq_ignore_ascii_case("zip") => "application/zip",
         Some(ext) if ext.eq_ignore_ascii_case("pdf") => "application/pdf",
+        Some(ext) if ext.eq_ignore_ascii_case("png") => "image/png",
+        Some(ext) if ext.eq_ignore_ascii_case("jpg") || ext.eq_ignore_ascii_case("jpeg") => {
+            "image/jpeg"
+        }
+        Some(ext) if ext.eq_ignore_ascii_case("webp") => "image/webp",
         _ => "application/octet-stream",
     };
     Some((clean.to_path_buf(), mime))
