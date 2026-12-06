@@ -78,14 +78,14 @@ export function ModelCombobox({
         type="button"
         disabled={disabled || busy || models.length === 0}
         onClick={() => setOpen((v) => !v)}
-        className="apple-ease flex w-full items-center justify-between gap-2 rounded-xl border border-black/[0.1] bg-white px-3 py-1.5 text-left text-[12px] font-medium text-[#1d1d1f] shadow-[0_1px_2px_rgba(0,0,0,0.03)] hover:border-[#0071e3]/50 disabled:opacity-50"
+        className="transition-colors flex w-full items-center justify-between gap-2 rounded-xl border border-border bg-card px-3 py-1.5 text-left text-[12px] font-medium text-primary shadow-[0_1px_2px_rgba(0,0,0,0.03)] hover:border-accent disabled:opacity-50"
       >
         <span className="truncate">{value || placeholder}</span>
         {busy ? (
-          <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-[#0071e3]" />
+          <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-accent" />
         ) : (
           <ChevronDown
-            className={`h-3.5 w-3.5 shrink-0 text-[#86868b] transition-transform ${
+            className={`h-3.5 w-3.5 shrink-0 text-secondary transition-transform ${
               open ? "rotate-180" : ""
             }`}
           />
@@ -93,9 +93,9 @@ export function ModelCombobox({
       </button>
 
       {open && (
-        <div className="apple-enter absolute right-0 left-0 z-40 mt-1.5 overflow-hidden rounded-2xl border border-black/[0.1] bg-white shadow-[0_12px_36px_rgba(0,0,0,0.14)]">
-          <div className="flex items-center gap-2 border-b border-black/[0.06] bg-[#fbfbfd] px-3 py-2">
-            <Search className="h-3.5 w-3.5 shrink-0 text-[#86868b]" />
+        <div className="absolute right-0 left-0 z-40 mt-1.5 overflow-hidden rounded-2xl border border-border bg-card shadow-[0_12px_36px_rgba(0,0,0,0.14)]">
+          <div className="flex items-center gap-2 border-b border-border bg-muted px-3 py-2">
+            <Search className="h-3.5 w-3.5 shrink-0 text-secondary" />
             <input
               ref={searchRef}
               value={query}
@@ -105,12 +105,12 @@ export function ModelCombobox({
               }}
               onKeyDown={handleKeyDown}
               placeholder={`搜索 ${models.length} 个模型（支持 ↑↓ 回车切换）…`}
-              className="w-full bg-transparent text-[12px] text-[#1d1d1f] outline-none placeholder:text-[#86868b]"
+              className="w-full bg-transparent text-[12px] text-primary outline-none placeholder:text-secondary"
             />
           </div>
           <div className="max-h-[260px] overflow-y-auto p-1">
             {filtered.length === 0 ? (
-              <div className="px-3 py-6 text-center text-[11.5px] text-[#86868b]">
+              <div className="px-3 py-6 text-center text-[11.5px] text-secondary">
                 未找到匹配的模型
               </div>
             ) : (
@@ -124,23 +124,21 @@ export function ModelCombobox({
                     onMouseEnter={() => setHighlightIdx(idx)}
                     onClick={() => commit(m.id)}
                     className={`flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-[12px] ${
-                      isHighlighted ? "bg-[#0071e3]/[0.09] text-[#1d1d1f]" : "text-[#424245]"
+                      isHighlighted ? "bg-accent-muted text-primary" : "text-secondary"
                     }`}
                   >
                     <span className="flex min-w-0 items-center gap-2">
                       <Check
                         className={`h-3.5 w-3.5 shrink-0 ${
-                          isSelected ? "text-[#0071e3] opacity-100" : "opacity-0"
+                          isSelected ? "text-accent opacity-100" : "opacity-0"
                         }`}
                       />
-                      <span
-                        className={`truncate ${isSelected ? "font-semibold text-[#0071e3]" : ""}`}
-                      >
+                      <span className={`truncate ${isSelected ? "font-semibold text-accent" : ""}`}>
                         {m.id}
                       </span>
                     </span>
                     {m.ownedBy && (
-                      <span className="shrink-0 rounded-full bg-black/[0.05] px-2 py-0.5 text-[10px] text-[#86868b]">
+                      <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] text-secondary">
                         {m.ownedBy}
                       </span>
                     )}

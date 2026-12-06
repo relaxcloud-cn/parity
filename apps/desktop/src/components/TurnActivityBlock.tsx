@@ -1,3 +1,7 @@
+import { Badge } from "@astryxdesign/core/Badge";
+import { Card } from "@astryxdesign/core/Card";
+import { HStack, VStack } from "@astryxdesign/core/Stack";
+import { Text } from "@astryxdesign/core/Text";
 import { Check, ChevronDown, ChevronRight, Loader2, Sparkles } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { TOOL_LABELS, type ToolTimelineItem, summarizeBusinessStages } from "../lib/toolDisplay";
@@ -119,92 +123,102 @@ export function TurnActivityBlock({
   const hasDetails = steps.length > 0 || thoughts.length > 0;
 
   return (
-    <div
-      className={`apple-enter rounded-2xl border transition-colors ${
-        active
-          ? "border-[#0071e3]/20 bg-[#f5f9ff]/80"
-          : "border-black/[0.06] bg-[#f5f5f7]/70 hover:bg-[#f5f5f7]"
-      }`}
-    >
+    <Card padding={0} variant={active ? "blue" : "muted"}>
       <button
         type="button"
         onClick={() => {
           setUserToggled(true);
           setExpanded((v) => !v);
         }}
-        className="flex w-full items-center justify-between gap-2 px-3.5 py-2 text-left text-[12px]"
+        className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left"
       >
-        <span className="flex min-w-0 items-center gap-2">
+        <HStack align="center" gap={2} className="min-w-0">
           {active ? (
-            <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-[#0071e3]" />
+            <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-accent" />
           ) : (
-            <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#0071e3]" />
+            <Sparkles className="h-3.5 w-3.5 shrink-0 text-accent" />
           )}
-          <span className={`truncate font-medium ${active ? "text-[#1d1d1f]" : "text-[#424245]"}`}>
-            {title}
+          <span className="truncate">
+            <Text size="xsm" weight="medium" color={active ? "primary" : "secondary"}>
+              {title}
+            </Text>
           </span>
-        </span>
-        <span className="flex shrink-0 items-center gap-2 text-[11px] text-[#86868b]">
+        </HStack>
+        <HStack align="center" gap={1.5} className="shrink-0">
           {(active || elapsedSec >= 0.1) && (
-            <span className="apple-num">{elapsedSec.toFixed(1)}s</span>
+            <span className="tabular-nums">
+              <Text size="xsm" color="secondary">
+                {elapsedSec.toFixed(1)}s
+              </Text>
+            </span>
           )}
           {hasDetails &&
             (expanded ? (
-              <ChevronDown className="h-3.5 w-3.5" />
+              <ChevronDown className="h-3.5 w-3.5 text-secondary" />
             ) : (
-              <ChevronRight className="h-3.5 w-3.5" />
+              <ChevronRight className="h-3.5 w-3.5 text-secondary" />
             ))}
-        </span>
+        </HStack>
       </button>
 
       {expanded && hasDetails && (
-        <div className="space-y-2.5 border-t border-black/[0.05] px-3.5 py-2.5">
-          {steps.length > 0 && (
-            <ol className="space-y-1.5 border-l border-black/[0.09] pl-3">
-              {steps.map((step) => (
-                <li
-                  key={step.id}
-                  className="flex items-center justify-between gap-3 text-[11.5px] leading-snug"
-                >
-                  <span className="flex min-w-0 items-center gap-1.5">
-                    {step.done ? (
-                      <Check className="h-3 w-3 shrink-0 text-[#34c759]" />
-                    ) : (
-                      <Loader2 className="h-3 w-3 shrink-0 animate-spin text-[#0071e3]" />
-                    )}
-                    <span className="font-medium text-[#1d1d1f]">{step.label}</span>
-                    {step.count > 1 && (
-                      <span className="rounded-full bg-black/[0.05] px-1.5 py-0.2 text-[10.5px] text-[#6e6e73]">
-                        {step.done ? `×${step.count}` : `${step.doneCount}/${step.count}`}
+        <div className="border-t border-border px-3 py-2.5">
+          <VStack gap={2}>
+            {steps.length > 0 && (
+              <ol className="space-y-1.5 border-l border-border pl-3">
+                {steps.map((step) => (
+                  <li key={step.id} className="flex items-center justify-between gap-3">
+                    <HStack align="center" gap={1.5} className="min-w-0">
+                      {step.done ? (
+                        <Check className="h-3 w-3 shrink-0 text-success" />
+                      ) : (
+                        <Loader2 className="h-3 w-3 shrink-0 animate-spin text-accent" />
+                      )}
+                      <Text size="xsm" weight="medium">
+                        {step.label}
+                      </Text>
+                      {step.count > 1 && (
+                        <Badge
+                          variant="neutral"
+                          label={step.done ? `×${step.count}` : `${step.doneCount}/${step.count}`}
+                        />
+                      )}
+                      {step.detail && (
+                        <span className="truncate">
+                          <Text size="xsm" color="secondary">
+                            · {step.detail}
+                          </Text>
+                        </span>
+                      )}
+                    </HStack>
+                    {step.durationSec && (
+                      <span className="shrink-0 tabular-nums">
+                        <Text size="xsm" color="secondary">
+                          {step.durationSec}
+                        </Text>
                       </span>
                     )}
-                    {step.detail && (
-                      <span className="truncate text-[#6e6e73]">· {step.detail}</span>
-                    )}
-                  </span>
-                  {step.durationSec && (
-                    <span className="apple-num shrink-0 text-[10.5px] text-[#86868b]">
-                      {step.durationSec}
-                    </span>
-                  )}
-                </li>
-              ))}
-            </ol>
-          )}
-          {thoughts.length > 0 && (
-            <div className="space-y-2 rounded-xl border border-black/[0.05] bg-white/75 px-3 py-2 text-[11.5px] text-[#424245]">
-              {thoughts.map((text, i) => (
-                <div
-                  key={`${i}_${text.slice(0, 16)}`}
-                  className={i > 0 ? "border-t border-black/[0.05] pt-2" : ""}
-                >
-                  <MarkdownContent content={text} />
-                </div>
-              ))}
-            </div>
-          )}
+                  </li>
+                ))}
+              </ol>
+            )}
+            {thoughts.length > 0 && (
+              <Card padding={2} variant="default">
+                <VStack gap={2}>
+                  {thoughts.map((text, i) => (
+                    <div
+                      key={`${i}_${text.slice(0, 16)}`}
+                      className={i > 0 ? "border-t border-border pt-2" : ""}
+                    >
+                      <MarkdownContent content={text} />
+                    </div>
+                  ))}
+                </VStack>
+              </Card>
+            )}
+          </VStack>
         </div>
       )}
-    </div>
+    </Card>
   );
 }

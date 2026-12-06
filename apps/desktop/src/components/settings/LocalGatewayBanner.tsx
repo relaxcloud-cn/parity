@@ -90,13 +90,13 @@ export function LocalGatewayBanner({
 
   if (!activeGw) {
     return (
-      <div className="mt-3 flex items-center justify-between rounded-2xl border border-dashed border-black/[0.08] bg-[#f5f5f7]/60 px-3.5 py-2.5 text-[11.5px] text-[#6e6e73]">
+      <div className="mt-3 flex items-center justify-between rounded-2xl border border-dashed border-border bg-muted px-3.5 py-2.5 text-[11.5px] text-secondary">
         <span>本机已启动 Magpie / Ollama / LM Studio？可自动识别并一键导入可用模型。</span>
         <button
           type="button"
           disabled={disabled || probing}
           onClick={() => void runDiscover(true)}
-          className="apple-ease inline-flex shrink-0 items-center gap-1 rounded-full border border-black/[0.09] bg-white px-2.5 py-1 text-[11px] font-medium text-[#1d1d1f] hover:bg-[#f5f5f7] disabled:opacity-45"
+          className="transition-colors inline-flex shrink-0 items-center gap-1 rounded-full border border-border bg-card px-2.5 py-1 text-[11px] font-medium text-primary hover:bg-muted disabled:opacity-45"
         >
           {probing ? <Loader2 className="h-3 w-3 animate-spin" /> : <Radar className="h-3 w-3" />}
           检测本机服务
@@ -109,21 +109,21 @@ export function LocalGatewayBanner({
   const displayedModel = isConnectedToGw ? currentModel : "";
 
   return (
-    <div className="mt-3.5 rounded-2xl border border-[#0071e3]/20 bg-[#f4f8ff] p-3.5 text-[12px]">
+    <div className="mt-3.5 rounded-2xl border border-accent bg-accent-muted p-3.5 text-[12px]">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <Sparkles className="h-3.5 w-3.5 text-[#0071e3]" />
-          <span className="font-semibold text-[#1d1d1f]">{activeGw.name}</span>
+          <Sparkles className="h-3.5 w-3.5 text-accent" />
+          <span className="font-semibold text-primary">{activeGw.name}</span>
           {activeGw.version && (
-            <span className="apple-num rounded-full bg-white px-2 py-0.5 text-[10.5px] text-[#6e6e73] ring-1 ring-black/[0.06]">
+            <span className="tabular-nums rounded-full bg-card px-2 py-0.5 text-[10.5px] text-secondary ring-1 ring-black/[0.06]">
               v{activeGw.version}
             </span>
           )}
-          <span className="apple-num rounded-full bg-[#0071e3]/10 px-2 py-0.5 text-[10.5px] font-medium text-[#0071e3]">
+          <span className="tabular-nums rounded-full bg-accent-muted px-2 py-0.5 text-[10.5px] font-medium text-accent">
             {activeGw.models.length} 个模型
           </span>
           {isConnectedToGw && (
-            <span className="rounded-full bg-[#34c759]/15 px-2 py-0.5 text-[10.5px] font-medium text-[#1d7a36]">
+            <span className="rounded-full bg-success-muted px-2 py-0.5 text-[10.5px] font-medium text-success">
               已接入
             </span>
           )}
@@ -133,7 +133,7 @@ export function LocalGatewayBanner({
           type="button"
           disabled={probing}
           onClick={() => void runDiscover(true)}
-          className="inline-flex items-center gap-1 text-[11px] font-medium text-[#0071e3] hover:underline disabled:opacity-50"
+          className="inline-flex items-center gap-1 text-[11px] font-medium text-accent hover:underline disabled:opacity-50"
         >
           {probing ? <Loader2 className="h-3 w-3 animate-spin" /> : <Radar className="h-3 w-3" />}
           刷新
@@ -147,10 +147,10 @@ export function LocalGatewayBanner({
               key={gw.id}
               type="button"
               onClick={() => setSelectedGwId(gw.id)}
-              className={`apple-ease rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
+              className={`transition-colors rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
                 gw.id === activeGw.id
-                  ? "bg-[#0071e3] text-white"
-                  : "bg-white text-[#6e6e73] ring-1 ring-black/[0.08] hover:text-[#1d1d1f]"
+                  ? "bg-accent-bg text-white"
+                  : "bg-card text-secondary ring-1 ring-border hover:text-primary"
               }`}
             >
               {gw.name}（{gw.models.length}）
@@ -175,7 +175,7 @@ export function LocalGatewayBanner({
             type="button"
             disabled={disabled || applying}
             onClick={() => void applyModel(activeGw, pickRecommendedModel(activeGw))}
-            className="apple-ease inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#0071e3] px-3.5 py-1.5 text-[11.5px] font-medium text-white hover:bg-[#0077ed] active:scale-[0.98] disabled:opacity-45"
+            className="transition-colors inline-flex shrink-0 items-center gap-1.5 rounded-full bg-accent-bg px-3.5 py-1.5 text-[11.5px] font-medium text-white hover:bg-accent-bg active:scale-[0.98] disabled:opacity-45"
           >
             {applying ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />

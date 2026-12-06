@@ -1,4 +1,11 @@
-import { Check, CreditCard, Globe, Loader2, RefreshCw } from "lucide-react";
+import { Badge } from "@astryxdesign/core/Badge";
+import { Button } from "@astryxdesign/core/Button";
+import { Card } from "@astryxdesign/core/Card";
+import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
+import { HStack, VStack } from "@astryxdesign/core/Stack";
+import { Text } from "@astryxdesign/core/Text";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { Check, Globe, Loader2, RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { buildFxConfirmAction, requestFxConvert } from "../../lib/fxApi";
 import type { AgUiCard, CardAction } from "../../types/agui";
@@ -72,115 +79,114 @@ export function FxConfirmCard({ card, onAction }: Props) {
   };
 
   return (
-    <div className="rounded-[18px] border border-[#0071e3]/20 bg-white p-4 shadow-[0_2px_12px_rgba(0,0,0,0.04)]">
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex items-start gap-2.5">
-          <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#0071e3]/10 text-[#0071e3]">
-            <Globe className="h-4 w-4" />
-          </span>
-          <div>
-            <h4 className="text-[13.5px] font-semibold text-[#1d1d1f]">{card.title}</h4>
-            <p className="apple-num mt-0.5 text-[11.5px] text-[#6e6e73]">
-              {vendor}
-              {serviceDate ? ` · ${serviceDate}` : ""} · 原币 {currency} {foreignAmount}
-            </p>
-          </div>
-        </div>
-        <span className="apple-num rounded-full bg-[#0071e3]/10 px-2.5 py-0.5 text-[12px] font-semibold text-[#0071e3]">
-          ¥{mode === "actual" ? actualYuan || "0.00" : cnyYuan}
-        </span>
-      </div>
+    <Card padding={4}>
+      <VStack gap={3}>
+        <HStack justify="between" align="start" gap={2}>
+          <HStack align="start" gap={2}>
+            <Globe className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
+            <VStack gap={0.5}>
+              <Text size="sm" weight="semibold">
+                {card.title}
+              </Text>
+              <Text size="xsm" color="secondary" hasTabularNumbers>
+                {vendor}
+                {serviceDate ? ` · ${serviceDate}` : ""} · 原币 {currency} {foreignAmount}
+              </Text>
+            </VStack>
+          </HStack>
+          <Badge variant="info" label={`¥${mode === "actual" ? actualYuan || "0.00" : cnyYuan}`} />
+        </HStack>
 
-      <div className="mt-3 flex rounded-xl bg-black/[0.04] p-0.5 text-[11.5px] font-medium">
-        <button
-          type="button"
-          onClick={() => {
-            setMode("rate");
+        <SegmentedControl
+          label="折算方式"
+          value={mode}
+          onChange={(v) => {
+            setMode(v as "rate" | "actual");
             setError(null);
           }}
-          className={`flex-1 rounded-[10px] py-1.5 ${mode === "rate" ? "bg-white text-[#1d1d1f] shadow-xs" : "text-[#6e6e73]"}`}
+          size="sm"
+          layout="fill"
         >
-          按参考汇率折算
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            setMode("actual");
-            setError(null);
-          }}
-          className={`inline-flex flex-1 items-center justify-center gap-1 rounded-[10px] py-1.5 ${mode === "actual" ? "bg-white text-[#1d1d1f] shadow-xs" : "text-[#6e6e73]"}`}
-        >
-          <CreditCard className="h-3 w-3" />
-          按信用卡/支付宝实付
-        </button>
-      </div>
+          <SegmentedControlItem value="rate" label="按参考汇率折算" />
+          <SegmentedControlItem value="actual" label="按信用卡/支付宝实付" />
+        </SegmentedControl>
 
-      {mode === "rate" ? (
-        <div className="mt-3 space-y-2 rounded-xl bg-[#f5f5f7]/70 p-3 text-[12px]">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <label className="flex items-center gap-2">
-              <span className="text-[11.5px] text-[#6e6e73]">1 {currency} =</span>
-              <input
-                type="text"
-                value={rate}
-                onChange={(e) => setRate(e.target.value)}
-                onBlur={() => {
-                  if (rate.trim()) void recalculate({ overrideRate: rate.trim() });
-                }}
-                className="apple-num w-24 rounded-lg border border-black/[0.1] bg-white px-2 py-1 text-[12px] font-medium text-[#1d1d1f] outline-none focus:border-[#0071e3]"
-              />
-              <span className="text-[11.5px] text-[#6e6e73]">CNY</span>
-            </label>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => void recalculate({ forceRefresh: true })}
-              className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[11px] font-medium text-[#0071e3] shadow-xs hover:bg-[#f5f9ff] disabled:opacity-50"
-            >
-              {busy ? (
-                <Loader2 className="h-3 w-3 animate-spin" />
-              ) : (
-                <RefreshCw className="h-3 w-3" />
-              )}
-              刷新实时汇率
-            </button>
-          </div>
-          <p className="apple-num text-[11px] text-[#86868b]">
-            口径：{source} · 汇率日期 {rateDate || "实时"} · 后端整型精确四舍五入到分
-          </p>
-        </div>
-      ) : (
-        <div className="mt-3 rounded-xl bg-[#f5f5f7]/70 p-3 text-[12px]">
-          <label className="flex items-center gap-2">
-            <span className="text-[11.5px] text-[#6e6e73]">账单实付人民币（¥）</span>
-            <input
-              type="text"
+        {mode === "rate" ? (
+          <Card padding={3} variant="muted">
+            <VStack gap={2}>
+              <HStack justify="between" align="center" gap={2} wrap="wrap">
+                <HStack align="center" gap={1.5}>
+                  <Text size="xsm" color="secondary">
+                    1 {currency} =
+                  </Text>
+                  <TextInput
+                    label="汇率"
+                    isLabelHidden
+                    size="sm"
+                    width={96}
+                    value={rate}
+                    onChange={setRate}
+                    onEnter={() => {
+                      if (rate.trim()) void recalculate({ overrideRate: rate.trim() });
+                    }}
+                  />
+                  <Text size="xsm" color="secondary">
+                    CNY
+                  </Text>
+                </HStack>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  label="刷新实时汇率"
+                  isDisabled={busy}
+                  icon={
+                    busy ? (
+                      <Loader2 className="h-3 w-3 animate-spin" />
+                    ) : (
+                      <RefreshCw className="h-3 w-3" />
+                    )
+                  }
+                  onClick={() => void recalculate({ forceRefresh: true })}
+                />
+              </HStack>
+              <Text size="xsm" color="secondary" hasTabularNumbers>
+                口径：{source} · 汇率日期 {rateDate || "实时"} · 精确四舍五入至分
+              </Text>
+            </VStack>
+          </Card>
+        ) : (
+          <Card padding={3} variant="muted">
+            <TextInput
+              label="账单实付人民币（¥）"
+              size="sm"
               value={actualYuan}
-              onChange={(e) => setActualYuan(e.target.value)}
+              onChange={setActualYuan}
               placeholder="如 361.20"
-              className="apple-num flex-1 rounded-lg border border-black/[0.1] bg-white px-2.5 py-1.5 text-[12.5px] font-semibold text-[#1d1d1f] outline-none focus:border-[#0071e3]"
             />
-          </label>
-        </div>
-      )}
+          </Card>
+        )}
 
-      {error && (
-        <div className="mt-2 rounded-lg bg-[#fff5f5] px-2.5 py-1.5 text-[11px] text-[#b42318]">
-          {error}
-        </div>
-      )}
+        {error && (
+          <Card padding={2} variant="red">
+            <span className="text-error">
+              <Text size="xsm" color="inherit">
+                {error}
+              </Text>
+            </span>
+          </Card>
+        )}
 
-      <div className="mt-3 flex justify-end">
-        <button
-          type="button"
-          disabled={busy || (mode === "rate" && cnyCents <= 0)}
-          onClick={handleConfirm}
-          className="apple-ease inline-flex items-center gap-1.5 rounded-full bg-[#0071e3] px-4 py-1.5 text-[12px] font-medium text-white hover:bg-[#0077ed] active:scale-[0.98] disabled:opacity-45"
-        >
-          <Check className="h-3.5 w-3.5" />
-          确认折算并入账
-        </button>
-      </div>
-    </div>
+        <HStack justify="end">
+          <Button
+            variant="primary"
+            size="sm"
+            label="确认折算并入账"
+            isDisabled={busy || (mode === "rate" && cnyCents <= 0)}
+            icon={<Check className="h-3.5 w-3.5" />}
+            onClick={handleConfirm}
+          />
+        </HStack>
+      </VStack>
+    </Card>
   );
 }

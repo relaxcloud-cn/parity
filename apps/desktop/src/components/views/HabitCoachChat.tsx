@@ -234,15 +234,15 @@ export function HabitCoachChat({
   const hasActiveStream = timeline.some((i) => i.kind === "assistant" && i.streaming);
 
   return (
-    <aside className="apple-surface flex h-full min-h-[480px] flex-col overflow-hidden rounded-[22px] border border-black/[0.06]">
-      <div className="flex items-center justify-between border-b border-black/[0.05] bg-[#fbfbfd] px-4 py-3">
+    <aside className="border border-border bg-card shadow-xs flex h-full min-h-[480px] flex-col overflow-hidden rounded-[22px] border border-border">
+      <div className="flex items-center justify-between border-b border-border bg-muted px-4 py-3">
         <div className="flex items-center gap-2">
-          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#0071e3]/10 text-[#0071e3]">
+          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-accent-muted text-accent">
             <Sparkles className="h-3.5 w-3.5" />
           </span>
           <div>
-            <div className="text-[13px] font-semibold text-[#1d1d1f]">报销习惯助手</div>
-            <div className="text-[10.5px] text-[#86868b]">独立习惯会话 · 实时同步生效</div>
+            <div className="text-[13px] font-semibold text-primary">报销习惯助手</div>
+            <div className="text-[10.5px] text-secondary">独立习惯会话 · 实时同步生效</div>
           </div>
         </div>
         <div className="flex items-center gap-1">
@@ -250,9 +250,9 @@ export function HabitCoachChat({
             <button
               type="button"
               onClick={() => setShowSurvey(true)}
-              className="inline-flex items-center gap-1 rounded-full border border-black/[0.08] bg-white px-2.5 py-1 text-[11px] font-medium text-[#424245] hover:bg-[#f5f5f7]"
+              className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-2.5 py-1 text-[11px] font-medium text-secondary hover:bg-muted"
             >
-              <ClipboardList className="h-3 w-3 text-[#0071e3]" />
+              <ClipboardList className="h-3 w-3 text-accent" />
               快速配置
             </button>
           )}
@@ -263,7 +263,7 @@ export function HabitCoachChat({
                 setTimeline([makeWelcomeItem(buildInitialGreeting(hasLlm, memoriesCount, false))])
               }
               title="重新开始对话"
-              className="rounded-full p-1.5 text-[#86868b] hover:bg-black/[0.05] hover:text-[#1d1d1f]"
+              className="rounded-full p-1.5 text-secondary hover:bg-muted hover:text-primary"
             >
               <RotateCcw className="h-3.5 w-3.5" />
             </button>
@@ -286,7 +286,7 @@ export function HabitCoachChat({
           if (item.kind === "user") {
             return (
               <div key={item.id} className="flex justify-end">
-                <div className="max-w-[88%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-[#0071e3] px-3.5 py-2 text-[12.5px] leading-relaxed text-white">
+                <div className="max-w-[88%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-accent-bg px-3.5 py-2 text-[12.5px] leading-relaxed text-white">
                   {item.text}
                 </div>
               </div>
@@ -295,7 +295,7 @@ export function HabitCoachChat({
           if (item.kind === "assistant") {
             return (
               <div key={item.id} className="flex justify-start">
-                <div className="max-w-[94%] rounded-2xl rounded-bl-md bg-[#f5f5f7] px-3.5 py-2.5 text-[12.5px] text-[#1d1d1f]">
+                <div className="max-w-[94%] rounded-2xl rounded-bl-md bg-muted px-3.5 py-2.5 text-[12.5px] text-primary">
                   <MarkdownContent content={item.text} streaming={item.streaming} />
                 </div>
               </div>
@@ -324,8 +324,8 @@ export function HabitCoachChat({
 
         {sending && !hasActiveStream && grouped[grouped.length - 1]?.kind !== "activity" && (
           <div className="flex justify-start">
-            <div className="inline-flex items-center gap-2 rounded-2xl rounded-bl-md bg-[#f5f5f7] px-3.5 py-2 text-[12px] text-[#6e6e73]">
-              <Loader2 className="h-3.5 w-3.5 animate-spin text-[#0071e3]" />
+            <div className="inline-flex items-center gap-2 rounded-2xl rounded-bl-md bg-muted px-3.5 py-2 text-[12px] text-secondary">
+              <Loader2 className="h-3.5 w-3.5 animate-spin text-accent" />
               正在思考并同步习惯…
             </div>
           </div>
@@ -338,7 +338,7 @@ export function HabitCoachChat({
                 key={p}
                 type="button"
                 onClick={() => void sendText(p)}
-                className="apple-ease rounded-full border border-[#0071e3]/20 bg-[#f4f8ff] px-3 py-1 text-[11.5px] font-medium text-[#0071e3] hover:bg-[#0071e3] hover:text-white"
+                className="transition-colors rounded-full border border-accent bg-accent-muted px-3 py-1 text-[11.5px] font-medium text-accent hover:bg-accent-bg hover:text-white"
               >
                 {p}
               </button>
@@ -348,7 +348,7 @@ export function HabitCoachChat({
         <div ref={endRef} />
       </div>
 
-      <div className="border-t border-black/[0.05] bg-white p-3">
+      <div className="border-t border-border bg-card p-3">
         {focusedHabit && (
           <FocusedHabitBar
             habit={focusedHabit}
@@ -357,7 +357,7 @@ export function HabitCoachChat({
             {...(onClearFocus ? { onClear: onClearFocus } : {})}
           />
         )}
-        <div className="flex items-end gap-2 rounded-2xl border border-black/[0.09] bg-[#f9f9fb] px-3 py-2 focus-within:border-[#0071e3]/50 focus-within:bg-white">
+        <div className="flex items-end gap-2 rounded-2xl border border-border bg-[#f9f9fb] px-3 py-2 focus-within:border-accent focus-within:bg-card">
           <textarea
             ref={inputRef}
             rows={2}
@@ -377,13 +377,13 @@ export function HabitCoachChat({
                   ? `直接说想怎么改「${focusedHabit.label}」…`
                   : "输入报销习惯调整指令，例如：区分客户拜访与加班交通口径…"
             }
-            className="max-h-28 flex-1 resize-none bg-transparent text-[12.5px] leading-relaxed text-[#1d1d1f] outline-none placeholder:text-[#86868b] disabled:opacity-50"
+            className="max-h-28 flex-1 resize-none bg-transparent text-[12.5px] leading-relaxed text-primary outline-none placeholder:text-secondary disabled:opacity-50"
           />
           <button
             type="button"
             disabled={!hasLlm || sending || !draft.trim()}
             onClick={() => void sendText(draft)}
-            className="apple-ease flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#0071e3] text-white hover:bg-[#0077ed] active:scale-[0.96] disabled:opacity-35"
+            className="transition-colors flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent-bg text-white hover:bg-accent-bg active:scale-[0.96] disabled:opacity-35"
           >
             <ArrowUp className="h-4 w-4" />
           </button>

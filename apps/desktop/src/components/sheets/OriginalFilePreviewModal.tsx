@@ -1,3 +1,8 @@
+import { Badge } from "@astryxdesign/core/Badge";
+import { Button } from "@astryxdesign/core/Button";
+import { Card } from "@astryxdesign/core/Card";
+import { HStack, VStack } from "@astryxdesign/core/Stack";
+import { Text } from "@astryxdesign/core/Text";
 import {
   ChevronLeft,
   ChevronRight,
@@ -30,16 +35,26 @@ function PreviewCanvas({
 }) {
   if (loading) {
     return (
-      <div className="m-auto flex items-center gap-2.5 rounded-2xl bg-white/95 px-6 py-4 text-[13px] text-[#424245] shadow-lg">
-        <Loader2 className="h-4 w-4 animate-spin text-[#0071e3]" />
-        正在加载高清原件…
+      <div className="m-auto">
+        <Card padding={4} elevation="high">
+          <HStack align="center" gap={2}>
+            <Loader2 className="h-4 w-4 animate-spin text-accent" />
+            <Text size="sm" color="secondary">
+              正在加载高清原件…
+            </Text>
+          </HStack>
+        </Card>
       </div>
     );
   }
   if (!current) {
     return (
-      <div className="m-auto rounded-2xl bg-white/95 px-8 py-6 text-center text-[13px] text-[#6e6e73] shadow-lg">
-        未找到该票据对应的本地原始文件。
+      <div className="m-auto">
+        <Card padding={5} elevation="high">
+          <Text size="sm" color="secondary">
+            未找到该票据对应的本地原始文件。
+          </Text>
+        </Card>
       </div>
     );
   }
@@ -49,7 +64,7 @@ function PreviewCanvas({
       <div
         onDoubleClick={onToggleZoom}
         title={isFit ? "双击放大查看细节" : "双击恢复适应窗口"}
-        className={`m-auto overflow-hidden rounded-xl bg-white shadow-[0_18px_50px_rgba(0,0,0,0.32)] ${
+        className={`m-auto overflow-hidden rounded-xl bg-white shadow-2xl ${
           isFit ? "cursor-zoom-in" : "cursor-zoom-out"
         }`}
         style={isFit ? undefined : { width: `${Math.round(7.8 * zoomMode)}px` }}
@@ -67,20 +82,25 @@ function PreviewCanvas({
     );
   }
   return (
-    <div className="m-auto flex flex-col items-center gap-3 rounded-2xl bg-white px-8 py-7 text-center shadow-xl">
-      <FileText className="h-8 w-8 text-[#6e6e73]" />
-      <div className="text-[14px] font-semibold text-[#1d1d1f]">{current.filename}</div>
-      <div className="text-[12px] text-[#6e6e73]">
-        该 OFD 电子票据暂未生成图片预览，可直接下载原件查看。
-      </div>
-      <a
-        href={current.originalUrl}
-        download={current.filename}
-        className="apple-ease inline-flex items-center gap-1.5 rounded-full bg-[#0071e3] px-4 py-1.5 text-[12px] font-medium text-white hover:bg-[#0077ed]"
-      >
-        <Download className="h-3.5 w-3.5" />
-        下载原始文件
-      </a>
+    <div className="m-auto">
+      <Card padding={6} elevation="high">
+        <VStack align="center" gap={3}>
+          <FileText className="h-8 w-8 text-secondary" />
+          <Text size="sm" weight="semibold">
+            {current.filename}
+          </Text>
+          <Text size="xsm" color="secondary">
+            该 OFD 电子票据暂未生成图片预览，可直接下载原件查看。
+          </Text>
+          <Button
+            variant="primary"
+            size="sm"
+            label="下载原始文件"
+            icon={<Download className="h-3.5 w-3.5" />}
+            href={current.originalUrl}
+          />
+        </VStack>
+      </Card>
     </div>
   );
 }
@@ -135,103 +155,85 @@ export function OriginalFilePreviewModal() {
   const zoomMode = ZOOM_ORDER[zoomIdx] ?? "fit";
 
   return (
-    <div className="no-print fixed inset-0 z-[60] flex flex-col bg-black/60 backdrop-blur-[5px]">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-black/[0.08] bg-white/95 px-5 py-2.5 shadow-xs">
+    <div className="no-print fixed inset-0 z-[60] flex flex-col bg-overlay backdrop-blur-xs">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-surface px-5 py-2.5">
         <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <span className="truncate text-[13.5px] font-semibold text-[#1d1d1f]">
-              {current ? current.vendor : "原始票据预览"}
+          <HStack align="center" gap={2}>
+            <span className="truncate">
+              <Text size="sm" weight="semibold">
+                {current ? current.vendor : "原始票据预览"}
+              </Text>
             </span>
-            {current && (
-              <span className="apple-num shrink-0 rounded-full bg-[#34c759]/12 px-2 py-0.5 text-[11.5px] font-semibold text-[#1d7a36]">
-                ¥{current.amountYuan}
-              </span>
-            )}
-          </div>
+            {current && <Badge variant="success" label={`¥${current.amountYuan}`} />}
+          </HStack>
           {current && (
-            <div className="apple-num mt-0.5 truncate text-[11px] text-[#86868b]">
-              {current.docLabel} · {current.filename} · 业务日期 {current.serviceDate}
+            <div className="mt-0.5 truncate">
+              <Text size="xsm" color="secondary" hasTabularNumbers>
+                {current.docLabel} · {current.filename} · 业务日期 {current.serviceDate}
+              </Text>
             </div>
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <HStack wrap="wrap" align="center" gap={2}>
           {pages.length > 1 && (
-            <div className="flex items-center gap-1 rounded-full bg-black/[0.05] p-0.5 text-[11px]">
+            <HStack align="center" gap={1}>
               {pages.map((p, idx) => (
-                <button
+                <Button
                   key={p.id}
-                  type="button"
+                  variant={idx === activeIdx ? "primary" : "secondary"}
+                  size="sm"
+                  label={`${p.docLabel}${p.totalPages > 1 ? ` ${p.pageNumber}/${p.totalPages}` : ""}`}
                   onClick={() => setActiveIdx(idx)}
-                  className={`apple-ease rounded-full px-2.5 py-1 font-medium ${
-                    idx === activeIdx
-                      ? "bg-white text-[#1d1d1f] shadow-[0_1px_2px_rgba(0,0,0,0.08)]"
-                      : "text-[#6e6e73] hover:text-[#1d1d1f]"
-                  }`}
-                >
-                  {p.docLabel}
-                  {p.totalPages > 1 ? ` ${p.pageNumber}/${p.totalPages}` : ""}
-                </button>
+                />
               ))}
-            </div>
+            </HStack>
           )}
 
-          <div className="flex items-center gap-0.5 rounded-full border border-black/[0.08] bg-white px-1.5 py-0.5 text-[11px] text-[#424245]">
-            <button
-              type="button"
-              disabled={zoomIdx <= 0}
+          <HStack align="center" gap={1}>
+            <Button
+              variant="secondary"
+              size="sm"
+              label="缩小"
+              isDisabled={zoomIdx <= 0}
+              icon={<ZoomOut className="h-3.5 w-3.5" />}
               onClick={() => setZoomIdx((i) => Math.max(0, i - 1))}
-              title="缩小"
-              className="rounded-full p-1 hover:bg-black/[0.05] disabled:opacity-30"
-            >
-              <ZoomOut className="h-3.5 w-3.5" />
-            </button>
-            <button
-              type="button"
+            />
+            <Button
+              variant="secondary"
+              size="sm"
+              label={zoomMode === "fit" ? "适应" : `${zoomMode}%`}
+              icon={zoomMode === "fit" ? <Maximize2 className="h-3 w-3" /> : undefined}
               onClick={() => setZoomIdx(0)}
-              title="恢复适应窗口"
-              className="apple-num inline-flex min-w-[48px] items-center justify-center gap-1 font-medium"
-            >
-              {zoomMode === "fit" ? (
-                <>
-                  <Maximize2 className="h-3 w-3 text-[#6e6e73]" />
-                  适应
-                </>
-              ) : (
-                `${zoomMode}%`
-              )}
-            </button>
-            <button
-              type="button"
-              disabled={zoomIdx >= ZOOM_ORDER.length - 1}
+            />
+            <Button
+              variant="secondary"
+              size="sm"
+              label="放大"
+              isDisabled={zoomIdx >= ZOOM_ORDER.length - 1}
+              icon={<ZoomIn className="h-3.5 w-3.5" />}
               onClick={() => setZoomIdx((i) => Math.min(ZOOM_ORDER.length - 1, i + 1))}
-              title="放大"
-              className="rounded-full p-1 hover:bg-black/[0.05] disabled:opacity-30"
-            >
-              <ZoomIn className="h-3.5 w-3.5" />
-            </button>
-          </div>
+            />
+          </HStack>
 
           {current && (
-            <a
+            <Button
+              variant="secondary"
+              size="sm"
+              label="下载原件"
+              icon={<Download className="h-3.5 w-3.5" />}
               href={current.originalUrl}
-              download={current.filename}
-              className="apple-ease inline-flex items-center gap-1.5 rounded-full border border-black/[0.08] bg-white px-3 py-1.5 text-[11.5px] font-medium text-[#1d1d1f] hover:bg-[#f5f5f7]"
-            >
-              <Download className="h-3.5 w-3.5 text-[#0071e3]" />
-              下载原件
-            </a>
+            />
           )}
 
-          <button
-            type="button"
+          <Button
+            variant="ghost"
+            size="sm"
+            label="关闭"
+            icon={<X className="h-4 w-4" />}
             onClick={closeOriginalPreview}
-            title="关闭预览 (Esc)"
-            className="apple-ease flex h-8 w-8 items-center justify-center rounded-full text-[#6e6e73] hover:bg-black/[0.06] hover:text-[#1d1d1f]"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
+          />
+        </HStack>
       </div>
 
       <div
@@ -245,7 +247,7 @@ export function OriginalFilePreviewModal() {
             type="button"
             onClick={() => setActiveIdx((i) => i - 1)}
             aria-label="上一页"
-            className="apple-ease fixed top-1/2 left-5 z-10 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-[#1d1d1f] shadow-lg hover:bg-white"
+            className="fixed top-1/2 left-5 z-10 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-surface text-primary shadow-lg hover:bg-muted"
           >
             <ChevronLeft className="h-5 w-5" />
           </button>
@@ -256,7 +258,7 @@ export function OriginalFilePreviewModal() {
             type="button"
             onClick={() => setActiveIdx((i) => i + 1)}
             aria-label="下一页"
-            className="apple-ease fixed top-1/2 right-5 z-10 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-[#1d1d1f] shadow-lg hover:bg-white"
+            className="fixed top-1/2 right-5 z-10 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-surface text-primary shadow-lg hover:bg-muted"
           >
             <ChevronRight className="h-5 w-5" />
           </button>

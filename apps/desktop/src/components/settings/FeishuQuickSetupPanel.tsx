@@ -104,11 +104,11 @@ export function FeishuQuickSetupPanel({ hasCreds, disabled, onRegistered, onNoti
   if (hasCreds && !regSession) return null;
 
   return (
-    <div className="mt-3 rounded-2xl border border-[#0071e3]/20 bg-[#f5f9ff] p-3.5 text-[12px]">
+    <div className="mt-3 rounded-2xl border border-accent bg-accent-muted p-3.5 text-[12px]">
       {!regSession ? (
         <>
-          <div className="font-semibold text-[#1d1d1f]">免开发者后台 · 快速接入飞书</div>
-          <p className="mt-0.5 text-[11.5px] leading-relaxed text-[#6e6e73]">
+          <div className="font-semibold text-primary">免开发者后台 · 快速接入飞书</div>
+          <p className="mt-0.5 text-[11.5px] leading-relaxed text-secondary">
             无需手动去飞书开放平台创建应用：可直接网页一键开通个人应用，或自动导入本机已配置的
             lark-cli。
           </p>
@@ -117,7 +117,7 @@ export function FeishuQuickSetupPanel({ hasCreds, disabled, onRegistered, onNoti
               type="button"
               disabled={disabled || startingReg}
               onClick={() => void handleStartRegister()}
-              className="apple-ease inline-flex items-center gap-1.5 rounded-full bg-[#0071e3] px-3.5 py-1.5 text-[11.5px] font-medium text-white hover:bg-[#0077ed] disabled:opacity-45"
+              className="transition-colors inline-flex items-center gap-1.5 rounded-full bg-accent-bg px-3.5 py-1.5 text-[11.5px] font-medium text-white hover:bg-accent-bg disabled:opacity-45"
             >
               {startingReg ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -130,12 +130,12 @@ export function FeishuQuickSetupPanel({ hasCreds, disabled, onRegistered, onNoti
               type="button"
               disabled={disabled || importing}
               onClick={() => void handleImportLocal()}
-              className="apple-ease inline-flex items-center gap-1.5 rounded-full border border-black/[0.09] bg-white px-3 py-1.5 text-[11.5px] font-medium text-[#1d1d1f] hover:bg-[#f5f5f7] disabled:opacity-45"
+              className="transition-colors inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-[11.5px] font-medium text-primary hover:bg-muted disabled:opacity-45"
             >
               {importing ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin text-[#0071e3]" />
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-accent" />
               ) : (
-                <Laptop className="h-3.5 w-3.5 text-[#6e6e73]" />
+                <Laptop className="h-3.5 w-3.5 text-secondary" />
               )}
               探测并导入本机 lark-cli
             </button>
@@ -144,11 +144,11 @@ export function FeishuQuickSetupPanel({ hasCreds, disabled, onRegistered, onNoti
       ) : (
         <div>
           <div className="flex items-center justify-between">
-            <span className="font-semibold text-[#1d1d1f]">扫码或在浏览器完成一键开通</span>
+            <span className="font-semibold text-primary">扫码或在浏览器完成一键开通</span>
             <button
               type="button"
               onClick={() => setRegSession(null)}
-              className="rounded-full p-1 text-[#6e6e73] hover:bg-black/[0.06]"
+              className="rounded-full p-1 text-secondary hover:bg-muted"
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -157,20 +157,20 @@ export function FeishuQuickSetupPanel({ hasCreds, disabled, onRegistered, onNoti
             <img
               src={`data:image/svg+xml;utf8,${encodeURIComponent(regSession.qrSvg)}`}
               alt="飞书一键开通二维码"
-              className="h-32 w-32 shrink-0 rounded-xl border border-black/[0.08] bg-white p-1.5"
+              className="h-32 w-32 shrink-0 rounded-xl border border-border bg-card p-1.5"
             />
-            <div className="space-y-2 text-[11.5px] text-[#6e6e73]">
+            <div className="space-y-2 text-[11.5px] text-secondary">
               <p>手机飞书扫码或点击下方链接完成确认，系统会自动回填 App ID 与密钥。</p>
               <a
                 href={regSession.verificationUri}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1 rounded-full bg-[#0071e3] px-3 py-1 text-[11.5px] font-medium text-white hover:bg-[#0077ed]"
+                className="inline-flex items-center gap-1 rounded-full bg-accent-bg px-3 py-1 text-[11.5px] font-medium text-white hover:bg-accent-bg"
               >
                 <ExternalLink className="h-3 w-3" />
                 在浏览器中一键开通
               </a>
-              <div className="flex items-center gap-1.5 text-[11px] text-[#0071e3]">
+              <div className="flex items-center gap-1.5 text-[11px] text-accent">
                 <Loader2 className="h-3 w-3 animate-spin" />
                 等待飞书确认中…（确认码 {regSession.userCode}）
               </div>

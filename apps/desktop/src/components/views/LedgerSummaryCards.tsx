@@ -24,16 +24,14 @@ function ApprovedSummaryCard({
 }) {
   const count = summary?.approvedCount ?? 0;
   return (
-    <div className="apple-surface flex flex-col justify-between rounded-[18px] px-4 py-3.5">
+    <div className="border border-border bg-card shadow-xs flex flex-col justify-between rounded-[18px] px-4 py-3.5">
       <div>
-        <div className="flex items-center justify-between gap-2 text-[11px] font-medium text-[#86868b]">
+        <div className="flex items-center justify-between gap-2 text-[11px] font-medium text-secondary">
           <span>{periodLabel}</span>
           {summary?.momDeltaPctLabel && (
             <span
-              className={`apple-num inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                summary.momPositive
-                  ? "bg-[#34c759]/12 text-[#1d7a36]"
-                  : "bg-[#ff3b30]/10 text-[#d70015]"
+              className={`tabular-nums inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                summary.momPositive ? "bg-success-muted text-success" : "bg-error-muted text-error"
               }`}
               title={`较上期变动 ¥${summary.momDeltaYuan ?? "0.00"}`}
             >
@@ -41,16 +39,16 @@ function ApprovedSummaryCard({
             </span>
           )}
         </div>
-        <div className="apple-num mt-1 text-[22px] font-semibold tracking-[-0.02em] text-[#1d7a36]">
+        <div className="tabular-nums mt-1 text-[22px] font-semibold tracking-[-0.02em] text-success">
           ¥{summary?.approvedYuan ?? "0.00"}
         </div>
       </div>
-      <div className="apple-num mt-1.5 flex flex-wrap items-center justify-between gap-1 border-t border-black/[0.05] pt-2 text-[11px] text-[#6e6e73]">
+      <div className="tabular-nums mt-1.5 flex flex-wrap items-center justify-between gap-1 border-t border-border pt-2 text-[11px] text-secondary">
         <span>
           {count} 笔 · {summary?.batchCount ?? 0} 批次
         </span>
         {count > 0 && (
-          <span className="text-[#86868b]">
+          <span className="text-secondary">
             均 ¥{summary?.avgAmountYuan} · 最高 ¥{summary?.maxAmountYuan}
           </span>
         )}
@@ -68,27 +66,27 @@ function AdvanceExposureCard({
 }) {
   const totalCount = advance?.totalCount ?? 0;
   return (
-    <div className="apple-surface flex flex-col justify-between rounded-[18px] px-4 py-3.5">
+    <div className="border border-border bg-card shadow-xs flex flex-col justify-between rounded-[18px] px-4 py-3.5">
       <div>
-        <div className="flex items-center justify-between text-[11px] font-medium text-[#86868b]">
+        <div className="flex items-center justify-between text-[11px] font-medium text-secondary">
           <span className="inline-flex items-center gap-1">
-            <Wallet className="h-3 w-3 text-[#0071e3]" />
+            <Wallet className="h-3 w-3 text-accent" />
             未报销垫付（全局实时）
           </span>
           {totalCount > 0 && (
-            <span className="apple-num rounded-full bg-[#0071e3]/10 px-2 py-0.5 text-[10px] font-medium text-[#0071e3]">
+            <span className="tabular-nums rounded-full bg-accent-muted px-2 py-0.5 text-[10px] font-medium text-accent">
               {totalCount} 笔未提
             </span>
           )}
         </div>
-        <div className="apple-num mt-1 text-[22px] font-semibold tracking-[-0.02em] text-[#0071e3]">
+        <div className="tabular-nums mt-1 text-[22px] font-semibold tracking-[-0.02em] text-accent">
           ¥{advance?.totalYuan ?? "0.00"}
         </div>
       </div>
-      <div className="mt-1.5 border-t border-black/[0.05] pt-2 text-[11px] text-[#6e6e73]">
-        <div className="apple-num flex items-center justify-between gap-2">
+      <div className="mt-1.5 border-t border-border pt-2 text-[11px] text-secondary">
+        <div className="tabular-nums flex items-center justify-between gap-2">
           <span>可提交 ¥{advance?.confirmedYuan ?? "0.00"}</span>
-          <span className="text-[#86868b]">待核验 ¥{advance?.pendingYuan ?? "0.00"}</span>
+          <span className="text-secondary">待核验 ¥{advance?.pendingYuan ?? "0.00"}</span>
         </div>
         {advance && advance.batches.length > 0 && (
           <div className="mt-1.5 flex flex-wrap gap-1">
@@ -97,7 +95,7 @@ function AdvanceExposureCard({
                 key={b.batchId}
                 type="button"
                 onClick={() => onOpenBatch(b.batchId)}
-                className="apple-ease inline-flex max-w-full items-center gap-1 rounded-full bg-[#0071e3]/[0.08] px-2 py-0.5 text-[10px] font-medium text-[#0071e3] hover:bg-[#0071e3]/15"
+                className="transition-colors inline-flex max-w-full items-center gap-1 rounded-full bg-accent-muted px-2 py-0.5 text-[10px] font-medium text-accent hover:bg-accent-muted"
                 title={`打开批次「${b.batchTitle}」（${b.count} 笔 · ¥${b.amountYuan}）`}
               >
                 <FolderOpen className="h-2.5 w-2.5 shrink-0" />
@@ -126,31 +124,31 @@ function ProtectionSummaryCard({
   onSyncApprovals: () => void;
 }) {
   return (
-    <div className="apple-surface flex flex-col justify-between rounded-[18px] px-4 py-3.5">
+    <div className="border border-border bg-card shadow-xs flex flex-col justify-between rounded-[18px] px-4 py-3.5">
       <div>
-        <div className="flex items-center justify-between text-[11px] font-medium text-[#86868b]">
+        <div className="flex items-center justify-between text-[11px] font-medium text-secondary">
           <span>重复报销防重保护</span>
           <span
             className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium ${
-              hasFeishu ? "bg-[#34c759]/12 text-[#1d7a36]" : "bg-black/[0.05] text-[#6e6e73]"
+              hasFeishu ? "bg-success-muted text-success" : "bg-muted text-secondary"
             }`}
           >
             <ShieldCheck className="h-3 w-3" />
             {hasFeishu ? "审批已连接" : "本地模式"}
           </span>
         </div>
-        <div className="apple-num mt-1 text-[22px] font-semibold tracking-[-0.02em] text-[#1d1d1f]">
+        <div className="tabular-nums mt-1 text-[22px] font-semibold tracking-[-0.02em] text-primary">
           {totalCount} 条记录
         </div>
       </div>
-      <div className="mt-1.5 flex items-center justify-between gap-2 border-t border-black/[0.05] pt-2 text-[11px] text-[#6e6e73]">
+      <div className="mt-1.5 flex items-center justify-between gap-2 border-t border-border pt-2 text-[11px] text-secondary">
         <span>已归档 {protectedCount} 份发票号校验记录</span>
         {hasFeishu && (
           <button
             type="button"
             disabled={syncing}
             onClick={onSyncApprovals}
-            className="inline-flex items-center gap-1 font-medium text-[#0071e3] hover:underline disabled:opacity-50"
+            className="inline-flex items-center gap-1 font-medium text-accent hover:underline disabled:opacity-50"
           >
             {syncing ? (
               <Loader2 className="h-3 w-3 animate-spin" />
@@ -180,19 +178,19 @@ export function LedgerSummaryCards({
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
       <ApprovedSummaryCard periodLabel={periodLabel} summary={summary} />
 
-      <div className="apple-surface flex flex-col justify-between rounded-[18px] px-4 py-3.5">
+      <div className="border border-border bg-card shadow-xs flex flex-col justify-between rounded-[18px] px-4 py-3.5">
         <div>
-          <div className="flex items-center justify-between text-[11px] font-medium text-[#86868b]">
+          <div className="flex items-center justify-between text-[11px] font-medium text-secondary">
             <span>审批中 / 在途</span>
-            <span className="rounded-full bg-[#ff9500]/12 px-2 py-0.5 text-[10px] font-medium text-[#b25000]">
+            <span className="rounded-full bg-warning-muted px-2 py-0.5 text-[10px] font-medium text-warning">
               待回款
             </span>
           </div>
-          <div className="apple-num mt-1 text-[22px] font-semibold tracking-[-0.02em] text-[#b25000]">
+          <div className="tabular-nums mt-1 text-[22px] font-semibold tracking-[-0.02em] text-warning">
             ¥{summary?.inFlightYuan ?? "0.00"}
           </div>
         </div>
-        <div className="apple-num mt-1.5 border-t border-black/[0.05] pt-2 text-[11px] text-[#6e6e73]">
+        <div className="tabular-nums mt-1.5 border-t border-border pt-2 text-[11px] text-secondary">
           {summary?.inFlightCount ?? 0} 笔审批处理中 · 归入当前账期
         </div>
       </div>

@@ -44,7 +44,7 @@ function matchPreset(host: string): MailPreset | undefined {
 }
 
 const INPUT_CLS =
-  "mt-1 w-full rounded-xl border border-black/[0.09] bg-[#f5f5f7]/60 px-3 py-1.5 text-[12px] text-[#1d1d1f] outline-none focus:border-[#0071e3] focus:bg-white";
+  "mt-1 w-full rounded-xl border border-border bg-muted px-3 py-1.5 text-[12px] text-primary outline-none focus:border-accent focus:bg-card";
 
 function buildServerSummary(draft: MailAccountUpdate): string {
   if (!draft.host) {
@@ -66,7 +66,7 @@ function AdvancedFields({ draft, onChange, onLabelEdited }: AdvancedFieldsProps)
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       <label className="block">
-        <span className="text-[11px] font-medium text-[#6e6e73]">显示名称</span>
+        <span className="text-[11px] font-medium text-secondary">显示名称</span>
         <input
           type="text"
           value={draft.label}
@@ -79,7 +79,7 @@ function AdvancedFields({ draft, onChange, onLabelEdited }: AdvancedFieldsProps)
         />
       </label>
       <label className="block">
-        <span className="text-[11px] font-medium text-[#6e6e73]">服务器地址</span>
+        <span className="text-[11px] font-medium text-secondary">服务器地址</span>
         <input
           type="text"
           value={draft.host}
@@ -90,7 +90,7 @@ function AdvancedFields({ draft, onChange, onLabelEdited }: AdvancedFieldsProps)
       </label>
       <div className="flex items-end gap-3">
         <label className="block flex-1">
-          <span className="text-[11px] font-medium text-[#6e6e73]">端口</span>
+          <span className="text-[11px] font-medium text-secondary">端口</span>
           <input
             type="number"
             value={draft.port}
@@ -98,7 +98,7 @@ function AdvancedFields({ draft, onChange, onLabelEdited }: AdvancedFieldsProps)
             className={INPUT_CLS}
           />
         </label>
-        <label className="mb-1.5 flex items-center gap-1.5 text-[12px] text-[#424245]">
+        <label className="mb-1.5 flex items-center gap-1.5 text-[12px] text-secondary">
           <input
             type="checkbox"
             checked={draft.useTls}
@@ -115,7 +115,7 @@ function AdvancedFields({ draft, onChange, onLabelEdited }: AdvancedFieldsProps)
       </div>
       {draft.protocol === "imap" && (
         <label className="block">
-          <span className="text-[11px] font-medium text-[#6e6e73]">默认收票文件夹（可选）</span>
+          <span className="text-[11px] font-medium text-secondary">默认收票文件夹（可选）</span>
           <input
             type="text"
             value={draft.defaultFolder ?? ""}
@@ -182,7 +182,7 @@ export function MailAccountEditor({
   };
 
   return (
-    <div className="mt-3.5 space-y-3 border-t border-black/[0.06] pt-3.5 text-[12px]">
+    <div className="mt-3.5 space-y-3 border-t border-border pt-3.5 text-[12px]">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5">
           {MAIL_PRESETS.map((p) => {
@@ -192,10 +192,10 @@ export function MailAccountEditor({
                 key={p.id}
                 type="button"
                 onClick={() => selectPreset(p)}
-                className={`apple-ease rounded-full px-2.5 py-1 text-[11px] font-medium ${
+                className={`transition-colors rounded-full px-2.5 py-1 text-[11px] font-medium ${
                   active
-                    ? "bg-[#1d1d1f] text-white"
-                    : "border border-black/[0.08] bg-[#f5f5f7]/70 text-[#424245] hover:bg-[#eaeaee]"
+                    ? "bg-inverted text-white"
+                    : "border border-border bg-muted text-secondary hover:bg-[#eaeaee]"
                 }`}
               >
                 {p.name}
@@ -205,26 +205,26 @@ export function MailAccountEditor({
           <button
             type="button"
             onClick={selectCustom}
-            className={`apple-ease rounded-full px-2.5 py-1 text-[11px] font-medium ${
+            className={`transition-colors rounded-full px-2.5 py-1 text-[11px] font-medium ${
               !activePreset && showAdvanced
-                ? "bg-[#1d1d1f] text-white"
-                : "border border-black/[0.08] bg-white text-[#6e6e73] hover:bg-[#f5f5f7]"
+                ? "bg-inverted text-white"
+                : "border border-border bg-card text-secondary hover:bg-muted"
             }`}
           >
             自定义
           </button>
         </div>
 
-        <div className="inline-flex rounded-xl bg-[#f5f5f7] p-0.5 text-[11px]">
+        <div className="inline-flex rounded-xl bg-muted p-0.5 text-[11px]">
           {(["imap", "pop3"] as const).map((proto) => (
             <button
               key={proto}
               type="button"
               onClick={() => switchProtocol(proto)}
-              className={`apple-ease rounded-[9px] px-2.5 py-1 font-medium uppercase ${
+              className={`transition-colors rounded-[9px] px-2.5 py-1 font-medium uppercase ${
                 draft.protocol === proto
-                  ? "bg-white text-[#1d1d1f] shadow-[0_1px_2px_rgba(0,0,0,0.08)]"
-                  : "text-[#6e6e73] hover:text-[#1d1d1f]"
+                  ? "bg-card text-primary shadow-[0_1px_2px_rgba(0,0,0,0.08)]"
+                  : "text-secondary hover:text-primary"
               }`}
             >
               {proto}
@@ -235,7 +235,7 @@ export function MailAccountEditor({
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <label className="block">
-          <span className="text-[11px] font-medium text-[#6e6e73]">邮箱账号</span>
+          <span className="text-[11px] font-medium text-secondary">邮箱账号</span>
           <input
             type="text"
             value={draft.username}
@@ -245,7 +245,7 @@ export function MailAccountEditor({
           />
         </label>
         <label className="block">
-          <span className="text-[11px] font-medium text-[#6e6e73]">
+          <span className="text-[11px] font-medium text-secondary">
             授权码 / 密码{isEditing ? "（留空保持不变）" : ""}
           </span>
           <input
@@ -258,12 +258,12 @@ export function MailAccountEditor({
         </label>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#f5f5f7]/65 px-3 py-2 text-[11.5px] text-[#6e6e73]">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-muted/65 px-3 py-2 text-[11.5px] text-secondary">
         <span>{buildServerSummary(draft)}</span>
         <button
           type="button"
           onClick={() => setShowAdvanced((v) => !v)}
-          className="inline-flex items-center gap-0.5 font-medium text-[#0071e3] hover:underline"
+          className="inline-flex items-center gap-0.5 font-medium text-accent hover:underline"
         >
           {showAdvanced ? "收起高级参数" : "高级参数"}
           {showAdvanced ? (
@@ -286,7 +286,7 @@ export function MailAccountEditor({
         <button
           type="button"
           onClick={onCancel}
-          className="apple-ease rounded-full border border-black/[0.08] bg-white px-3.5 py-1.5 text-[11.5px] font-medium text-[#6e6e73] hover:bg-[#f5f5f7]"
+          className="transition-colors rounded-full border border-border bg-card px-3.5 py-1.5 text-[11.5px] font-medium text-secondary hover:bg-muted"
         >
           取消
         </button>
@@ -294,7 +294,7 @@ export function MailAccountEditor({
           type="button"
           disabled={testing || saving}
           onClick={onTest}
-          className="apple-ease inline-flex items-center gap-1 rounded-full border border-[#0071e3]/25 bg-white px-3.5 py-1.5 text-[11.5px] font-medium text-[#0071e3] hover:bg-[#f4f8ff] disabled:opacity-45"
+          className="transition-colors inline-flex items-center gap-1 rounded-full border border-accent bg-card px-3.5 py-1.5 text-[11.5px] font-medium text-accent hover:bg-accent-muted disabled:opacity-45"
         >
           {testing ? (
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -307,7 +307,7 @@ export function MailAccountEditor({
           type="button"
           disabled={saving || testing}
           onClick={onSave}
-          className="apple-ease rounded-full bg-[#0071e3] px-4 py-1.5 text-[11.5px] font-medium text-white hover:bg-[#0077ed] active:scale-[0.98] disabled:opacity-45"
+          className="transition-colors rounded-full bg-accent-bg px-4 py-1.5 text-[11.5px] font-medium text-white hover:bg-accent-bg active:scale-[0.98] disabled:opacity-45"
         >
           {saving ? "保存中…" : "保存邮箱"}
         </button>

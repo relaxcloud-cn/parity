@@ -1,4 +1,4 @@
-import { Plus, RefreshCw, X } from "lucide-react";
+import { MessageSquare, Plus, RefreshCw, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { ALL_RULE_LABELS, labelForHabitKey } from "../../lib/ruleTemplates";
 import { useWorkbenchStore } from "../../lib/useWorkbenchStore";
@@ -42,6 +42,7 @@ export function MemoryView() {
   const [draftOverrides, setDraftOverrides] = useState<Record<string, string>>({});
   const [focusedKey, setFocusedKey] = useState<string | null>(null);
   const [justOnboarded] = useState(readOnboardedFlag);
+  const [coachOpen, setCoachOpen] = useState(justOnboarded);
 
   const fetchSuggestions = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
@@ -138,7 +139,11 @@ export function MemoryView() {
   };
 
   const handleToggleFocus = (key: string) => {
-    setFocusedKey((prev) => (prev === key ? null : key));
+    setFocusedKey((prev) => {
+      const next = prev === key ? null : key;
+      if (next) setCoachOpen(true);
+      return next;
+    });
   };
 
   const focusedItem = focusedKey ? memories.find((m) => m.key === focusedKey) : undefined;
@@ -163,18 +168,20 @@ export function MemoryView() {
   const isSpinning = loading || discovering;
 
   return (
-    <div className="apple-enter grid h-full grid-cols-1 gap-4 overflow-hidden px-1 pb-2 lg:grid-cols-[1.15fr_0.85fr]">
+    <div
+      className={`grid h-full grid-cols-1 gap-4 overflow-hidden px-1 pb-2 ${
+        coachOpen ? "lg:grid-cols-[1.15fr_0.85fr]" : "mx-auto w-full max-w-4xl"
+      }`}
+    >
       <div className="flex h-full flex-col gap-3 overflow-hidden pr-1">
         <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
           <div className="flex items-center gap-2.5">
-            <h2 className="text-[19px] font-semibold tracking-[-0.02em] text-[#1d1d1f]">
-              报销习惯
-            </h2>
-            <span className="apple-num rounded-full bg-black/[0.05] px-2.5 py-0.5 text-[11px] font-medium text-[#6e6e73]">
+            <h2 className="text-[19px] font-semibold tracking-[-0.02em] text-primary">报销习惯</h2>
+            <span className="tabular-nums rounded-full bg-muted px-2.5 py-0.5 text-[11px] font-medium text-secondary">
               {memories.length} 条生效
             </span>
             {pendingProposal.length > 0 && (
-              <span className="rounded-full bg-[#0071e3]/12 px-2.5 py-0.5 text-[11px] font-medium text-[#0071e3]">
+              <span className="rounded-full bg-accent-muted px-2.5 py-0.5 text-[11px] font-medium text-accent">
                 {pendingProposal.length} 项待确认变更
               </span>
             )}
@@ -183,9 +190,21 @@ export function MemoryView() {
           <div className="flex items-center gap-2">
             <button
               type="button"
+              onClick={() => setCoachOpen((v) => !v)}
+              className={`transition-colors inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11.5px] font-medium active:scale-[0.98] ${
+                coachOpen
+                  ? "border-accent bg-accent-muted text-accent"
+                  : "border-border bg-card text-secondary hover:bg-muted"
+              }`}
+            >
+              <MessageSquare className="h-3 w-3" />
+              {coachOpen ? "收起助手" : "习惯助手"}
+            </button>
+            <button
+              type="button"
               disabled={isSpinning}
               onClick={() => void handleDiscoverNow()}
-              className="apple-ease inline-flex items-center gap-1.5 rounded-full border border-black/[0.08] bg-white px-3 py-1.5 text-[11.5px] font-medium text-[#424245] hover:bg-[#f5f5f7] active:scale-[0.98] disabled:opacity-50"
+              className="transition-colors inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-[11.5px] font-medium text-secondary hover:bg-muted active:scale-[0.98] disabled:opacity-50"
             >
               <RefreshCw className={`h-3 w-3 ${isSpinning ? "animate-spin" : ""}`} />
               {discovering ? "分析中…" : "分析历史习惯"}
@@ -193,7 +212,7 @@ export function MemoryView() {
             <button
               type="button"
               onClick={() => setAddingNew((v) => !v)}
-              className="apple-ease inline-flex items-center gap-1 rounded-full bg-[#1d1d1f] px-3.5 py-1.5 text-[11.5px] font-medium text-white hover:bg-[#0071e3] active:scale-[0.98]"
+              className="transition-colors inline-flex items-center gap-1 rounded-full bg-inverted px-3.5 py-1.5 text-[11.5px] font-medium text-white hover:bg-accent-bg active:scale-[0.98]"
             >
               {addingNew ? <X className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
               {addingNew ? "收起" : "新增习惯"}
@@ -203,13 +222,13 @@ export function MemoryView() {
 
         <div className="flex-1 space-y-2.5 overflow-y-auto pb-6">
           {addingNew && (
-            <div className="rounded-[18px] border border-[#0071e3]/25 bg-white p-4 shadow-[0_2px_10px_rgba(0,113,227,0.06)]">
+            <div className="rounded-[18px] border border-accent bg-card p-4 shadow-[0_2px_10px_rgba(59,91,219,0.06)]">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-[12px] font-semibold text-[#1d1d1f]">新增报销习惯</span>
+                <span className="text-[12px] font-semibold text-primary">新增报销习惯</span>
                 <select
                   value={newKey}
                   onChange={(e) => setNewKey(e.target.value)}
-                  className="rounded-full border border-black/[0.09] bg-[#f5f5f7] px-3 py-1 text-[11.5px] text-[#1d1d1f] outline-none"
+                  className="rounded-full border border-border bg-muted px-3 py-1 text-[11.5px] text-primary outline-none"
                 >
                   {NEW_HABIT_OPTIONS.map((opt) => (
                     <option key={opt.key} value={opt.key}>
@@ -223,13 +242,13 @@ export function MemoryView() {
                 value={newContent}
                 onChange={(e) => setNewContent(e.target.value)}
                 placeholder="例如：工作日 21:00 后自公司出发的返程网约车归入加班交通费…"
-                className="mt-2.5 w-full resize-y rounded-xl border border-black/[0.09] bg-[#fbfbfd] px-3 py-2 text-[13px] leading-relaxed text-[#1d1d1f] outline-none focus:border-[#0071e3] focus:bg-white"
+                className="mt-2.5 w-full resize-y rounded-xl border border-border bg-muted px-3 py-2 text-[13px] leading-relaxed text-primary outline-none focus:border-accent focus:bg-card"
               />
               <div className="mt-2.5 flex justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setAddingNew(false)}
-                  className="rounded-full px-3 py-1 text-[11.5px] text-[#6e6e73] hover:bg-black/[0.05]"
+                  className="rounded-full px-3 py-1 text-[11.5px] text-secondary hover:bg-muted"
                 >
                   取消
                 </button>
@@ -237,7 +256,7 @@ export function MemoryView() {
                   type="button"
                   disabled={!newContent.trim()}
                   onClick={() => void handleCreateHabit()}
-                  className="rounded-full bg-[#0071e3] px-3.5 py-1 text-[11.5px] font-medium text-white hover:bg-[#0077ed] disabled:opacity-40"
+                  className="rounded-full bg-accent-bg px-3.5 py-1 text-[11.5px] font-medium text-white hover:bg-accent-bg disabled:opacity-40"
                 >
                   保存习惯
                 </button>
@@ -256,29 +275,29 @@ export function MemoryView() {
           {pendingNewItems.map((item) => (
             <div
               key={`preview_${item.key}`}
-              className="rounded-[16px] border border-[#0071e3]/40 bg-[#f4f8ff]/85 px-4 py-3.5"
+              className="rounded-[16px] border border-accent bg-accent-muted/85 px-4 py-3.5"
             >
               <div className="flex items-center gap-2 text-[11.5px]">
-                <span className="rounded-full bg-[#0071e3] px-2 py-0.5 text-[10px] font-medium text-white">
+                <span className="rounded-full bg-accent-bg px-2 py-0.5 text-[10px] font-medium text-white">
                   待确认新增
                 </span>
-                <span className="font-semibold text-[#1d1d1f]">
+                <span className="font-semibold text-primary">
                   {item.label?.trim() || labelForHabitKey(item.key)}
                 </span>
               </div>
-              <div className="mt-2 rounded-xl bg-white px-2.5 py-1.5 ring-1 ring-[#0071e3]/25 focus-within:ring-2 focus-within:ring-[#0071e3]">
+              <div className="mt-2 rounded-xl bg-card px-2.5 py-1.5 ring-1 ring-[#3b5bdb]/25 focus-within:ring-2 focus-within:ring-[#3b5bdb]">
                 <AutoGrowTextarea
                   value={draftOverrides[item.key] ?? item.content ?? ""}
                   onChange={(val) => handleEditPendingDraft(item.key, val)}
                   placeholder="可直接编辑待确认的新增习惯…"
-                  className="text-[13px] leading-relaxed text-[#1d1d1f]"
+                  className="text-[13px] leading-relaxed text-primary"
                 />
               </div>
             </div>
           ))}
 
           {memories.length === 0 && pendingNewItems.length === 0 ? (
-            <div className="apple-surface rounded-[18px] border border-dashed border-black/[0.08] px-6 py-12 text-center text-[13px] text-[#86868b]">
+            <div className="border border-border bg-card shadow-xs rounded-[18px] border border-dashed border-border px-6 py-12 text-center text-[13px] text-secondary">
               暂无已生效的报销习惯。点击右上角「新增习惯」，或在右侧对话中直接告诉助手你的报销偏好。
             </div>
           ) : (
@@ -308,20 +327,22 @@ export function MemoryView() {
         </div>
       </div>
 
-      <HabitCoachChat
-        hasLlm={Boolean(desktopStatus?.hasLlm)}
-        memoriesCount={memories.length}
-        justOnboarded={justOnboarded}
-        onSaveHabit={saveMemoryRule}
-        onSyncMemories={setMemories}
-        onSyncSuggestions={setSuggestions}
-        onPendingProposalChange={setPendingProposal}
-        draftOverrides={draftOverrides}
-        onDraftChange={handleEditPendingDraft}
-        focusedHabit={focusedHabit}
-        onClearFocus={() => setFocusedKey(null)}
-        onTriggerDiscover={() => void handleDiscoverNow()}
-      />
+      {coachOpen && (
+        <HabitCoachChat
+          hasLlm={Boolean(desktopStatus?.hasLlm)}
+          memoriesCount={memories.length}
+          justOnboarded={justOnboarded}
+          onSaveHabit={saveMemoryRule}
+          onSyncMemories={setMemories}
+          onSyncSuggestions={setSuggestions}
+          onPendingProposalChange={setPendingProposal}
+          draftOverrides={draftOverrides}
+          onDraftChange={handleEditPendingDraft}
+          focusedHabit={focusedHabit}
+          onClearFocus={() => setFocusedKey(null)}
+          onTriggerDiscover={() => void handleDiscoverNow()}
+        />
+      )}
     </div>
   );
 }

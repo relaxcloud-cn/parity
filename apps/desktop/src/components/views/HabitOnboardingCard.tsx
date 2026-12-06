@@ -83,17 +83,17 @@ export function HabitOnboardingCard({ onSubmit, onSkip }: HabitOnboardingCardPro
   };
 
   return (
-    <div className="rounded-2xl border border-[#0071e3]/20 bg-[#f7faff] p-4 shadow-[0_1px_6px_rgba(0,113,227,0.06)]">
+    <div className="rounded-2xl border border-accent bg-[#f7faff] p-4 shadow-[0_1px_6px_rgba(59,91,219,0.06)]">
       <div className="flex items-start justify-between gap-2">
         <div className="flex items-center gap-2">
-          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#0071e3]/12 text-[#0071e3]">
+          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-accent-muted text-accent">
             <ClipboardList className="h-3.5 w-3.5" />
           </span>
           <div>
-            <div className="text-[12.5px] font-semibold text-[#1d1d1f]">
+            <div className="text-[12.5px] font-semibold text-primary">
               快速初始化报销习惯（均为选填）
             </div>
-            <div className="text-[11px] text-[#86868b]">
+            <div className="text-[11px] text-secondary">
               留空或跳过不影响使用，后续核验将自动归纳习惯建议
             </div>
           </div>
@@ -102,7 +102,7 @@ export function HabitOnboardingCard({ onSubmit, onSkip }: HabitOnboardingCardPro
           type="button"
           onClick={onSkip}
           title="暂时跳过"
-          className="rounded-full p-1 text-[#86868b] hover:bg-black/[0.05] hover:text-[#1d1d1f]"
+          className="rounded-full p-1 text-secondary hover:bg-muted hover:text-primary"
         >
           <X className="h-3.5 w-3.5" />
         </button>
@@ -110,17 +110,17 @@ export function HabitOnboardingCard({ onSubmit, onSkip }: HabitOnboardingCardPro
 
       <div className="mt-3.5 space-y-3 text-[12px]">
         <div>
-          <div className="mb-1.5 text-[11px] font-medium text-[#6e6e73]">1. 常驻办公城市</div>
+          <div className="mb-1.5 text-[11px] font-medium text-secondary">1. 常驻办公城市</div>
           <div className="flex flex-wrap items-center gap-1.5">
             {CITY_PRESETS.map((preset) => (
               <button
                 key={preset}
                 type="button"
                 onClick={() => setCity((cur) => (cur === preset ? "" : preset))}
-                className={`apple-ease rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
+                className={`transition-colors rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
                   city === preset
-                    ? "bg-[#0071e3] text-white"
-                    : "border border-black/[0.08] bg-white text-[#424245] hover:border-[#0071e3]/40"
+                    ? "bg-accent-bg text-white"
+                    : "border border-border bg-card text-secondary hover:border-accent"
                 }`}
               >
                 {preset}
@@ -130,44 +130,44 @@ export function HabitOnboardingCard({ onSubmit, onSkip }: HabitOnboardingCardPro
               value={CITY_PRESETS.includes(city) ? "" : city}
               onChange={(e) => setCity(e.target.value)}
               placeholder="其他城市…"
-              className="w-24 rounded-full border border-black/[0.08] bg-white px-2.5 py-0.5 text-[11px] text-[#1d1d1f] outline-none focus:border-[#0071e3]"
+              className="w-24 rounded-full border border-border bg-card px-2.5 py-0.5 text-[11px] text-primary outline-none focus:border-accent"
             />
           </div>
         </div>
 
         <div className="grid grid-cols-2 gap-2">
           <div>
-            <div className="mb-1 text-[11px] font-medium text-[#6e6e73]">2. 公司附近地标</div>
+            <div className="mb-1 text-[11px] font-medium text-secondary">2. 公司附近地标</div>
             <input
               value={officeArea}
               onChange={(e) => setOfficeArea(e.target.value)}
               placeholder="如：XX科技园 / XX大厦"
-              className="w-full rounded-xl border border-black/[0.08] bg-white px-2.5 py-1.5 text-[11.5px] text-[#1d1d1f] outline-none focus:border-[#0071e3]"
+              className="w-full rounded-xl border border-border bg-card px-2.5 py-1.5 text-[11.5px] text-primary outline-none focus:border-accent"
             />
           </div>
           <div>
-            <div className="mb-1 text-[11px] font-medium text-[#6e6e73]">住处附近片区</div>
+            <div className="mb-1 text-[11px] font-medium text-secondary">住处附近片区</div>
             <input
               value={homeArea}
               onChange={(e) => setHomeArea(e.target.value)}
               placeholder="如：XX地铁站（无需门牌）"
-              className="w-full rounded-xl border border-black/[0.08] bg-white px-2.5 py-1.5 text-[11.5px] text-[#1d1d1f] outline-none focus:border-[#0071e3]"
+              className="w-full rounded-xl border border-border bg-card px-2.5 py-1.5 text-[11.5px] text-primary outline-none focus:border-accent"
             />
           </div>
         </div>
 
         <div>
-          <div className="mb-1.5 text-[11px] font-medium text-[#6e6e73]">3. 加班打车口径</div>
+          <div className="mb-1.5 text-[11px] font-medium text-secondary">3. 加班打车口径</div>
           <div className="flex flex-wrap gap-1.5">
             {OVERTIME_PRESETS.map((preset) => (
               <button
                 key={preset}
                 type="button"
                 onClick={() => setOvertimeRule((cur) => (cur === preset ? "" : preset))}
-                className={`apple-ease rounded-full px-2.5 py-1 text-[11px] ${
+                className={`transition-colors rounded-full px-2.5 py-1 text-[11px] ${
                   overtimeRule === preset
-                    ? "bg-[#0071e3] font-medium text-white"
-                    : "border border-black/[0.08] bg-white text-[#424245] hover:border-[#0071e3]/40"
+                    ? "bg-accent-bg font-medium text-white"
+                    : "border border-border bg-card text-secondary hover:border-accent"
                 }`}
               >
                 {preset.replace("加班打车归日常报销", "")}
@@ -177,14 +177,14 @@ export function HabitOnboardingCard({ onSubmit, onSkip }: HabitOnboardingCardPro
         </div>
 
         <div>
-          <div className="mb-1 text-[11px] font-medium text-[#6e6e73]">
+          <div className="mb-1 text-[11px] font-medium text-secondary">
             4. 常去出差地与对应项目（选填）
           </div>
           <input
             value={travelNote}
             onChange={(e) => setTravelNote(e.target.value)}
             placeholder="如：去上海张江 → 华东交付项目"
-            className="w-full rounded-xl border border-black/[0.08] bg-white px-2.5 py-1.5 text-[11.5px] text-[#1d1d1f] outline-none focus:border-[#0071e3]"
+            className="w-full rounded-xl border border-border bg-card px-2.5 py-1.5 text-[11.5px] text-primary outline-none focus:border-accent"
           />
         </div>
       </div>
@@ -193,7 +193,7 @@ export function HabitOnboardingCard({ onSubmit, onSkip }: HabitOnboardingCardPro
         <button
           type="button"
           onClick={onSkip}
-          className="apple-ease rounded-full px-3 py-1.5 text-[11.5px] font-medium text-[#86868b] hover:bg-black/[0.05] hover:text-[#424245]"
+          className="transition-colors rounded-full px-3 py-1.5 text-[11.5px] font-medium text-secondary hover:bg-muted hover:text-secondary"
         >
           暂时跳过
         </button>
@@ -201,7 +201,7 @@ export function HabitOnboardingCard({ onSubmit, onSkip }: HabitOnboardingCardPro
           type="button"
           disabled={saving}
           onClick={() => void handleSave()}
-          className="apple-ease inline-flex items-center gap-1 rounded-full bg-[#0071e3] px-3.5 py-1.5 text-[11.5px] font-medium text-white hover:bg-[#0077ed] active:scale-[0.98] disabled:opacity-45"
+          className="transition-colors inline-flex items-center gap-1 rounded-full bg-accent-bg px-3.5 py-1.5 text-[11.5px] font-medium text-white hover:bg-accent-bg active:scale-[0.98] disabled:opacity-45"
         >
           <Check className="h-3.5 w-3.5" />
           {filledCount > 0 ? `保存这 ${filledCount} 项` : "跳过"}

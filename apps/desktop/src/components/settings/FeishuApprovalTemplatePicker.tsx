@@ -81,17 +81,17 @@ export function FeishuApprovalTemplatePicker({
   const selectedTpl = templates.find((t) => t.approvalCode === currentCode);
   if (currentCode && !expanded) {
     return (
-      <div className="mt-3 flex items-center justify-between gap-2 rounded-2xl border border-black/[0.06] bg-[#fbfbfd] px-3.5 py-2.5 text-[12px]">
-        <span className="inline-flex items-center gap-2 text-[#1d1d1f]">
-          <FileSpreadsheet className="h-3.5 w-3.5 text-[#1d7a36]" />
-          <span className="text-[#6e6e73]">已绑定审批模板：</span>
+      <div className="mt-3 flex items-center justify-between gap-2 rounded-2xl border border-border bg-muted px-3.5 py-2.5 text-[12px]">
+        <span className="inline-flex items-center gap-2 text-primary">
+          <FileSpreadsheet className="h-3.5 w-3.5 text-success" />
+          <span className="text-secondary">已绑定审批模板：</span>
           <strong className="font-semibold">{selectedTpl?.approvalName ?? "费用报销审批"}</strong>
         </span>
         <button
           type="button"
           disabled={disabled}
           onClick={() => setExpanded(true)}
-          className="rounded-full bg-white px-2.5 py-1 text-[11px] font-medium text-[#0071e3] shadow-xs hover:bg-[#f5f9ff]"
+          className="rounded-full bg-card px-2.5 py-1 text-[11px] font-medium text-accent shadow-xs hover:bg-accent-muted"
         >
           更换模板
         </button>
@@ -100,20 +100,20 @@ export function FeishuApprovalTemplatePicker({
   }
 
   return (
-    <div className="mt-3 rounded-2xl border border-black/[0.06] bg-[#fbfbfd] p-3.5 text-[12px]">
+    <div className="mt-3 rounded-2xl border border-border bg-muted p-3.5 text-[12px]">
       <div className="flex items-center justify-between gap-2">
-        <span className="inline-flex items-center gap-1.5 font-medium text-[#1d1d1f]">
-          <FileSpreadsheet className="h-3.5 w-3.5 text-[#0071e3]" />
+        <span className="inline-flex items-center gap-1.5 font-medium text-primary">
+          <FileSpreadsheet className="h-3.5 w-3.5 text-accent" />
           自动发现飞书报销审批模板
         </span>
         <button
           type="button"
           disabled={disabled || loading}
           onClick={() => void loadTemplates()}
-          className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[11px] font-medium text-[#424245] shadow-xs hover:bg-[#f5f5f7] disabled:opacity-45"
+          className="inline-flex items-center gap-1 rounded-full bg-card px-2.5 py-1 text-[11px] font-medium text-secondary shadow-xs hover:bg-muted disabled:opacity-45"
         >
           {loading ? (
-            <Loader2 className="h-3 w-3 animate-spin text-[#0071e3]" />
+            <Loader2 className="h-3 w-3 animate-spin text-accent" />
           ) : (
             <RefreshCw className="h-3 w-3" />
           )}
@@ -122,7 +122,7 @@ export function FeishuApprovalTemplatePicker({
       </div>
 
       {hint && (
-        <div className="mt-2.5 rounded-xl border border-[#ff9500]/25 bg-[#fffaf0] px-3 py-2.5 text-[11.5px] text-[#8a4600]">
+        <div className="mt-2.5 rounded-xl border border-warning bg-[#fffaf0] px-3 py-2.5 text-[11.5px] text-[#8a4600]">
           <p className="leading-relaxed">{hint}</p>
           {grantUrl && (
             <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -130,7 +130,7 @@ export function FeishuApprovalTemplatePicker({
                 href={grantUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="apple-ease inline-flex items-center gap-1 rounded-full bg-[#0071e3] px-3 py-1 text-[11px] font-medium text-white hover:bg-[#0077ed]"
+                className="transition-colors inline-flex items-center gap-1 rounded-full bg-accent-bg px-3 py-1 text-[11px] font-medium text-white hover:bg-accent-bg"
               >
                 <ExternalLink className="h-3 w-3" />
                 一键去飞书开放平台开通权限
@@ -138,7 +138,7 @@ export function FeishuApprovalTemplatePicker({
               <button
                 type="button"
                 onClick={() => void loadTemplates()}
-                className="rounded-full border border-black/[0.1] bg-white px-3 py-1 text-[11px] font-medium text-[#1d1d1f] hover:bg-[#f5f5f7]"
+                className="rounded-full border border-border bg-card px-3 py-1 text-[11px] font-medium text-primary hover:bg-muted"
               >
                 已开通，重新拉取
               </button>
@@ -158,22 +158,22 @@ export function FeishuApprovalTemplatePicker({
                 type="button"
                 disabled={disabled || busy}
                 onClick={() => void selectTemplate(tpl)}
-                className={`apple-ease flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left ${
+                className={`transition-colors flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left ${
                   active
-                    ? "border-[#0071e3]/45 bg-[#f5f9ff] text-[#0071e3]"
-                    : "border-black/[0.07] bg-white text-[#1d1d1f] hover:border-[#0071e3]/30"
+                    ? "border-accent bg-accent-muted text-accent"
+                    : "border-border bg-card text-primary hover:border-accent"
                 }`}
               >
                 <div className="min-w-0">
                   <div className="truncate font-medium">{tpl.approvalName}</div>
-                  <div className="apple-num text-[10.5px] text-[#86868b]">
+                  <div className="tabular-nums text-[10.5px] text-secondary">
                     近期使用 {tpl.recentCount} 次
                   </div>
                 </div>
                 {busy ? (
-                  <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-[#0071e3]" />
+                  <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-accent" />
                 ) : active ? (
-                  <Check className="h-3.5 w-3.5 shrink-0 text-[#0071e3]" />
+                  <Check className="h-3.5 w-3.5 shrink-0 text-accent" />
                 ) : null}
               </button>
             );

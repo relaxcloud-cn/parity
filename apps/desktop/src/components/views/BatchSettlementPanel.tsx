@@ -45,17 +45,17 @@ export function BatchSettlementPanel({ sessions, onSettle, onOpenBatch }: Props)
   };
 
   return (
-    <section className="apple-surface shrink-0 overflow-hidden rounded-[18px]">
+    <section className="border border-border bg-card shadow-xs shrink-0 overflow-hidden rounded-[18px]">
       <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
         <div className="flex flex-wrap items-center gap-2.5 text-[12.5px]">
-          <Banknote className="h-4 w-4 shrink-0 text-[#1d7a36]" />
-          <span className="font-semibold text-[#1d1d1f]">批次到账核销</span>
+          <Banknote className="h-4 w-4 shrink-0 text-success" />
+          <span className="font-semibold text-primary">批次到账核销</span>
           {pendingBatches.length > 0 ? (
-            <span className="apple-num rounded-full bg-[#ff9500]/12 px-2.5 py-0.5 text-[11px] font-medium text-[#b25000]">
+            <span className="tabular-nums rounded-full bg-warning-muted px-2.5 py-0.5 text-[11px] font-medium text-warning">
               {pendingBatches.length} 个批次待结清 · ¥{formatMoney(pendingCents)}
             </span>
           ) : (
-            <span className="apple-num inline-flex items-center gap-1 rounded-full bg-[#34c759]/12 px-2.5 py-0.5 text-[11px] font-medium text-[#1d7a36]">
+            <span className="tabular-nums inline-flex items-center gap-1 rounded-full bg-success-muted px-2.5 py-0.5 text-[11px] font-medium text-success">
               <CheckCircle2 className="h-3 w-3" />
               全部 {relevant.length} 个批次已结清（¥{formatMoney(settledCents)}）
             </span>
@@ -65,7 +65,7 @@ export function BatchSettlementPanel({ sessions, onSettle, onOpenBatch }: Props)
         <button
           type="button"
           onClick={() => setExpanded((v) => !v)}
-          className="apple-ease inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11.5px] font-medium text-[#6e6e73] hover:bg-black/[0.05] hover:text-[#1d1d1f]"
+          className="transition-colors inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11.5px] font-medium text-secondary hover:bg-muted hover:text-primary"
         >
           {expanded ? "收起" : `管理 ${relevant.length} 个批次`}
           {expanded ? (
@@ -77,7 +77,7 @@ export function BatchSettlementPanel({ sessions, onSettle, onOpenBatch }: Props)
       </div>
 
       {expanded && (
-        <div className="divide-y divide-black/[0.05] border-t border-black/[0.05] bg-white">
+        <div className="divide-y divide-border border-t border-border bg-card">
           {relevant.map((s) => {
             const isSettled = Boolean(s.settledAt);
             const isBusy = busyId === s.threadId;
@@ -85,34 +85,34 @@ export function BatchSettlementPanel({ sessions, onSettle, onOpenBatch }: Props)
             return (
               <div
                 key={s.threadId}
-                className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 text-[12px] hover:bg-[#f5f5f7]/45"
+                className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 text-[12px] hover:bg-muted/45"
               >
                 <div className="flex min-w-0 flex-1 items-center gap-2.5">
                   <button
                     type="button"
                     onClick={() => void onOpenBatch(s.threadId)}
-                    className="inline-flex min-w-0 items-center gap-1.5 font-medium text-[#1d1d1f] hover:text-[#0071e3]"
+                    className="inline-flex min-w-0 items-center gap-1.5 font-medium text-primary hover:text-accent"
                   >
-                    <FolderOpen className="h-3.5 w-3.5 shrink-0 text-[#86868b]" />
+                    <FolderOpen className="h-3.5 w-3.5 shrink-0 text-secondary" />
                     <span className="truncate">{s.title}</span>
                   </button>
-                  <span className="apple-num shrink-0 text-[11px] text-[#86868b]">
+                  <span className="tabular-nums shrink-0 text-[11px] text-secondary">
                     已申报 {s.submittedCount ?? 0} 笔
                   </span>
                 </div>
 
                 <div className="flex shrink-0 items-center gap-3">
-                  <span className="apple-num text-[13.5px] font-semibold text-[#1d1d1f]">
+                  <span className="tabular-nums text-[13.5px] font-semibold text-primary">
                     ¥{formatMoney(amountCents)}
                   </span>
 
                   {isSettled ? (
-                    <span className="apple-num inline-flex items-center gap-1 rounded-full bg-[#34c759]/12 px-2.5 py-0.5 text-[11px] font-medium text-[#1d7a36]">
+                    <span className="tabular-nums inline-flex items-center gap-1 rounded-full bg-success-muted px-2.5 py-0.5 text-[11px] font-medium text-success">
                       <CheckCircle2 className="h-3 w-3" />
                       已结清 · {s.settledAt}
                     </span>
                   ) : (
-                    <span className="rounded-full bg-[#ff9500]/12 px-2.5 py-0.5 text-[11px] font-medium text-[#b25000]">
+                    <span className="rounded-full bg-warning-muted px-2.5 py-0.5 text-[11px] font-medium text-warning">
                       待结清
                     </span>
                   )}
@@ -122,7 +122,7 @@ export function BatchSettlementPanel({ sessions, onSettle, onOpenBatch }: Props)
                       type="button"
                       disabled={isBusy}
                       onClick={() => void toggleSettle(s)}
-                      className="apple-ease rounded-full px-2.5 py-1 text-[11px] font-medium text-[#86868b] hover:bg-black/[0.05] hover:text-[#1d1d1f] disabled:opacity-45"
+                      className="transition-colors rounded-full px-2.5 py-1 text-[11px] font-medium text-secondary hover:bg-muted hover:text-primary disabled:opacity-45"
                     >
                       撤销
                     </button>
@@ -131,7 +131,7 @@ export function BatchSettlementPanel({ sessions, onSettle, onOpenBatch }: Props)
                       type="button"
                       disabled={isBusy}
                       onClick={() => void toggleSettle(s)}
-                      className="apple-ease rounded-full bg-[#1d1d1f] px-3 py-1 text-[11px] font-medium text-white hover:bg-[#1d7a36] active:scale-[0.97] disabled:opacity-45"
+                      className="transition-colors rounded-full bg-inverted px-3 py-1 text-[11px] font-medium text-white hover:bg-[#15803d] active:scale-[0.97] disabled:opacity-45"
                     >
                       确认到账
                     </button>

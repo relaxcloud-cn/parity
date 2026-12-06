@@ -51,7 +51,7 @@ export function FlowConnectorSvg({
           <g key={y}>
             <path
               d={d}
-              stroke={active ? "rgba(0,113,227,0.22)" : "rgba(0,0,0,0.08)"}
+              stroke={active ? "rgba(59,91,219,0.22)" : "rgba(0,0,0,0.08)"}
               strokeWidth={active ? 2.5 : 1.25}
               strokeLinecap="round"
             />
@@ -59,12 +59,12 @@ export function FlowConnectorSvg({
               <>
                 <path
                   d={d}
-                  stroke="#0071e3"
+                  stroke="#3b5bdb"
                   strokeWidth={2}
                   strokeLinecap="round"
                   className="topology-dash-active"
                 />
-                <circle r="3" fill="#0071e3">
+                <circle r="3" fill="#3b5bdb">
                   <animateMotion dur="1.15s" repeatCount="indefinite" path={d} />
                 </circle>
               </>
@@ -73,12 +73,12 @@ export function FlowConnectorSvg({
                 <>
                   <path
                     d={d}
-                    stroke="rgba(0,113,227,0.26)"
+                    stroke="rgba(59,91,219,0.26)"
                     strokeWidth={1.25}
                     strokeLinecap="round"
                     className="topology-dash-idle"
                   />
-                  <circle r="2" fill="rgba(0,113,227,0.45)">
+                  <circle r="2" fill="rgba(59,91,219,0.45)">
                     <animateMotion
                       dur={`${3.4 + idx * 0.6}s`}
                       begin={`${idx * 0.9}s`}

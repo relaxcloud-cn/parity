@@ -1,17 +1,22 @@
 import { Theme } from "@astryxdesign/core/theme";
-import { neutralTheme } from "@astryxdesign/theme-neutral/built";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import "./index.css";
-import { initTheme } from "./lib/theme";
+import { getThemePreset, useThemeStore } from "./lib/theme";
 
-initTheme();
+function Root() {
+  const themeId = useThemeStore((s) => s.themeId);
+  const colorMode = useThemeStore((s) => s.colorMode);
+  const preset = getThemePreset(themeId);
+
+  return (
+    <Theme theme={preset.theme} mode={colorMode}>
+      <App />
+    </Theme>
+  );
+}
 
 const rootEl = document.getElementById("root");
 if (rootEl) {
-  createRoot(rootEl).render(
-    <Theme theme={neutralTheme}>
-      <App />
-    </Theme>,
-  );
+  createRoot(rootEl).render(<Root />);
 }

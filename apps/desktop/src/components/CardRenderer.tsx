@@ -1,3 +1,8 @@
+import { Badge } from "@astryxdesign/core/Badge";
+import { Button } from "@astryxdesign/core/Button";
+import { Card } from "@astryxdesign/core/Card";
+import { HStack, VStack } from "@astryxdesign/core/Stack";
+import { Text } from "@astryxdesign/core/Text";
 import { CheckCircle2, ChevronDown, ChevronRight, Eye } from "lucide-react";
 import { useState } from "react";
 import { extractDuplicateItems } from "../lib/cardParsers";
@@ -34,63 +39,69 @@ function ResolvedCardBar({
   const expandable = dupItems.length > 0;
 
   return (
-    <div className="rounded-[14px] border border-black/[0.06] bg-[#f5f5f7]/80 text-[12px] text-[#6e6e73]">
+    <Card padding={0} variant="muted">
       <button
         type="button"
         disabled={!expandable}
         onClick={() => expandable && setExpanded((v) => !v)}
-        className={`flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left ${
-          expandable ? "cursor-pointer hover:bg-black/[0.02]" : "cursor-default"
+        className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left ${
+          expandable ? "cursor-pointer hover:bg-surface/60" : "cursor-default"
         }`}
       >
-        <span className="inline-flex items-center gap-2">
-          <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#34c759]" />
-          <span className="font-medium text-[#1d1d1f]">{card.title}</span>
-        </span>
-        <span className="inline-flex items-center gap-1.5 font-medium text-[#1d7a36]">
-          <span>{resolutionLabel ?? "已确认处理"}</span>
+        <HStack align="center" gap={2}>
+          <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-success" />
+          <Text size="xsm" weight="medium">
+            {card.title}
+          </Text>
+        </HStack>
+        <HStack align="center" gap={1.5}>
+          <Badge variant="success" label={resolutionLabel ?? "已确认处理"} />
           {expandable &&
             (expanded ? (
-              <ChevronDown className="h-3.5 w-3.5 text-[#86868b]" />
+              <ChevronDown className="h-3.5 w-3.5 text-secondary" />
             ) : (
-              <ChevronRight className="h-3.5 w-3.5 text-[#86868b]" />
+              <ChevronRight className="h-3.5 w-3.5 text-secondary" />
             ))}
-        </span>
+        </HStack>
       </button>
 
       {expandable && expanded && (
-        <div className="space-y-1.5 border-t border-black/[0.05] px-3.5 py-2.5">
-          {dupItems.map((it) => (
-            <div
-              key={it.key}
-              className="rounded-xl border border-black/[0.05] bg-white px-3 py-2 text-[11.5px]"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <span className="font-medium text-[#1d1d1f]">{it.title}</span>
-                {it.inspectIds[0] && (
-                  <button
-                    type="button"
-                    onClick={() => onInspectInvoice(it.inspectIds[0] ?? "")}
-                    className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-[#0071e3] hover:underline"
-                  >
-                    <Eye className="h-3 w-3" />
-                    查看
-                  </button>
-                )}
-              </div>
-              <div className="mt-0.5 text-[#424245]">{it.candidateLine}</div>
-              <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-[#86868b]">
-                <span className="rounded bg-black/[0.05] px-1.5 py-0.5 text-[10px] text-[#6e6e73]">
-                  {it.matchedBadge}
-                </span>
-                <span>{it.matchedTitle}</span>
-                {it.matchedReason && <span>· {it.matchedReason}</span>}
-              </div>
-            </div>
-          ))}
+        <div className="border-t border-border px-3 py-2.5">
+          <VStack gap={1.5}>
+            {dupItems.map((it) => (
+              <Card key={it.key} padding={2} variant="default">
+                <VStack gap={1}>
+                  <HStack justify="between" align="start" gap={2}>
+                    <Text size="xsm" weight="medium">
+                      {it.title}
+                    </Text>
+                    {it.inspectIds[0] && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        label="查看"
+                        icon={<Eye className="h-3 w-3" />}
+                        onClick={() => onInspectInvoice(it.inspectIds[0] ?? "")}
+                      />
+                    )}
+                  </HStack>
+                  <Text size="xsm" color="secondary">
+                    {it.candidateLine}
+                  </Text>
+                  <HStack wrap="wrap" align="center" gap={1.5}>
+                    <Badge variant="neutral" label={it.matchedBadge} />
+                    <Text size="xsm" color="secondary">
+                      {it.matchedTitle}
+                      {it.matchedReason ? ` · ${it.matchedReason}` : ""}
+                    </Text>
+                  </HStack>
+                </VStack>
+              </Card>
+            ))}
+          </VStack>
         </div>
       )}
-    </div>
+    </Card>
   );
 }
 

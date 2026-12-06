@@ -1,3 +1,7 @@
+import { Button } from "@astryxdesign/core/Button";
+import { HStack, VStack } from "@astryxdesign/core/Stack";
+import { Text } from "@astryxdesign/core/Text";
+import { TextInput } from "@astryxdesign/core/TextInput";
 import { Calendar, FolderUp, Mail } from "lucide-react";
 
 export interface DatePreset {
@@ -21,49 +25,48 @@ export function KickoffDateSection({
   onEndChange: (v: string) => void;
 }) {
   return (
-    <div>
-      <div className="mb-1.5 flex items-center gap-1.5 font-medium text-[#424245]">
-        <Calendar className="h-3.5 w-3.5 text-[#86868b]" />
-        <span>1. 报销消费时间段</span>
-      </div>
-      <div className="mb-2 flex flex-wrap gap-1.5">
+    <VStack gap={1.5}>
+      <HStack align="center" gap={1.5}>
+        <Calendar className="h-3.5 w-3.5 text-secondary" />
+        <Text size="xsm" weight="medium" color="secondary">
+          1. 报销消费时间段
+        </Text>
+      </HStack>
+      <HStack wrap="wrap" gap={1.5}>
         {presets.map((preset) => {
           const active = startDate === preset.startDate && endDate === preset.endDate;
           return (
-            <button
+            <Button
               key={preset.id}
-              type="button"
+              variant={active ? "primary" : "secondary"}
+              size="sm"
+              label={preset.label}
               onClick={() => {
                 onStartChange(preset.startDate);
                 onEndChange(preset.endDate);
               }}
-              className={`apple-ease rounded-full border px-2.5 py-1 text-[11px] font-medium ${
-                active
-                  ? "border-[#0071e3] bg-[#0071e3] text-white"
-                  : "border-black/[0.08] bg-white text-[#424245] hover:border-[#0071e3]/40"
-              }`}
-            >
-              {preset.label}
-            </button>
+            />
           );
         })}
-      </div>
-      <div className="flex items-center gap-2">
+      </HStack>
+      <HStack align="center" gap={2}>
         <input
           type="date"
           value={startDate}
           onChange={(e) => onStartChange(e.target.value)}
-          className="rounded-xl border border-black/[0.09] bg-white px-2.5 py-1 text-[12px] outline-none focus:border-[#0071e3]"
+          className="rounded-lg border border-border bg-card px-2.5 py-1 text-xs text-primary outline-none focus:border-accent"
         />
-        <span className="text-[#86868b]">至</span>
+        <Text size="xsm" color="secondary">
+          至
+        </Text>
         <input
           type="date"
           value={endDate}
           onChange={(e) => onEndChange(e.target.value)}
-          className="rounded-xl border border-black/[0.09] bg-white px-2.5 py-1 text-[12px] outline-none focus:border-[#0071e3]"
+          className="rounded-lg border border-border bg-card px-2.5 py-1 text-xs text-primary outline-none focus:border-accent"
         />
-      </div>
-    </div>
+      </HStack>
+    </VStack>
   );
 }
 
@@ -85,56 +88,52 @@ export function KickoffSourceSection({
   onInboxChange: (v: boolean) => void;
 }) {
   return (
-    <div>
-      <div className="mb-1.5 font-medium text-[#424245]">2. 本次收票方式</div>
-      <div className="flex flex-wrap gap-2">
-        <button
-          type="button"
-          disabled={!hasMail}
+    <VStack gap={1.5}>
+      <Text size="xsm" weight="medium" color="secondary">
+        2. 本次收票方式
+      </Text>
+      <HStack wrap="wrap" gap={2}>
+        <Button
+          variant={source === "mail" ? "primary" : "secondary"}
+          size="sm"
+          isDisabled={!hasMail}
+          label={hasMail ? "从企业邮箱同步" : "企业邮箱未连接"}
+          icon={<Mail className="h-3.5 w-3.5" />}
           onClick={() => onSourceChange("mail")}
-          className={`apple-ease inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-[11.5px] font-medium disabled:opacity-45 ${
-            source === "mail"
-              ? "border-[#0071e3] bg-[#0071e3]/10 text-[#0071e3]"
-              : "border-black/[0.08] bg-white text-[#424245] hover:bg-[#f5f5f7]"
-          }`}
-        >
-          <Mail className="h-3.5 w-3.5" />
-          {hasMail ? "从飞书邮箱同步" : "飞书邮箱未连接"}
-        </button>
-        <button
-          type="button"
+        />
+        <Button
+          variant={source === "local" ? "primary" : "secondary"}
+          size="sm"
+          label="仅处理本地上传 / 图片"
+          icon={<FolderUp className="h-3.5 w-3.5" />}
           onClick={() => onSourceChange("local")}
-          className={`apple-ease inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-[11.5px] font-medium ${
-            source === "local"
-              ? "border-[#0071e3] bg-[#0071e3]/10 text-[#0071e3]"
-              : "border-black/[0.08] bg-white text-[#424245] hover:bg-[#f5f5f7]"
-          }`}
-        >
-          <FolderUp className="h-3.5 w-3.5" />
-          仅处理本地上传 / 图片
-        </button>
-      </div>
+        />
+      </HStack>
       {source === "mail" && (
-        <div className="mt-2 flex flex-wrap items-center gap-3 text-[11.5px] text-[#6e6e73]">
-          <label className="inline-flex items-center gap-1.5">
-            <span>文件夹</span>
-            <input
+        <HStack wrap="wrap" align="center" gap={3}>
+          <HStack align="center" gap={1.5}>
+            <Text size="xsm" color="secondary">
+              文件夹
+            </Text>
+            <TextInput
+              label="文件夹"
+              isLabelHidden
+              size="sm"
+              width={104}
               value={mailFolder}
-              onChange={(e) => onFolderChange(e.target.value)}
-              className="w-24 rounded-lg border border-black/[0.09] bg-white px-2 py-1 text-[11.5px] text-[#1d1d1f] outline-none focus:border-[#0071e3]"
+              onChange={onFolderChange}
             />
-          </label>
-          <label className="inline-flex cursor-pointer items-center gap-1.5">
+          </HStack>
+          <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-secondary">
             <input
               type="checkbox"
               checked={includeInbox}
               onChange={(e) => onInboxChange(e.target.checked)}
-              className="accent-[#0071e3]"
             />
             <span>同时检索收件箱，避免未归档发票遗漏</span>
           </label>
-        </div>
+        </HStack>
       )}
-    </div>
+    </VStack>
   );
 }

@@ -94,14 +94,14 @@ export function ApprovalHistoryView() {
   };
 
   return (
-    <div className="apple-enter h-full space-y-3.5 overflow-y-auto pr-0.5 pb-4">
-      <div className="apple-surface flex flex-wrap items-center justify-between gap-2.5 rounded-[18px] px-4 py-2.5">
+    <div className="h-full space-y-3.5 overflow-y-auto pr-0.5 pb-4">
+      <div className="border border-border bg-card shadow-xs flex flex-wrap items-center justify-between gap-2.5 rounded-[18px] px-4 py-2.5">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#1d1d1f]">
-            <CalendarRange className="h-3.5 w-3.5 text-[#0071e3]" />
+          <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-primary">
+            <CalendarRange className="h-3.5 w-3.5 text-accent" />
             账期视图
           </span>
-          <div className="flex rounded-full bg-black/[0.05] p-0.5 text-[11px]">
+          <div className="flex rounded-full bg-muted p-0.5 text-[11px]">
             {PERIOD_OPTIONS.map((opt) => {
               const active = !selectedMonth && period === opt.key;
               return (
@@ -109,10 +109,10 @@ export function ApprovalHistoryView() {
                   key={opt.key}
                   type="button"
                   onClick={() => handleSelectPeriod(opt.key)}
-                  className={`apple-ease rounded-full px-2.5 py-1 font-medium ${
+                  className={`transition-colors rounded-full px-2.5 py-1 font-medium ${
                     active
-                      ? "bg-white text-[#1d1d1f] shadow-[0_1px_2px_rgba(0,0,0,0.08)]"
-                      : "text-[#6e6e73] hover:text-[#1d1d1f]"
+                      ? "bg-card text-primary shadow-[0_1px_2px_rgba(0,0,0,0.08)]"
+                      : "text-secondary hover:text-primary"
                   }`}
                 >
                   {opt.label}
@@ -125,7 +125,7 @@ export function ApprovalHistoryView() {
             <button
               type="button"
               onClick={() => setSelectedMonth(null)}
-              className="apple-ease inline-flex items-center gap-1 rounded-full bg-[#0071e3]/12 px-2.5 py-1 text-[11px] font-medium text-[#0071e3] hover:bg-[#0071e3]/18"
+              className="transition-colors inline-flex items-center gap-1 rounded-full bg-accent-muted px-2.5 py-1 text-[11px] font-medium text-accent hover:bg-accent-bg/18"
             >
               单月下钻：{formatMonthHeading(selectedMonth)}
               <X className="h-3 w-3" />
@@ -133,9 +133,9 @@ export function ApprovalHistoryView() {
           )}
         </div>
 
-        <div className="flex items-center gap-2 text-[11px] text-[#6e6e73]">
+        <div className="flex items-center gap-2 text-[11px] text-secondary">
           <span>归属口径</span>
-          <div className="flex rounded-full bg-black/[0.05] p-0.5">
+          <div className="flex rounded-full bg-muted p-0.5">
             {(
               [
                 { key: "service", label: "业务发生月" },
@@ -146,10 +146,10 @@ export function ApprovalHistoryView() {
                 key={opt.key}
                 type="button"
                 onClick={() => setDateBasis(opt.key)}
-                className={`apple-ease rounded-full px-2.5 py-1 font-medium ${
+                className={`transition-colors rounded-full px-2.5 py-1 font-medium ${
                   dateBasis === opt.key
-                    ? "bg-white text-[#1d1d1f] shadow-[0_1px_2px_rgba(0,0,0,0.08)]"
-                    : "text-[#6e6e73] hover:text-[#1d1d1f]"
+                    ? "bg-card text-primary shadow-[0_1px_2px_rgba(0,0,0,0.08)]"
+                    : "text-secondary hover:text-primary"
                 }`}
               >
                 {opt.label}
@@ -178,7 +178,7 @@ export function ApprovalHistoryView() {
 
       <BatchSettlementPanel sessions={sessions} onSettle={settleSession} onOpenBatch={openBatch} />
 
-      <div className="apple-surface rounded-[20px] p-5">
+      <div className="border border-border bg-card shadow-xs rounded-[20px] p-5">
         <ReimbursedLedgerTable
           records={periodRecords}
           dateBasis={dateBasis}

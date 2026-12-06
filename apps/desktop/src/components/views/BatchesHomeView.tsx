@@ -1,3 +1,9 @@
+import { Badge } from "@astryxdesign/core/Badge";
+import { Button } from "@astryxdesign/core/Button";
+import { Card } from "@astryxdesign/core/Card";
+import { HStack, VStack } from "@astryxdesign/core/Stack";
+import { Text } from "@astryxdesign/core/Text";
+import { TextInput } from "@astryxdesign/core/TextInput";
 import { CheckCircle2, FileCheck2, Plus } from "lucide-react";
 import { useState } from "react";
 import { useWorkbenchStore } from "../../lib/useWorkbenchStore";
@@ -32,89 +38,90 @@ export function BatchesHomeView() {
   };
 
   return (
-    <div className="apple-enter mx-auto flex h-full max-w-6xl flex-col gap-5 overflow-y-auto px-2 py-2 pb-8">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-[22px] font-semibold tracking-[-0.025em] text-[#1d1d1f]">
+    <div className="mx-auto flex h-full max-w-6xl flex-col gap-5 overflow-y-auto px-2 py-2 pb-8">
+      <HStack justify="between" align="end" gap={3} wrap="wrap">
+        <VStack gap={1}>
+          <Text size="xl" weight="semibold">
             我的报销批次
-          </h1>
-          <p className="mt-1 text-[12.5px] text-[#6e6e73]">
+          </Text>
+          <Text size="sm" color="secondary">
             每个报销批次独立归集票据、核验对话与贴票单；已报销记录在全局台账中共享防重。
-          </p>
-        </div>
+          </Text>
+        </VStack>
 
         <button
           type="button"
           onClick={() => setActiveNav("approvals")}
-          className="apple-ease inline-flex items-center gap-2 rounded-full border border-black/[0.08] bg-white px-3.5 py-2 text-[12px] font-medium text-[#1d1d1f] hover:bg-[#f5f5f7]"
+          className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3.5 py-1.5 hover:bg-muted"
         >
-          <FileCheck2 className="h-3.5 w-3.5 text-[#1d7a36]" />
-          <span>已报销共享台账</span>
-          <span className="apple-num rounded-full bg-[#34c759]/12 px-2 py-0.5 text-[11px] font-semibold text-[#1d7a36]">
-            {reimbursedLedger.length}
-          </span>
+          <FileCheck2 className="h-3.5 w-3.5 text-success" />
+          <Text size="xsm" weight="medium">
+            已报销共享台账
+          </Text>
+          <Badge variant="success" label={String(reimbursedLedger.length)} />
         </button>
-      </div>
+      </HStack>
 
       <OnboardingChecklistCard />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <div className="apple-ease flex min-h-[168px] flex-col justify-between rounded-[20px] border border-dashed border-[#0071e3]/35 bg-[#f5f9ff]/75 p-5">
+        <Card padding={4} variant="blue" minHeight={168}>
           {!creating ? (
             <button
               type="button"
               onClick={() => setCreating(true)}
-              className="flex h-full flex-col items-center justify-center gap-2.5 text-center"
+              className="flex h-full min-h-[136px] w-full flex-col items-center justify-center gap-2.5 text-center"
             >
-              <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#0071e3] text-white shadow-[0_4px_12px_rgba(0,113,227,0.28)]">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent-bg text-on-accent">
                 <Plus className="h-5 w-5" />
               </span>
-              <div>
-                <div className="text-[14.5px] font-semibold text-[#1d1d1f]">新建报销批次</div>
-                <div className="mt-0.5 text-[11.5px] text-[#6e6e73]">
+              <VStack align="center" gap={0.5}>
+                <Text size="base" weight="semibold">
+                  新建报销批次
+                </Text>
+                <Text size="xsm" color="secondary">
                   如「2026年12月出差报销」「日常报销」
-                </div>
-              </div>
+                </Text>
+              </VStack>
             </button>
           ) : (
-            <div className="flex h-full flex-col justify-between gap-3">
-              <div>
-                <div className="text-[13.5px] font-semibold text-[#1d1d1f]">新建报销批次</div>
-                <input
+            <VStack justify="between" gap={3} className="h-full min-h-[136px]">
+              <VStack gap={2}>
+                <Text size="sm" weight="semibold">
+                  新建报销批次
+                </Text>
+                <TextInput
+                  label="批次名称"
+                  isLabelHidden
+                  size="sm"
                   value={newTitle}
-                  onChange={(e) => setNewTitle(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") void handleCreate();
-                    if (e.key === "Escape") setCreating(false);
-                  }}
+                  onChange={setNewTitle}
+                  onEnter={() => void handleCreate()}
                   placeholder="输入批次名称（留空自动按年月命名）"
-                  className="mt-2.5 w-full rounded-xl border border-[#0071e3]/35 bg-white px-3 py-2 text-[12.5px] text-[#1d1d1f] outline-none focus:border-[#0071e3]"
                 />
-              </div>
-              <div className="flex items-center justify-end gap-2">
-                <button
-                  type="button"
+              </VStack>
+              <HStack justify="end" gap={2}>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  label="取消"
                   onClick={() => {
                     setCreating(false);
                     setNewTitle("");
                   }}
-                  className="rounded-full px-3 py-1.5 text-[12px] font-medium text-[#6e6e73] hover:bg-black/[0.05]"
-                >
-                  取消
-                </button>
-                <button
-                  type="button"
-                  disabled={submitting}
+                />
+                <Button
+                  variant="primary"
+                  size="sm"
+                  label="创建并进入"
+                  isDisabled={submitting}
+                  icon={<CheckCircle2 className="h-3.5 w-3.5" />}
                   onClick={() => void handleCreate()}
-                  className="apple-ease inline-flex items-center gap-1 rounded-full bg-[#0071e3] px-4 py-1.5 text-[12px] font-medium text-white hover:bg-[#0077ed] disabled:opacity-50"
-                >
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                  创建并进入
-                </button>
-              </div>
-            </div>
+                />
+              </HStack>
+            </VStack>
           )}
-        </div>
+        </Card>
 
         {sessions.map((s) => (
           <BatchCard

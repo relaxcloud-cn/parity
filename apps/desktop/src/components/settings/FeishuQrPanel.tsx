@@ -118,13 +118,13 @@ export function FeishuQrPanel({ session, onAuthorized, onRetry, onCancel }: Feis
   const secs = String(remaining % 60).padStart(2, "0");
 
   return (
-    <div className="mt-4 rounded-2xl border border-[#0071e3]/20 bg-[#f5f9ff] p-4">
+    <div className="mt-4 rounded-2xl border border-accent bg-accent-muted p-4">
       <div className="flex items-center justify-between">
-        <span className="text-[12.5px] font-semibold text-[#1d1d1f]">使用手机飞书扫码授权</span>
+        <span className="text-[12.5px] font-semibold text-primary">使用手机飞书扫码授权</span>
         <button
           type="button"
           onClick={onCancel}
-          className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[#6e6e73] hover:bg-black/[0.06]"
+          className="inline-flex h-6 w-6 items-center justify-center rounded-full text-secondary hover:bg-muted"
           aria-label="关闭扫码"
         >
           <X className="h-3.5 w-3.5" />
@@ -132,19 +132,19 @@ export function FeishuQrPanel({ session, onAuthorized, onRetry, onCancel }: Feis
       </div>
 
       <div className="mt-3 flex flex-col items-center gap-3 sm:flex-row sm:items-start">
-        <div className="relative shrink-0 overflow-hidden rounded-xl border border-black/[0.08] bg-white p-2 shadow-xs">
+        <div className="relative shrink-0 overflow-hidden rounded-xl border border-border bg-card p-2 shadow-xs">
           <img
             src={qrSrc}
             alt="飞书扫码授权二维码"
             className={`h-40 w-40 ${expired ? "opacity-25 blur-[1px]" : ""}`}
           />
           {expired && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-white/75">
-              <span className="text-[11.5px] font-medium text-[#1d1d1f]">二维码已过期</span>
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-card">
+              <span className="text-[11.5px] font-medium text-primary">二维码已过期</span>
               <button
                 type="button"
                 onClick={onRetry}
-                className="inline-flex items-center gap-1 rounded-full bg-[#0071e3] px-3 py-1 text-[11px] font-medium text-white hover:bg-[#0077ed]"
+                className="inline-flex items-center gap-1 rounded-full bg-accent-bg px-3 py-1 text-[11px] font-medium text-white hover:bg-accent-bg"
               >
                 <RefreshCw className="h-3 w-3" />
                 重新获取
@@ -153,11 +153,11 @@ export function FeishuQrPanel({ session, onAuthorized, onRetry, onCancel }: Feis
           )}
         </div>
 
-        <div className="flex flex-1 flex-col gap-2 text-[12px] text-[#424245]">
+        <div className="flex flex-1 flex-col gap-2 text-[12px] text-secondary">
           {pollError ? (
-            <div className="rounded-xl bg-[#fff2f2] px-3 py-2 text-[#d70015]">{pollError}</div>
+            <div className="rounded-xl bg-[#fff2f2] px-3 py-2 text-error">{pollError}</div>
           ) : (
-            <div className="flex items-center gap-1.5 font-medium text-[#0071e3]">
+            <div className="flex items-center gap-1.5 font-medium text-accent">
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
               <span>
                 等待手机确认中（剩余 {mins}:{secs}）
@@ -167,14 +167,14 @@ export function FeishuQrPanel({ session, onAuthorized, onRetry, onCancel }: Feis
 
           {session.userCode && (
             <div className="flex items-center gap-2">
-              <span className="text-[#86868b]">核对码</span>
-              <code className="rounded-md bg-white px-2 py-0.5 font-mono text-[12px] font-semibold tracking-wider text-[#1d1d1f] ring-1 ring-black/[0.08]">
+              <span className="text-secondary">核对码</span>
+              <code className="rounded-md bg-card px-2 py-0.5 font-mono text-[12px] font-semibold tracking-wider text-primary ring-1 ring-border">
                 {session.userCode}
               </code>
             </div>
           )}
 
-          <p className="text-[11.5px] leading-relaxed text-[#6e6e73]">
+          <p className="text-[11.5px] leading-relaxed text-secondary">
             无需配置回调地址。扫码确认后将自动保存令牌并立即启用飞书邮箱与审批连接器。
           </p>
 
@@ -183,7 +183,7 @@ export function FeishuQrPanel({ session, onAuthorized, onRetry, onCancel }: Feis
               href={session.verificationUri}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1 rounded-full border border-black/[0.1] bg-white px-2.5 py-1 text-[11px] font-medium text-[#1d1d1f] hover:bg-[#f5f5f7]"
+              className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-2.5 py-1 text-[11px] font-medium text-primary hover:bg-muted"
             >
               <ExternalLink className="h-3 w-3" />
               浏览器打开授权页
@@ -192,7 +192,7 @@ export function FeishuQrPanel({ session, onAuthorized, onRetry, onCancel }: Feis
               <button
                 type="button"
                 onClick={onRetry}
-                className="inline-flex items-center gap-1 rounded-full bg-[#0071e3] px-2.5 py-1 text-[11px] font-medium text-white hover:bg-[#0077ed]"
+                className="inline-flex items-center gap-1 rounded-full bg-accent-bg px-2.5 py-1 text-[11px] font-medium text-white hover:bg-accent-bg"
               >
                 <RefreshCw className="h-3 w-3" />
                 重试扫码

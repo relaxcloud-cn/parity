@@ -1,15 +1,21 @@
-import { ShieldCheck } from "lucide-react";
+import { Button } from "@astryxdesign/core/Button";
+import { HStack } from "@astryxdesign/core/Stack";
+import { StatusDot } from "@astryxdesign/core/StatusDot";
+import { Text } from "@astryxdesign/core/Text";
+import { Moon, Sun } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { isTauriRuntime } from "../lib/agentBridge";
+import { useThemeStore } from "../lib/theme";
 import { useWorkbenchStore } from "../lib/useWorkbenchStore";
 import type { NavSection } from "../types/agui";
+import { BrandLogo } from "./BrandLogo";
 import { FxRatePopover } from "./FxRatePopover";
 
 const SECTION_TITLE: Record<NavSection, string> = {
   workbench: "报销工作台",
   batches: "报销批次",
   approvals: "已报销台账",
-  memory: "报销习惯",
+  memory: "报销规则",
   usage: "运行监控与开销",
   settings: "偏好设置",
 };
@@ -23,68 +29,94 @@ export function TopBar() {
       desktopStatus: s.desktopStatus,
     })),
   );
+  const colorMode = useThemeStore((s) => s.colorMode);
+  const setColorMode = useThemeStore((s) => s.setColorMode);
+
   const isTauri = isTauriRuntime();
   const runtimeLabel = isTauri ? "桌面端" : desktopStatus ? "服务已连接" : "演示模式";
   const llmReady = Boolean(desktopStatus?.hasLlm);
+  const dotVariant = llmReady ? "success" : desktopStatus ? "warning" : "neutral";
+  const nextMode = colorMode === "dark" ? "light" : "dark";
 
   return (
-    <header className="no-print apple-vibrancy z-10 flex h-13 shrink-0 items-center justify-between border-b border-black/[0.06] px-5">
-      <div className="flex items-center gap-3">
+    <header className="no-print z-10 flex h-12 shrink-0 items-center justify-between border-b border-border bg-surface px-4">
+      <HStack align="center" gap={2}>
         <button
           type="button"
           onClick={() => setActiveNav("batches")}
-          className="flex items-center gap-2.5 text-left hover:opacity-85"
+          className="flex items-center gap-2 text-left"
         >
-          <span className="flex h-7 w-7 items-center justify-center rounded-[9px] bg-[#1d1d1f] text-white shadow-xs">
-            <ShieldCheck className="h-3.5 w-3.5" />
-          </span>
-          <span className="text-[13px] font-semibold tracking-[-0.01em] text-[#1d1d1f]">
-            智能票据工作台
-          </span>
+          <BrandLogo className="h-6 w-6 shrink-0" />
+          <Text size="sm" weight="semibold">
+            Parity
+          </Text>
         </button>
-        <span className="text-black/15">/</span>
+        <Text size="xsm" color="secondary">
+          /
+        </Text>
         {activeNav === "workbench" ? (
-          <div className="flex items-center gap-2 text-[13px]">
+          <HStack align="center" gap={1.5}>
             <button
               type="button"
               onClick={() => setActiveNav("batches")}
-              className="font-medium text-[#6e6e73] hover:text-[#1d1d1f]"
+              className="text-secondary hover:text-primary"
             >
-              全部批次
+              <Text size="sm" color="secondary">
+                全部批次
+              </Text>
             </button>
-            <span className="text-black/15">/</span>
-            <span className="max-w-[220px] truncate font-semibold text-[#1d1d1f]">
-              {activeSessionTitle}
+            <Text size="xsm" color="secondary">
+              /
+            </Text>
+            <span className="max-w-[240px] truncate">
+              <Text size="sm" weight="semibold">
+                {activeSessionTitle}
+              </Text>
             </span>
-          </div>
+          </HStack>
         ) : (
-          <span className="text-[13px] font-medium text-[#6e6e73]">{SECTION_TITLE[activeNav]}</span>
+          <Text size="sm" color="secondary">
+            {SECTION_TITLE[activeNav]}
+          </Text>
         )}
-      </div>
+      </HStack>
 
-      <div className="flex items-center gap-2">
+      <HStack align="center" gap={2}>
         <FxRatePopover />
+        <Button
+          variant="ghost"
+          size="sm"
+          label={colorMode === "dark" ? "浅色" : "深色"}
+          icon={
+            colorMode === "dark" ? (
+              <Sun className="h-3.5 w-3.5" />
+            ) : (
+              <Moon className="h-3.5 w-3.5" />
+            )
+          }
+          onClick={() => setColorMode(nextMode)}
+        />
         <button
           type="button"
           onClick={() => setActiveNav("settings")}
-          className="apple-ease hidden items-center gap-2 rounded-full border border-black/[0.07] bg-white/80 px-3 py-1.5 text-[11px] font-medium text-[#424245] hover:bg-white sm:inline-flex"
+          className="hidden items-center gap-2 rounded-full border border-border bg-card px-3 py-1 hover:bg-muted sm:inline-flex"
         >
-          <span
-            className={`h-1.5 w-1.5 rounded-full ${
-              llmReady ? "bg-[#34c759]" : desktopStatus ? "bg-[#ff9500]" : "bg-[#8e8e93]"
-            }`}
-          />
-          <span>{runtimeLabel}</span>
+          <StatusDot variant={dotVariant} label={runtimeLabel} />
+          <Text size="xsm" color="secondary">
+            {runtimeLabel}
+          </Text>
           {desktopStatus && (
             <>
-              <span className="text-black/15">|</span>
-              <span className={desktopStatus.hasFeishuMail ? "text-[#1d1d1f]" : "text-[#6e6e73]"}>
+              <Text size="xsm" color="disabled">
+                |
+              </Text>
+              <Text size="xsm" color={desktopStatus.hasFeishuMail ? "primary" : "secondary"}>
                 {desktopStatus.hasFeishuMail ? "企业邮箱已连接" : "本地模式"}
-              </span>
+              </Text>
             </>
           )}
         </button>
-      </div>
+      </HStack>
     </header>
   );
 }

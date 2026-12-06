@@ -1,4 +1,10 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  attachMentionContext,
+  detectMentionQuery,
+  filterMentionInvoices,
+  formatMentionToken,
+} from "../lib/invoiceMentions";
 import {
   type SlashCommand,
   type SlashLocalAction,
@@ -6,13 +12,16 @@ import {
   resolveSlashCommand,
 } from "../lib/slashCommands";
 import { UPLOAD_ACCEPT } from "../lib/uploadApi";
-import type { UploadedAttachment } from "../types/agui";
+import { useWorkbenchStore } from "../lib/useWorkbenchStore";
+import type { InvoiceRow, UploadedAttachment } from "../types/agui";
 import { ComposerToolbar, PendingAttachmentsBar } from "./ChatComposerParts";
+import { InvoiceMentionMenu, MentionedInvoicesBar } from "./InvoiceMentionMenu";
 import { SlashCommandMenu } from "./SlashCommandMenu";
 
 interface ChatComposerProps {
   running: boolean;
   uploading: boolean;
+  invoices: InvoiceRow[];
   pendingAttachments: UploadedAttachment[];
   visionUnsupported?: boolean;
   llmModel?: string;
@@ -27,6 +36,7 @@ interface ChatComposerProps {
   onAddFiles: (files: File[] | FileList) => Promise<void>;
   onRemoveAttachment: (path: string) => void;
   onClearAttachments: () => void;
+  onInspectInvoice?: (id: string) => void;
   onSubmitPrompt: (prompt: string, attachments?: UploadedAttachment[]) => Promise<void>;
   onSteer: (message: string) => Promise<void>;
   onAbort: () => Promise<void>;
@@ -65,6 +75,7 @@ function formatSubmittedPrompt(text: string, markAsSubstitute: boolean, hasFiles
 export function ChatComposer({
   running,
   uploading,
+  invoices,
   pendingAttachments,
   visionUnsupported = false,
   llmModel = "",
@@ -75,6 +86,7 @@ export function ChatComposer({
   onAddFiles,
   onRemoveAttachment,
   onClearAttachments,
+  onInspectInvoice,
   onSubmitPrompt,
   onSteer,
   onAbort,
@@ -82,52 +94,98 @@ export function ChatComposer({
   onOpenUsage,
 }: ChatComposerProps) {
   const [input, setInput] = useState("");
+  const [cursorPos, setCursorPos] = useState(0);
+  const [mentionedInvoices, setMentionedInvoices] = useState<InvoiceRow[]>([]);
   const [markAsSubstitute, setMarkAsSubstitute] = useState(false);
   const [menuDismissed, setMenuDismissed] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(0);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const pendingMentionInvoice = useWorkbenchStore((s) => s.pendingMentionInvoice);
+  const requestMentionInvoice = useWorkbenchStore((s) => s.requestMentionInvoice);
 
-  const matchedCommands = useMemo(() => filterSlashCommands(input), [input]);
-  const showMenu = !menuDismissed && matchedCommands.length > 0;
+  useEffect(() => {
+    if (!pendingMentionInvoice) return;
+    const row = pendingMentionInvoice;
+    requestMentionInvoice(null);
+    const token = `${formatMentionToken(row)} `;
+    setInput((prev) => {
+      const sep = prev.length > 0 && !/\s$/.test(prev) ? " " : "";
+      const next = `${prev}${sep}${token}`;
+      setCursorPos(next.length);
+      return next;
+    });
+    setMentionedInvoices((prev) => (prev.some((x) => x.id === row.id) ? prev : [...prev, row]));
+    requestAnimationFrame(() => {
+      const el = textareaRef.current;
+      if (!el) return;
+      el.focus();
+      el.setSelectionRange(el.value.length, el.value.length);
+      autoResizeTextarea(el);
+    });
+  }, [pendingMentionInvoice, requestMentionInvoice]);
+
+  const mentionMatch = useMemo(() => detectMentionQuery(input, cursorPos), [input, cursorPos]);
+  const mentionCandidates = useMemo(
+    () => (mentionMatch ? filterMentionInvoices(invoices, mentionMatch.query) : []),
+    [invoices, mentionMatch],
+  );
+  const showMentionMenu = !menuDismissed && mentionMatch !== null;
+  const matchedCommands = useMemo(
+    () => (showMentionMenu ? [] : filterSlashCommands(input)),
+    [input, showMentionMenu],
+  );
+  const showMenu = !menuDismissed && !showMentionMenu && matchedCommands.length > 0;
   const safeIndex = matchedCommands.length > 0 ? selectedIndex % matchedCommands.length : 0;
+  const safeMentionIdx =
+    mentionCandidates.length > 0 ? selectedIndex % mentionCandidates.length : 0;
   const canSend = input.trim().length > 0 || pendingAttachments.length > 0;
 
   const clearInput = () => {
     setInput("");
+    setCursorPos(0);
+    setMentionedInvoices([]);
     setMenuDismissed(false);
     setSelectedIndex(0);
     if (textareaRef.current) textareaRef.current.style.height = "auto";
   };
 
-  const executeCommand = async (cmd: SlashCommand) => {
-    clearInput();
-    if (cmd.kind === "action" && cmd.action) {
-      onLocalAction(cmd.action);
-      return;
-    }
-    if (cmd.buildPrompt && !running) {
-      await onSubmitPrompt(cmd.buildPrompt(""));
-    }
+  const insertMention = (row: InvoiceRow) => {
+    if (!mentionMatch) return;
+    const token = `${formatMentionToken(row)} `;
+    const nextText = `${input.slice(0, mentionMatch.start)}${token}${input.slice(mentionMatch.end)}`;
+    const nextCursor = mentionMatch.start + token.length;
+    setInput(nextText);
+    setCursorPos(nextCursor);
+    setSelectedIndex(0);
+    setMentionedInvoices((prev) => (prev.some((x) => x.id === row.id) ? prev : [...prev, row]));
+    requestAnimationFrame(() => {
+      const el = textareaRef.current;
+      if (!el) return;
+      el.focus();
+      el.setSelectionRange(nextCursor, nextCursor);
+      autoResizeTextarea(el);
+    });
   };
 
-  const tryRunSlash = async (text: string): Promise<boolean> => {
-    if (!text || pendingAttachments.length > 0) return false;
-    const resolved = resolveSlashCommand(text);
-    if (!resolved) return false;
+  const executeCommand = (cmd: SlashCommand) => {
     clearInput();
-    if (resolved.kind === "action") {
-      onLocalAction(resolved.action);
-    } else if (!running) {
-      await onSubmitPrompt(resolved.prompt);
-    }
+    onLocalAction(cmd.action);
+  };
+
+  const tryRunSlash = (text: string): boolean => {
+    if (!text || pendingAttachments.length > 0) return false;
+    const action = resolveSlashCommand(text);
+    if (!action) return false;
+    clearInput();
+    onLocalAction(action);
     return true;
   };
 
   const submit = async () => {
     const text = input.trim();
     if (!text && pendingAttachments.length === 0) return;
-    if (await tryRunSlash(text)) return;
+    if (tryRunSlash(text)) return;
     if (running) {
       if (!text) return;
       clearInput();
@@ -135,11 +193,9 @@ export function ChatComposer({
       return;
     }
     const attachmentsToSend = [...pendingAttachments];
-    const taggedPrompt = formatSubmittedPrompt(
-      text,
-      markAsSubstitute,
-      attachmentsToSend.length > 0,
-    );
+    const mentionsToSend = [...mentionedInvoices];
+    const basePrompt = formatSubmittedPrompt(text, markAsSubstitute, attachmentsToSend.length > 0);
+    const taggedPrompt = attachMentionContext(basePrompt, mentionsToSend);
     clearInput();
     setMarkAsSubstitute(false);
     onClearAttachments();
@@ -161,18 +217,44 @@ export function ChatComposer({
       return true;
     }
     if (key === "Tab" && picked) {
-      setInput(picked.argHint ? `${picked.command} ` : picked.command);
+      setInput(picked.command);
       setMenuDismissed(true);
       return true;
     }
     if (key === "Enter" && picked) {
-      void executeCommand(picked);
+      executeCommand(picked);
+      return true;
+    }
+    return false;
+  };
+
+  const handleMentionKey = (key: string): boolean => {
+    if (key === "Escape") {
+      setMenuDismissed(true);
+      return true;
+    }
+    if (mentionCandidates.length === 0) return false;
+    const picked = mentionCandidates[safeMentionIdx];
+    if (key === "ArrowDown") {
+      setSelectedIndex((prev) => (prev + 1) % mentionCandidates.length);
+      return true;
+    }
+    if (key === "ArrowUp") {
+      setSelectedIndex((prev) => (prev - 1 + mentionCandidates.length) % mentionCandidates.length);
+      return true;
+    }
+    if ((key === "Enter" || key === "Tab") && picked) {
+      insertMention(picked);
       return true;
     }
     return false;
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (showMentionMenu && handleMentionKey(e.key)) {
+      e.preventDefault();
+      return;
+    }
     if (showMenu && handleMenuKey(e.key)) {
       e.preventDefault();
       return;
@@ -202,6 +284,16 @@ export function ChatComposer({
   return (
     <div className="px-4 pt-2 pb-3.5">
       <div className="relative">
+        {showMentionMenu && (
+          <InvoiceMentionMenu
+            invoices={mentionCandidates}
+            query={mentionMatch?.query ?? ""}
+            selectedIndex={safeMentionIdx}
+            onHover={setSelectedIndex}
+            onSelect={insertMention}
+          />
+        )}
+
         {showMenu && (
           <SlashCommandMenu
             commands={matchedCommands}
@@ -214,7 +306,12 @@ export function ChatComposer({
           />
         )}
 
-        <div className="apple-ease rounded-[24px] border border-black/[0.09] bg-[#f5f5f7]/85 shadow-[0_2px_10px_rgba(0,0,0,0.03)] focus-within:border-[#0071e3]/45 focus-within:bg-white focus-within:shadow-[0_4px_20px_rgba(0,113,227,0.09)]">
+        <div className="rounded-2xl border border-border bg-muted/60 transition-colors focus-within:border-accent focus-within:bg-surface">
+          <MentionedInvoicesBar
+            invoices={mentionedInvoices}
+            onInspect={(id) => onInspectInvoice?.(id)}
+            onRemove={(id) => setMentionedInvoices((prev) => prev.filter((item) => item.id !== id))}
+          />
           <PendingAttachmentsBar
             attachments={pendingAttachments}
             visionUnsupported={visionUnsupported}
@@ -231,18 +328,21 @@ export function ChatComposer({
               value={input}
               onChange={(e) => {
                 setInput(e.target.value);
+                setCursorPos(e.currentTarget.selectionStart ?? e.target.value.length);
                 setMenuDismissed(false);
                 setSelectedIndex(0);
                 autoResizeTextarea(e.currentTarget);
               }}
+              onClick={(e) => setCursorPos(e.currentTarget.selectionStart ?? input.length)}
+              onKeyUp={(e) => setCursorPos(e.currentTarget.selectionStart ?? input.length)}
               onKeyDown={handleKeyDown}
               onPaste={handlePaste}
               placeholder={
                 running
                   ? "核验进行中，输入补充要求按 Enter 实时调整执行方向…"
-                  : "输入核验指令，按 / 选择快捷操作，或拖入发票文件与收据图片…"
+                  : "输入指令，按 @ 引用票据修改描述，按 / 快捷操作，或拖入发票…"
               }
-              className="max-h-[132px] w-full resize-none bg-transparent text-[13px] leading-relaxed text-[#1d1d1f] outline-none placeholder:text-[#86868b]"
+              className="max-h-[132px] w-full resize-none bg-transparent text-[13px] leading-relaxed text-primary outline-none placeholder:text-secondary"
             />
           </div>
 

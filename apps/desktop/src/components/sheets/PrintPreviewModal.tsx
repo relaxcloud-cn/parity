@@ -1,3 +1,7 @@
+import { Button } from "@astryxdesign/core/Button";
+import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
+import { HStack } from "@astryxdesign/core/Stack";
+import { Text } from "@astryxdesign/core/Text";
 import { Download, FileSpreadsheet, Package, Paperclip, Printer, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
@@ -59,126 +63,97 @@ export function PrintPreviewModal() {
   const zipFile = artifacts.find((a) => a.kind === "zip");
 
   return (
-    <div className="print-reset fixed inset-0 z-50 flex flex-col bg-black/35 backdrop-blur-[3px]">
-      <div className="no-print flex flex-wrap items-center justify-between gap-2.5 border-b border-black/[0.08] bg-white/95 px-5 py-3 shadow-xs">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="flex rounded-[12px] bg-black/[0.05] p-0.5">
-            {SHEET_TABS.map((t) => (
-              <button
-                key={t.key}
-                type="button"
-                onClick={() => setSheetTab(t.key)}
-                className={`apple-ease rounded-[10px] px-3.5 py-1.5 text-[12px] font-medium ${
-                  sheetTab === t.key
-                    ? "bg-white text-[#1d1d1f] shadow-[0_1px_2px_rgba(0,0,0,0.08)]"
-                    : "text-[#6e6e73] hover:text-[#1d1d1f]"
-                }`}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setIncludeOriginals((v) => !v)}
-            className={`apple-ease inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11.5px] font-medium ${
-              includeOriginals
-                ? "border-[#0071e3]/35 bg-[#0071e3]/10 text-[#0071e3]"
-                : "border-black/[0.08] bg-white text-[#6e6e73] hover:text-[#1d1d1f]"
-            }`}
+    <div className="print-reset fixed inset-0 z-50 flex flex-col bg-overlay backdrop-blur-xs">
+      <div className="no-print flex flex-wrap items-center justify-between gap-2.5 border-b border-border bg-surface px-5 py-2.5">
+        <HStack wrap="wrap" align="center" gap={2}>
+          <SegmentedControl
+            label="贴票单类型"
+            value={sheetTab}
+            onChange={(v) => setSheetTab(v as SheetTab)}
+            size="sm"
           >
-            <Paperclip className="h-3.5 w-3.5" />
-            附带原始发票{includeOriginals && attachmentPages > 0 ? ` (${attachmentPages}联)` : ""}
-          </button>
+            {SHEET_TABS.map((t) => (
+              <SegmentedControlItem key={t.key} value={t.key} label={t.label} />
+            ))}
+          </SegmentedControl>
+
+          <Button
+            variant={includeOriginals ? "primary" : "secondary"}
+            size="sm"
+            label={`附带原始发票${includeOriginals && attachmentPages > 0 ? ` (${attachmentPages}联)` : ""}`}
+            icon={<Paperclip className="h-3.5 w-3.5" />}
+            onClick={() => setIncludeOriginals((v) => !v)}
+          />
 
           {includeOriginals && (
-            <div className="flex rounded-full bg-black/[0.05] p-0.5 text-[11px]">
-              <button
-                type="button"
-                onClick={() => setLayout("2up")}
-                className={`apple-ease rounded-full px-2.5 py-1 font-medium ${
-                  layout === "2up"
-                    ? "bg-white text-[#1d1d1f] shadow-[0_1px_2px_rgba(0,0,0,0.08)]"
-                    : "text-[#6e6e73]"
-                }`}
-              >
-                每页两张
-              </button>
-              <button
-                type="button"
-                onClick={() => setLayout("1up")}
-                className={`apple-ease rounded-full px-2.5 py-1 font-medium ${
-                  layout === "1up"
-                    ? "bg-white text-[#1d1d1f] shadow-[0_1px_2px_rgba(0,0,0,0.08)]"
-                    : "text-[#6e6e73]"
-                }`}
-              >
-                每页一张
-              </button>
-            </div>
+            <SegmentedControl
+              label="拼版模式"
+              value={layout}
+              onChange={(v) => setLayout(v as PrintLayoutMode)}
+              size="sm"
+            >
+              <SegmentedControlItem value="2up" label="每页两张" />
+              <SegmentedControlItem value="1up" label="每页一张" />
+            </SegmentedControl>
           )}
 
-          <span className="hidden text-[11.5px] text-[#86868b] xl:inline">
-            {activeMeta?.sheetName} · 点击单元格可直接编辑
+          <span className="hidden xl:inline">
+            <Text size="xsm" color="secondary">
+              {activeMeta?.sheetName} · 点击单元格可直接编辑
+            </Text>
           </span>
-        </div>
+        </HStack>
 
-        <div className="flex items-center gap-2">
+        <HStack align="center" gap={2}>
           {xlsxFile && (
-            <a
+            <Button
+              variant="secondary"
+              size="sm"
+              label="明细表"
+              icon={<FileSpreadsheet className="h-3.5 w-3.5" />}
               href={xlsxFile.url}
-              download={xlsxFile.name}
-              className="apple-ease inline-flex items-center gap-1.5 rounded-full border border-black/[0.08] bg-white px-3 py-1.5 text-[12px] font-medium text-[#1d1d1f] hover:bg-[#f5f5f7]"
-            >
-              <FileSpreadsheet className="h-3.5 w-3.5 text-[#1d7a46]" />
-              明细表
-            </a>
+            />
           )}
           {zipFile && (
-            <a
+            <Button
+              variant="secondary"
+              size="sm"
+              label="归档包"
+              icon={<Package className="h-3.5 w-3.5" />}
               href={zipFile.url}
-              download={zipFile.name}
-              className="apple-ease inline-flex items-center gap-1.5 rounded-full border border-black/[0.08] bg-white px-3 py-1.5 text-[12px] font-medium text-[#1d1d1f] hover:bg-[#f5f5f7]"
-            >
-              <Package className="h-3.5 w-3.5 text-[#0071e3]" />
-              归档包
-            </a>
+            />
           )}
           {!xlsxFile && !zipFile && (
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              size="sm"
+              label="生成归档包"
+              icon={<Download className="h-3.5 w-3.5" />}
               onClick={() => {
                 setPrintModalOpen(false);
                 void startPrompt("为当前可报销票据导出报销明细汇总表与票据归档包");
               }}
-              className="apple-ease inline-flex items-center gap-1.5 rounded-full border border-black/[0.08] bg-white px-3 py-1.5 text-[12px] font-medium text-[#1d1d1f] hover:bg-[#f5f5f7]"
-            >
-              <Download className="h-3.5 w-3.5 text-[#6e6e73]" />
-              生成归档包
-            </button>
+            />
           )}
-          <button
-            type="button"
+          <Button
+            variant="primary"
+            size="sm"
+            label={includeOriginals ? "打印成册" : "仅打报销单"}
+            icon={<Printer className="h-3.5 w-3.5" />}
             onClick={() => window.print()}
-            className="apple-ease inline-flex items-center gap-1.5 rounded-full bg-[#0071e3] px-4 py-1.5 text-[12px] font-medium text-white hover:bg-[#0077ed] active:scale-[0.98]"
-          >
-            <Printer className="h-3.5 w-3.5" />
-            {includeOriginals ? "打印成册" : "仅打报销单"}
-          </button>
-          <button
-            type="button"
+          />
+          <Button
+            variant="ghost"
+            size="sm"
+            label="关闭"
+            icon={<X className="h-4 w-4" />}
             onClick={() => setPrintModalOpen(false)}
-            title="关闭打印预览 (Esc)"
-            className="apple-ease flex h-8 w-8 items-center justify-center rounded-full text-[#6e6e73] hover:bg-black/[0.06] hover:text-[#1d1d1f]"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
+          />
+        </HStack>
       </div>
 
-      <div className="print-reset flex-1 overflow-auto bg-[#e8e8ed]/90 p-6">
-        <div className="print-reset mx-auto max-w-[794px] rounded-xl border border-black/[0.08] bg-white shadow-[0_12px_40px_rgba(0,0,0,0.12)]">
+      <div className="print-reset flex-1 overflow-auto bg-muted p-6">
+        <div className="paper-sheet print-reset mx-auto max-w-[794px] rounded-xl border border-border bg-white text-black shadow-lg">
           <EditableReimbursementSheet tab={sheetTab} invoices={matched} config={config} />
         </div>
         {includeOriginals && (

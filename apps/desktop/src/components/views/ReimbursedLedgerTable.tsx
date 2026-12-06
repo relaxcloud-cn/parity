@@ -107,55 +107,55 @@ function LedgerTableRow({
 }) {
   const isPending = row.status === "PENDING";
   const statusPill = isPending
-    ? { label: "审批中", cls: "bg-[#ff9500]/12 text-[#b25000]", title: "审批流程进行中" }
+    ? { label: "审批中", cls: "bg-warning-muted text-warning", title: "审批流程进行中" }
     : settledAt
       ? {
           label: "已结清",
-          cls: "bg-[#34c759]/15 text-[#1d7a36]",
+          cls: "bg-success-muted text-success",
           title: `已于 ${settledAt} 确认款项到账`,
         }
       : {
           label: "待到账",
-          cls: "bg-[#0071e3]/10 text-[#0071e3]",
+          cls: "bg-accent-muted text-accent",
           title: "已提交报销，待财务款项到账核销",
         };
   return (
-    <tr className="hover:bg-[#f5f5f7]/50">
-      <td className="apple-num whitespace-nowrap px-3.5 py-3">
-        <div className="font-medium text-[#1d1d1f]">{row.serviceDate ?? row.submittedAt}</div>
+    <tr className="hover:bg-muted/50">
+      <td className="tabular-nums whitespace-nowrap px-3.5 py-3">
+        <div className="font-medium text-primary">{row.serviceDate ?? row.submittedAt}</div>
         {row.serviceDate && (
-          <div className="text-[10.5px] text-[#86868b]">提交 {row.submittedAt}</div>
+          <div className="text-[10.5px] text-secondary">提交 {row.submittedAt}</div>
         )}
       </td>
       <td className="max-w-[280px] px-3.5 py-3">
-        <div className="truncate font-medium text-[#1d1d1f]">{row.title}</div>
-        <div className="mt-0.5 truncate text-[11px] text-[#86868b]">
+        <div className="truncate font-medium text-primary">{row.title}</div>
+        <div className="mt-0.5 truncate text-[11px] text-secondary">
           {row.summary}
           {row.projectName ? ` · ${row.projectName}` : ""}
         </div>
       </td>
       <td className="px-3.5 py-3">
         {row.category ? (
-          <span className="rounded-full bg-black/[0.05] px-2 py-0.5 text-[10.5px] font-medium text-[#424245]">
+          <span className="rounded-full bg-muted px-2 py-0.5 text-[10.5px] font-medium text-secondary">
             {CATEGORY_LABEL[row.category]}
           </span>
         ) : (
           <span className="text-[11px] text-[#aeaeb2]">—</span>
         )}
         {row.invoiceNumber && (
-          <div className="apple-num mt-1 text-[10.5px] text-[#86868b]">{row.invoiceNumber}</div>
+          <div className="tabular-nums mt-1 text-[10.5px] text-secondary">{row.invoiceNumber}</div>
         )}
       </td>
       <td className="px-3.5 py-3">
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="rounded-full bg-black/[0.05] px-2 py-0.5 text-[10.5px] text-[#6e6e73]">
+          <span className="rounded-full bg-muted px-2 py-0.5 text-[10.5px] text-secondary">
             {row.source === "feishu" ? "企业审批" : "本地台账"}
           </span>
           {row.batchId && row.batchTitle && (
             <button
               type="button"
               onClick={() => onOpenBatch(row.batchId ?? "")}
-              className="apple-ease inline-flex items-center gap-1 rounded-full bg-[#0071e3]/[0.08] px-2 py-0.5 text-[10.5px] font-medium text-[#0071e3] hover:bg-[#0071e3]/15"
+              className="transition-colors inline-flex items-center gap-1 rounded-full bg-accent-muted px-2 py-0.5 text-[10.5px] font-medium text-accent hover:bg-accent-muted"
             >
               <FolderOpen className="h-2.5 w-2.5" />
               {row.batchTitle}
@@ -163,7 +163,7 @@ function LedgerTableRow({
           )}
         </div>
       </td>
-      <td className="apple-num whitespace-nowrap px-3.5 py-3 text-right text-[13px] font-semibold text-[#1d1d1f]">
+      <td className="tabular-nums whitespace-nowrap px-3.5 py-3 text-right text-[13px] font-semibold text-primary">
         ¥{row.amountYuan}
       </td>
       <td className="whitespace-nowrap px-3.5 py-3 text-right">
@@ -178,7 +178,7 @@ function LedgerTableRow({
             <button
               type="button"
               onClick={() => onPreviewOriginal(row.id)}
-              className="apple-ease inline-flex items-center gap-0.5 rounded-full border border-black/[0.08] bg-white px-2 py-0.5 text-[10.5px] font-medium text-[#0071e3] hover:bg-[#0071e3]/[0.07]"
+              className="transition-colors inline-flex items-center gap-0.5 rounded-full border border-border bg-card px-2 py-0.5 text-[10.5px] font-medium text-accent hover:bg-accent-muted"
             >
               <Eye className="h-2.5 w-2.5" />
               原件
@@ -188,7 +188,7 @@ function LedgerTableRow({
             <button
               type="button"
               onClick={onRevert}
-              className="apple-ease inline-flex items-center gap-0.5 rounded-full border border-black/[0.08] bg-[#f5f5f7] px-2 py-0.5 text-[10.5px] font-medium text-[#6e6e73] hover:bg-black/[0.07] hover:text-[#1d1d1f]"
+              className="transition-colors inline-flex items-center gap-0.5 rounded-full border border-border bg-muted px-2 py-0.5 text-[10.5px] font-medium text-secondary hover:bg-black/[0.07] hover:text-primary"
             >
               <RotateCcw className="h-2.5 w-2.5" />
               移回
@@ -243,10 +243,10 @@ export function ReimbursedLedgerTable({
 
   if (records.length === 0) {
     return (
-      <div className="mx-auto my-8 max-w-md rounded-2xl border border-dashed border-black/[0.08] bg-[#f5f5f7]/60 p-8 text-center text-[12.5px] text-[#6e6e73]">
+      <div className="mx-auto my-8 max-w-md rounded-2xl border border-dashed border-border bg-muted p-8 text-center text-[12.5px] text-secondary">
         <CheckCircle2 className="mx-auto h-6 w-6 text-[#aeaeb2]" />
-        <p className="mt-2.5 font-semibold text-[#1d1d1f]">历史已报销台账（跨批次共享）</p>
-        <p className="mt-1 text-[12px] leading-relaxed text-[#86868b]">
+        <p className="mt-2.5 font-semibold text-primary">历史已报销台账（跨批次共享）</p>
+        <p className="mt-1 text-[12px] leading-relaxed text-secondary">
           仅汇总所有批次已提交审批、手动标记已报销或从企业审批同步的历史记录，用于跨批次与跨期补开发票的防重核验。
         </p>
       </div>
@@ -258,16 +258,16 @@ export function ReimbursedLedgerTable({
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative">
-            <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[#86868b]" />
+            <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-secondary" />
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="搜索销方、票号、项目或批次…"
-              className="w-60 rounded-full border border-black/[0.09] bg-[#f5f5f7]/70 py-1.5 pr-3 pl-8 text-[12px] text-[#1d1d1f] outline-none focus:border-[#0071e3]/50 focus:bg-white"
+              className="w-60 rounded-full border border-border bg-muted py-1.5 pr-3 pl-8 text-[12px] text-primary outline-none focus:border-accent focus:bg-card"
             />
           </div>
 
-          <div className="flex rounded-full bg-black/[0.05] p-0.5 text-[11px]">
+          <div className="flex rounded-full bg-muted p-0.5 text-[11px]">
             {(
               [
                 { key: "all", label: "全部分类" },
@@ -280,10 +280,10 @@ export function ReimbursedLedgerTable({
                 key={opt.key}
                 type="button"
                 onClick={() => setCatFilter(opt.key)}
-                className={`apple-ease rounded-full px-2.5 py-1 font-medium ${
+                className={`transition-colors rounded-full px-2.5 py-1 font-medium ${
                   catFilter === opt.key
-                    ? "bg-white text-[#1d1d1f] shadow-[0_1px_2px_rgba(0,0,0,0.08)]"
-                    : "text-[#6e6e73]"
+                    ? "bg-card text-primary shadow-[0_1px_2px_rgba(0,0,0,0.08)]"
+                    : "text-secondary"
                 }`}
               >
                 {opt.label}
@@ -294,7 +294,7 @@ export function ReimbursedLedgerTable({
           <select
             value={sourceFilter}
             onChange={(e) => setSourceFilter(e.target.value as "all" | "feishu" | "manual")}
-            className="rounded-full border border-black/[0.09] bg-white px-3 py-1.5 text-[11.5px] text-[#424245] outline-none"
+            className="rounded-full border border-border bg-card px-3 py-1.5 text-[11.5px] text-secondary outline-none"
           >
             <option value="all">全部来源</option>
             <option value="feishu">企业审批</option>
@@ -306,17 +306,17 @@ export function ReimbursedLedgerTable({
           type="button"
           disabled={filtered.length === 0}
           onClick={() => exportLedgerCsv(filtered, settledBatchMap)}
-          className="apple-ease inline-flex items-center gap-1.5 rounded-full border border-black/[0.09] bg-white px-3.5 py-1.5 text-[11.5px] font-medium text-[#1d1d1f] hover:bg-[#f5f5f7] disabled:opacity-40"
+          className="transition-colors inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3.5 py-1.5 text-[11.5px] font-medium text-primary hover:bg-muted disabled:opacity-40"
         >
-          <Download className="h-3.5 w-3.5 text-[#1d7a36]" />
+          <Download className="h-3.5 w-3.5 text-success" />
           导出对账单
         </button>
       </div>
 
-      <div className="overflow-x-auto rounded-2xl border border-black/[0.06] bg-white">
+      <div className="overflow-x-auto rounded-2xl border border-border bg-card">
         <table className="w-full border-collapse text-left text-[12px]">
           <thead>
-            <tr className="border-b border-black/[0.06] bg-[#fbfbfd] text-[11px] font-medium text-[#86868b]">
+            <tr className="border-b border-border bg-muted text-[11px] font-medium text-secondary">
               <th className="px-3.5 py-2.5">业务 / 提交日期</th>
               <th className="px-3.5 py-2.5">销方与明细</th>
               <th className="px-3.5 py-2.5">分类与票号</th>
@@ -325,10 +325,10 @@ export function ReimbursedLedgerTable({
               <th className="px-3.5 py-2.5 text-right">状态与操作</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-black/[0.05]">
+          <tbody className="divide-y divide-border">
             {groupedByMonth.length === 0 ? (
               <tr>
-                <td colSpan={6} className="px-4 py-10 text-center text-[12px] text-[#86868b]">
+                <td colSpan={6} className="px-4 py-10 text-center text-[12px] text-secondary">
                   {periodLabel ? `「${periodLabel}」暂无匹配的台账记录` : "没有匹配的台账记录"}
                   ，请调整账期、搜索关键词或筛选条件。
                 </td>
@@ -336,20 +336,20 @@ export function ReimbursedLedgerTable({
             ) : (
               groupedByMonth.map(([monthKey, group]) => (
                 <Fragment key={monthKey}>
-                  <tr className="bg-[#f5f5f7]/80">
+                  <tr className="bg-muted">
                     <td
                       colSpan={4}
-                      className="px-3.5 py-2 text-[11.5px] font-semibold text-[#1d1d1f]"
+                      className="px-3.5 py-2 text-[11.5px] font-semibold text-primary"
                     >
                       <span>{formatMonthHeading(monthKey)}</span>
-                      <span className="apple-num ml-2 font-normal text-[#86868b]">
+                      <span className="tabular-nums ml-2 font-normal text-secondary">
                         共 {group.rows.length} 笔
                       </span>
                     </td>
-                    <td className="apple-num px-3.5 py-2 text-right text-[12px] font-semibold text-[#1d1d1f]">
+                    <td className="tabular-nums px-3.5 py-2 text-right text-[12px] font-semibold text-primary">
                       ¥{fmtCents(group.totalCents)}
                     </td>
-                    <td className="px-3.5 py-2 text-right text-[10.5px] text-[#86868b]">
+                    <td className="px-3.5 py-2 text-right text-[10.5px] text-secondary">
                       月度小计
                     </td>
                   </tr>
@@ -370,11 +370,11 @@ export function ReimbursedLedgerTable({
           </tbody>
           {filtered.length > 0 && (
             <tfoot>
-              <tr className="border-t border-black/[0.06] bg-[#fbfbfd] text-[11.5px] font-medium text-[#6e6e73]">
+              <tr className="border-t border-border bg-muted text-[11.5px] font-medium text-secondary">
                 <td colSpan={4} className="px-3.5 py-2.5">
                   当前筛选共 {filtered.length} 条记录
                 </td>
-                <td className="apple-num px-3.5 py-2.5 text-right text-[13px] font-semibold text-[#1d1d1f]">
+                <td className="tabular-nums px-3.5 py-2.5 text-right text-[13px] font-semibold text-primary">
                   ¥{fmtCents(filteredCents)}
                 </td>
                 <td />

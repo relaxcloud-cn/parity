@@ -1,3 +1,6 @@
+import { Badge } from "@astryxdesign/core/Badge";
+import { VStack } from "@astryxdesign/core/Stack";
+import { Text } from "@astryxdesign/core/Text";
 import {
   Activity,
   BookMarked,
@@ -21,7 +24,7 @@ const PRIMARY_ITEMS: NavItem[] = [
   { key: "batches", label: "全部批次", icon: FolderKanban },
   { key: "workbench", label: "工作台", icon: LayoutGrid },
   { key: "approvals", label: "报销台账", icon: FileCheck2 },
-  { key: "memory", label: "报销习惯", icon: BookMarked },
+  { key: "memory", label: "报销规则", icon: BookMarked },
   { key: "usage", label: "运行开销", icon: Activity },
 ];
 
@@ -43,17 +46,23 @@ export function NavRail() {
         key={item.key}
         type="button"
         onClick={() => setActiveNav(item.key)}
-        className={`apple-ease relative flex w-[60px] flex-col items-center gap-1 rounded-[14px] py-2.5 text-[11px] font-medium active:scale-[0.96] ${
+        className={`relative flex w-[62px] flex-col items-center gap-1 rounded-xl py-2 transition-colors ${
           active
-            ? "bg-white text-[#0071e3] shadow-[0_1px_3px_rgba(0,0,0,0.06),0_4px_12px_rgba(0,0,0,0.04)]"
-            : "text-[#6e6e73] hover:bg-black/[0.04] hover:text-[#1d1d1f]"
+            ? "bg-card text-accent shadow-xs ring-1 ring-border"
+            : "text-secondary hover:bg-muted hover:text-primary"
         }`}
       >
         <Icon className="h-[17px] w-[17px]" />
-        <span className="tracking-[-0.01em]">{item.label}</span>
+        <Text
+          size="xsm"
+          weight={active ? "semibold" : "medium"}
+          color={active ? "accent" : "secondary"}
+        >
+          {item.label}
+        </Text>
         {badge > 0 && (
-          <span className="apple-num absolute top-1.5 right-2 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#ff3b30] px-1 text-[10px] font-semibold leading-none text-white shadow-xs">
-            {badge > 9 ? "9+" : badge}
+          <span className="absolute top-1 right-1">
+            <Badge variant="error" label={badge > 9 ? "9+" : String(badge)} />
           </span>
         )}
       </button>
@@ -61,8 +70,10 @@ export function NavRail() {
   };
 
   return (
-    <nav className="no-print flex w-[76px] shrink-0 flex-col items-center justify-between py-3.5">
-      <div className="flex flex-col items-center gap-1.5">{PRIMARY_ITEMS.map(renderBtn)}</div>
+    <nav className="no-print flex w-[76px] shrink-0 flex-col items-center justify-between py-3">
+      <VStack align="center" gap={1}>
+        {PRIMARY_ITEMS.map(renderBtn)}
+      </VStack>
       <div>{renderBtn({ key: "settings", label: "偏好设置", icon: SlidersHorizontal })}</div>
     </nav>
   );

@@ -1,3 +1,10 @@
+import { Badge } from "@astryxdesign/core/Badge";
+import { Button } from "@astryxdesign/core/Button";
+import { Card } from "@astryxdesign/core/Card";
+import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
+import { HStack, VStack } from "@astryxdesign/core/Stack";
+import { Text } from "@astryxdesign/core/Text";
+import { TextInput } from "@astryxdesign/core/TextInput";
 import { Eye, Tag } from "lucide-react";
 import { useState } from "react";
 import { extractClassifyItems } from "../../lib/cardParsers";
@@ -11,21 +18,15 @@ interface Props {
 }
 
 const CATEGORIES: { value: InvoiceCategory; label: string }[] = [
-  { value: "daily", label: "日常费用" },
-  { value: "travel", label: "差旅费用" },
-  { value: "entertainment", label: "业务招待" },
+  { value: "daily", label: "日常" },
+  { value: "travel", label: "差旅" },
+  { value: "entertainment", label: "招待" },
 ];
 
 export function ClassifyConfirmCard({ card, onAction, onInspectInvoice }: Props) {
   const invoices = useWorkbenchStore((s) => s.invoices);
   const openOriginalPreview = useWorkbenchStore((s) => s.openOriginalPreview);
   const items = extractClassifyItems(card, invoices);
-  const inspect = (id: string) => {
-    if (id) {
-      onInspectInvoice?.(id);
-      openOriginalPreview([id]);
-    }
-  };
   const isBatch = items.length > 1;
   const [selected, setSelected] = useState<Record<string, InvoiceCategory>>(() =>
     Object.fromEntries(items.map((it) => [it.key, it.suggested])),
@@ -34,20 +35,28 @@ export function ClassifyConfirmCard({ card, onAction, onInspectInvoice }: Props)
     Object.fromEntries(items.map((it) => [it.key, it.projectName])),
   );
   const [ent, setEnt] = useState({ location: "", purpose: "" });
-  const single = items[0];
-  const singleCat = single ? (selected[single.key] ?? "daily") : "daily";
-  const singleLabel = CATEGORIES.find((c) => c.value === singleCat)?.label ?? "已确认";
-  const submitSingle = () =>
-    single &&
-    onAction(
-      {
-        card_id: card.card_id,
-        action: "confirm_classify",
-        payload: { invoiceId: single.invoiceId, category: singleCat, ...ent },
-      },
-      `已归入${singleLabel}`,
-    );
-  const submitBatch = () => {
+
+  const inspect = (id: string) => {
+    if (!id) return;
+    onInspectInvoice?.(id);
+    openOriginalPreview([id]);
+  };
+
+  const handleSubmit = () => {
+    const single = items[0];
+    if (!isBatch && single) {
+      const cat = selected[single.key] ?? "daily";
+      const label = CATEGORIES.find((c) => c.value === cat)?.label ?? "已确认";
+      onAction(
+        {
+          card_id: card.card_id,
+          action: "confirm_classify",
+          payload: { invoiceId: single.invoiceId, category: cat, ...ent },
+        },
+        `已归入${label}费用`,
+      );
+      return;
+    }
     const resolved = items.map((it) => {
       const proj = (projects[it.key] ?? "").trim();
       return {
@@ -62,137 +71,119 @@ export function ClassifyConfirmCard({ card, onAction, onInspectInvoice }: Props)
     );
   };
 
-  return (
-    <div className="rounded-[16px] border border-black/[0.07] bg-white p-4 shadow-[0_1px_3px_rgba(0,0,0,0.03)]">
-      <div className="flex items-center justify-between text-[13px] font-semibold text-[#1d1d1f]">
-        <span className="inline-flex items-center gap-2">
-          <Tag className="h-4 w-4 text-[#0071e3]" />
-          {card.title}
-        </span>
-        {isBatch ? (
-          <span className="rounded-full bg-[#0071e3]/10 px-2 py-0.5 text-[10.5px] font-medium text-[#0071e3]">
-            共 {items.length} 笔
-          </span>
-        ) : (
-          <span className="apple-num text-[#1d1d1f]">¥{single?.amountYuan ?? "0"}</span>
-        )}
-      </div>
+  const single = items[0];
 
-      {!isBatch && single ? (
-        <>
-          <p className="apple-num mt-1 text-[11.5px] text-[#86868b]">
-            {single.date} · {single.vendor}
-          </p>
-          <div className="mt-3 grid grid-cols-3 rounded-[11px] bg-black/[0.05] p-0.5">
-            {CATEGORIES.map((c) => (
-              <button
-                key={c.value}
-                type="button"
-                onClick={() => setSelected({ [single.key]: c.value })}
-                className={`apple-ease rounded-[9px] py-1.5 text-[11.5px] font-medium ${
-                  singleCat === c.value ? "bg-white text-[#1d1d1f] shadow-xs" : "text-[#6e6e73]"
-                }`}
-              >
-                {c.label}
-              </button>
-            ))}
-          </div>
-          {singleCat === "entertainment" && (
-            <div className="mt-3 grid grid-cols-2 gap-2">
-              <input
-                value={ent.location}
-                onChange={(e) => setEnt((p) => ({ ...p, location: e.target.value }))}
-                placeholder="招待地点"
-                className="rounded-xl border border-black/[0.09] bg-[#f5f5f7]/70 px-3 py-2 text-[12px] outline-none focus:border-[#0071e3]/50 focus:bg-white"
-              />
-              <input
-                value={ent.purpose}
-                onChange={(e) => setEnt((p) => ({ ...p, purpose: e.target.value }))}
-                placeholder="招待事由"
-                className="rounded-xl border border-black/[0.09] bg-[#f5f5f7]/70 px-3 py-2 text-[12px] outline-none focus:border-[#0071e3]/50 focus:bg-white"
-              />
-            </div>
+  return (
+    <Card padding={4}>
+      <VStack gap={3}>
+        <HStack justify="between" align="center" gap={2}>
+          <HStack align="center" gap={1.5}>
+            <Tag className="h-4 w-4 text-accent" />
+            <Text size="sm" weight="semibold">
+              {card.title}
+            </Text>
+          </HStack>
+          {isBatch ? (
+            <Badge variant="info" label={`共 ${items.length} 笔`} />
+          ) : (
+            <Text size="sm" weight="semibold" hasTabularNumbers>
+              ¥{single?.amountYuan ?? "0"}
+            </Text>
           )}
-          <div className="mt-3.5">
-            <button
-              type="button"
-              onClick={submitSingle}
-              className="apple-ease rounded-full bg-[#0071e3] px-4 py-1.5 text-[12px] font-medium text-white hover:bg-[#0077ed]"
-            >
-              确认归类并入账
-            </button>
-          </div>
-        </>
-      ) : (
-        <>
-          <div className="mt-3 divide-y divide-black/[0.05] rounded-xl border border-black/[0.06] bg-[#fbfbfd]">
-            {items.map((it) => {
-              const cat = selected[it.key] ?? "daily";
-              return (
-                <div key={it.key} className="space-y-1.5 px-3 py-2.5 text-[12px]">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex min-w-0 items-center gap-2">
+        </HStack>
+
+        <VStack gap={2}>
+          {items.map((it) => {
+            const cat = selected[it.key] ?? "daily";
+            return (
+              <Card key={it.key} padding={3} variant="muted">
+                <VStack gap={1.5}>
+                  <HStack justify="between" align="center" gap={2} wrap="wrap">
+                    <HStack align="center" gap={1.5} className="min-w-0">
                       <button
                         type="button"
                         onClick={() => it.invoiceId && onInspectInvoice?.(it.invoiceId)}
-                        className="truncate text-left font-medium text-[#1d1d1f] hover:text-[#0071e3]"
+                        className="truncate text-left hover:text-accent"
                       >
-                        {it.vendor}
+                        <Text size="xsm" weight="semibold">
+                          {it.vendor}
+                        </Text>
                       </button>
-                      <span className="apple-num shrink-0 font-semibold text-[#1d1d1f]">
+                      <Text size="xsm" weight="semibold" hasTabularNumbers>
                         ¥{it.amountYuan}
-                      </span>
+                      </Text>
                       {it.invoiceId && (
-                        <button
-                          type="button"
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          label="原件"
+                          icon={<Eye className="h-3 w-3" />}
                           onClick={() => inspect(it.invoiceId)}
-                          className="inline-flex shrink-0 items-center gap-0.5 text-[10.5px] font-medium text-[#0071e3] hover:underline"
-                        >
-                          <Eye className="h-3 w-3" />
-                          原件
-                        </button>
+                        />
                       )}
-                    </div>
-                    <div className="flex shrink-0 rounded-full bg-black/[0.06] p-0.5 text-[10.5px]">
+                    </HStack>
+                    <SegmentedControl
+                      label={`${it.vendor}分类`}
+                      value={cat}
+                      onChange={(v) =>
+                        setSelected((p) => ({ ...p, [it.key]: v as InvoiceCategory }))
+                      }
+                      size="sm"
+                    >
                       {CATEGORIES.map((c) => (
-                        <button
-                          key={c.value}
-                          type="button"
-                          onClick={() => setSelected((p) => ({ ...p, [it.key]: c.value }))}
-                          className={`rounded-full px-2.5 py-0.5 font-medium ${cat === c.value ? "bg-white text-[#0071e3] shadow-xs" : "text-[#6e6e73]"}`}
-                        >
-                          {c.label.replace("费用", "")}
-                        </button>
+                        <SegmentedControlItem key={c.value} value={c.value} label={c.label} />
                       ))}
-                    </div>
-                  </div>
-                  <div className="apple-num leading-relaxed text-[11px] text-[#6e6e73]">
+                    </SegmentedControl>
+                  </HStack>
+                  <Text size="xsm" color="secondary" hasTabularNumbers>
                     {it.date}
                     {it.description ? ` · ${it.description}` : ""}
-                  </div>
+                  </Text>
                   {cat === "travel" && (
-                    <input
+                    <TextInput
+                      label="归属项目"
+                      isLabelHidden
+                      size="sm"
                       value={projects[it.key] ?? ""}
-                      onChange={(e) => setProjects((p) => ({ ...p, [it.key]: e.target.value }))}
+                      onChange={(v) => setProjects((p) => ({ ...p, [it.key]: v }))}
                       placeholder="归属项目（差旅必填，如：XX项目）"
-                      className="w-full rounded-lg border border-black/[0.08] bg-white px-2.5 py-1 text-[11px] text-[#1d1d1f] outline-none focus:border-[#0071e3]"
                     />
                   )}
-                </div>
-              );
-            })}
-          </div>
-          <div className="mt-3.5">
-            <button
-              type="button"
-              onClick={submitBatch}
-              className="apple-ease rounded-full bg-[#0071e3] px-4 py-1.5 text-[12px] font-medium text-white hover:bg-[#0077ed]"
-            >
-              确认归类并入账（{items.length} 笔）
-            </button>
-          </div>
-        </>
-      )}
-    </div>
+                  {!isBatch && cat === "entertainment" && (
+                    <div className="grid grid-cols-2 gap-2">
+                      <TextInput
+                        label="招待地点"
+                        isLabelHidden
+                        size="sm"
+                        value={ent.location}
+                        onChange={(v) => setEnt((p) => ({ ...p, location: v }))}
+                        placeholder="招待地点"
+                      />
+                      <TextInput
+                        label="招待事由"
+                        isLabelHidden
+                        size="sm"
+                        value={ent.purpose}
+                        onChange={(v) => setEnt((p) => ({ ...p, purpose: v }))}
+                        placeholder="招待事由"
+                      />
+                    </div>
+                  )}
+                </VStack>
+              </Card>
+            );
+          })}
+        </VStack>
+
+        <HStack>
+          <Button
+            variant="primary"
+            size="sm"
+            label={isBatch ? `确认归类并入账（${items.length} 笔）` : "确认归类并入账"}
+            onClick={handleSubmit}
+          />
+        </HStack>
+      </VStack>
+    </Card>
   );
 }

@@ -105,26 +105,26 @@ export function UsageHeatmap({ buckets }: Props) {
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2 text-[12px]">
         <div className="flex items-center gap-2">
-          <span className="font-semibold text-[#1d1d1f]">年度调用热力图</span>
-          <span className="apple-num text-[#86868b]">
+          <span className="font-semibold text-primary">年度调用热力图</span>
+          <span className="tabular-nums text-secondary">
             近一年累计 {yearTokens.toLocaleString()} tokens · {yearRuns} 次运行
           </span>
         </div>
-        <div className="apple-num text-[11.5px] text-[#424245]">
+        <div className="tabular-nums text-[11.5px] text-secondary">
           {hovered && !hovered.future ? (
             <span>
               <strong>{hovered.date}</strong> · {hovered.totalTokens.toLocaleString()} tokens ·{" "}
               {hovered.runs} 次运行 · {hovered.toolCalls} 步调用
             </span>
           ) : (
-            <span className="text-[#86868b]">悬停任意日期方格查看明细</span>
+            <span className="text-secondary">悬停任意日期方格查看明细</span>
           )}
         </div>
       </div>
 
       <div className="w-full">
         <div className="mb-1.5 flex items-center pl-6">
-          <div className="relative h-4 flex-1 overflow-hidden text-[10.5px] text-[#86868b]">
+          <div className="relative h-4 flex-1 overflow-hidden text-[10.5px] text-secondary">
             {monthLabels.map((m) => (
               <span
                 key={`${m.colIndex}_${m.label}`}
@@ -138,7 +138,7 @@ export function UsageHeatmap({ buckets }: Props) {
         </div>
 
         <div className="flex items-stretch gap-2">
-          <div className="flex w-4 shrink-0 flex-col justify-between py-0.5 text-[10px] text-[#86868b]">
+          <div className="flex w-4 shrink-0 flex-col justify-between py-0.5 text-[10px] text-secondary">
             <span />
             <span>一</span>
             <span />
@@ -175,7 +175,7 @@ export function UsageHeatmap({ buckets }: Props) {
         </div>
       </div>
 
-      <div className="flex items-center justify-end gap-1.5 text-[11px] text-[#86868b]">
+      <div className="flex items-center justify-end gap-1.5 text-[11px] text-secondary">
         <span>少</span>
         {([0, 1, 2, 3, 4] as const).map((lvl) => (
           <span key={lvl} className={`h-2.5 w-2.5 rounded-[2.5px] ${LEVEL_COLORS[lvl]}`} />

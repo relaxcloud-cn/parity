@@ -1,3 +1,10 @@
+import { Badge } from "@astryxdesign/core/Badge";
+import { Button } from "@astryxdesign/core/Button";
+import { Card } from "@astryxdesign/core/Card";
+import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
+import { HStack, VStack } from "@astryxdesign/core/Stack";
+import { Text } from "@astryxdesign/core/Text";
+import { TextInput } from "@astryxdesign/core/TextInput";
 import { ArrowRightLeft, Check, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import {
@@ -64,125 +71,122 @@ export function SubstituteMatchCard({
   };
 
   return (
-    <div className="rounded-[16px] border border-[#5856d6]/25 bg-[#f8f7ff] p-4 shadow-[0_1px_4px_rgba(88,86,214,0.08)]">
-      <div className="flex items-center justify-between gap-2">
-        <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#1d1d1f]">
-          <ArrowRightLeft className="h-4 w-4 text-[#5856d6]" />
-          {card.title}
-        </span>
-        <span className="rounded-full bg-[#5856d6]/12 px-2 py-0.5 text-[10.5px] font-medium text-[#4240b3]">
-          仅限替票池
-        </span>
-      </div>
+    <Card padding={4} variant="purple">
+      <VStack gap={3}>
+        <HStack justify="between" align="center" gap={2}>
+          <HStack align="center" gap={1.5}>
+            <ArrowRightLeft className="h-4 w-4 text-accent" />
+            <Text size="sm" weight="semibold">
+              {card.title}
+            </Text>
+          </HStack>
+          <Badge variant="purple" label="仅限替票池" />
+        </HStack>
 
-      <div className="mt-2.5 rounded-xl border border-black/[0.06] bg-white px-3 py-2 text-[12px]">
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-[11px] font-medium text-[#86868b]">
-            原无票支出 · {originalDate}
-          </span>
-          <span className="apple-num text-[14px] font-semibold text-[#1d1d1f]">
-            实付 ¥{formatCentsYuan(actualPaidCents)}
-          </span>
-        </div>
-        <input
-          value={purpose}
-          onChange={(e) => setPurpose(e.target.value)}
-          placeholder="填写写入贴票单的原消费事由"
-          className="mt-1.5 w-full rounded-lg border border-black/[0.08] bg-[#fbfbfd] px-2.5 py-1 text-[12px] text-[#1d1d1f] outline-none focus:border-[#5856d6]"
-        />
-      </div>
+        <Card padding={3} variant="default">
+          <VStack gap={1.5}>
+            <HStack justify="between" align="center">
+              <Text size="xsm" color="secondary">
+                原无票支出 · {originalDate}
+              </Text>
+              <Text size="sm" weight="semibold" hasTabularNumbers>
+                实付 ¥{formatCentsYuan(actualPaidCents)}
+              </Text>
+            </HStack>
+            <TextInput
+              label="原消费事由"
+              isLabelHidden
+              size="sm"
+              value={purpose}
+              onChange={setPurpose}
+              placeholder="填写写入贴票单的原消费事由"
+            />
+          </VStack>
+        </Card>
 
-      <div className="mt-2.5 space-y-1.5">
-        {candidates.map((c) => {
-          const checked = selectedIds.has(c.id);
-          return (
-            <label
-              key={c.id}
-              className={`flex cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2 text-[12px] ${
-                checked
-                  ? "border-[#5856d6]/35 bg-white"
-                  : "border-black/[0.06] bg-white/50 opacity-60"
-              }`}
+        <VStack gap={1.5}>
+          {candidates.map((c) => {
+            const checked = selectedIds.has(c.id);
+            return (
+              <Card key={c.id} padding={2} variant={checked ? "default" : "muted"}>
+                <label className="flex cursor-pointer items-center justify-between gap-2 text-xs">
+                  <HStack align="center" gap={2} className="min-w-0">
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => toggle(c.id)}
+                      className="h-3.5 w-3.5 shrink-0"
+                    />
+                    <VStack gap={0} className="min-w-0">
+                      <Text size="xsm" weight="medium">
+                        {c.vendor}
+                      </Text>
+                      <Text size="xsm" color="secondary">
+                        {c.date}
+                        {c.invoiceNumber ? ` · 票号 ${c.invoiceNumber.slice(-8)}` : ""}
+                      </Text>
+                    </VStack>
+                  </HStack>
+                  <Text size="xsm" weight="semibold" hasTabularNumbers>
+                    票面 ¥{formatCentsYuan(c.faceCents)}
+                  </Text>
+                </label>
+              </Card>
+            );
+          })}
+        </VStack>
+
+        <Card padding={2} variant="default">
+          <HStack justify="between" align="center" gap={2} wrap="wrap">
+            <Text size="xsm" color="secondary" hasTabularNumbers>
+              票面 ¥{formatCentsYuan(totalFaceCents)}
+              {diffCents > 0
+                ? `（超出 ¥${formatCentsYuan(diffCents)}）`
+                : diffCents < 0
+                  ? `（尚差 ¥${formatCentsYuan(-diffCents)}）`
+                  : "（一致）"}
+            </Text>
+            <SegmentedControl
+              label="冲抵金额口径"
+              value={amountMode}
+              onChange={(v) => setAmountMode(v as SubstituteAmountMode)}
+              size="sm"
             >
-              <div className="flex min-w-0 items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={checked}
-                  onChange={() => toggle(c.id)}
-                  className="h-3.5 w-3.5 shrink-0 accent-[#5856d6]"
-                />
-                <div className="min-w-0">
-                  <div className="truncate font-medium text-[#1d1d1f]">{c.vendor}</div>
-                  <div className="text-[11px] text-[#86868b]">
-                    {c.date}
-                    {c.invoiceNumber ? ` · 票号 ${c.invoiceNumber.slice(-8)}` : ""}
-                  </div>
-                </div>
-              </div>
-              <span className="apple-num shrink-0 font-semibold text-[#1d1d1f]">
-                票面 ¥{formatCentsYuan(c.faceCents)}
-              </span>
-            </label>
-          );
-        })}
-      </div>
+              <SegmentedControlItem
+                value="actual_paid"
+                label={`按实付 ¥${formatCentsYuan(Math.min(actualPaidCents, totalFaceCents))}`}
+              />
+              <SegmentedControlItem
+                value="ticket_face"
+                label={`按票面 ¥${formatCentsYuan(totalFaceCents)}`}
+              />
+            </SegmentedControl>
+          </HStack>
+        </Card>
 
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white/80 px-3 py-2 text-[11.5px]">
-        <span className="text-[#6e6e73]">
-          票面{" "}
-          <strong className="apple-num text-[#1d1d1f]">¥{formatCentsYuan(totalFaceCents)}</strong>
-          {diffCents > 0
-            ? `（超出 ¥${formatCentsYuan(diffCents)}）`
-            : diffCents < 0
-              ? `（尚差 ¥${formatCentsYuan(-diffCents)}）`
-              : "（一致）"}
-        </span>
-        <div className="flex rounded-full bg-black/[0.05] p-0.5 text-[11px]">
-          <button
-            type="button"
-            onClick={() => setAmountMode("actual_paid")}
-            className={`rounded-full px-2.5 py-0.5 font-medium ${
-              amountMode === "actual_paid" ? "bg-white text-[#1d1d1f] shadow-2xs" : "text-[#6e6e73]"
-            }`}
-          >
-            按实付 ¥{formatCentsYuan(Math.min(actualPaidCents, totalFaceCents))}
-          </button>
-          <button
-            type="button"
-            onClick={() => setAmountMode("ticket_face")}
-            className={`rounded-full px-2.5 py-0.5 font-medium ${
-              amountMode === "ticket_face" ? "bg-white text-[#1d1d1f] shadow-2xs" : "text-[#6e6e73]"
-            }`}
-          >
-            按票面 ¥{formatCentsYuan(totalFaceCents)}
-          </button>
-        </div>
-      </div>
-
-      <div className="mt-3 flex items-center justify-end gap-2">
-        <button
-          type="button"
-          onClick={() =>
-            onAction(
-              { card_id: card.card_id, action: "cancel_substitute_pair", payload: { expenseId } },
-              "暂不配对替票",
-            )
-          }
-          className="inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[11.5px] font-medium text-[#6e6e73] hover:bg-black/[0.05]"
-        >
-          <X className="h-3.5 w-3.5" />
-          暂不配对
-        </button>
-        <button
-          type="button"
-          disabled={chosen.length === 0}
-          onClick={handleConfirm}
-          className="inline-flex items-center gap-1 rounded-full bg-[#5856d6] px-3.5 py-1.5 text-[11.5px] font-medium text-white hover:bg-[#4947c5] disabled:opacity-40"
-        >
-          <Check className="h-3.5 w-3.5" />
-          确认冲抵（报销 ¥{formatCentsYuan(finalCents)}）
-        </button>
-      </div>
-    </div>
+        <HStack justify="end" gap={2}>
+          <Button
+            variant="ghost"
+            size="sm"
+            label="暂不配对"
+            icon={<X className="h-3.5 w-3.5" />}
+            onClick={() =>
+              onAction(
+                { card_id: card.card_id, action: "cancel_substitute_pair", payload: { expenseId } },
+                "暂不配对替票",
+              )
+            }
+          />
+          <Button
+            variant="primary"
+            size="sm"
+            isDisabled={chosen.length === 0}
+            label={`确认冲抵（报销 ¥${formatCentsYuan(finalCents)}）`}
+            icon={<Check className="h-3.5 w-3.5" />}
+            onClick={handleConfirm}
+          />
+        </HStack>
+      </VStack>
+    </Card>
   );
 }

@@ -1,3 +1,7 @@
+import { Button } from "@astryxdesign/core/Button";
+import { Card } from "@astryxdesign/core/Card";
+import { HStack, VStack } from "@astryxdesign/core/Stack";
+import { Text } from "@astryxdesign/core/Text";
 import { ShieldCheck } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { AgUiCard, CardAction } from "../../types/agui";
@@ -85,62 +89,68 @@ export function ApprovalConfirmCard({ card, onAction }: Props) {
   };
 
   return (
-    <div className="rounded-[16px] border border-black/[0.08] bg-white p-4 shadow-[0_1px_3px_rgba(0,0,0,0.03)]">
-      <div className="flex items-center justify-between text-[13px] font-semibold text-[#1d1d1f]">
-        <span className="inline-flex items-center gap-2">
-          <ShieldCheck className="h-4 w-4 text-[#0071e3]" />
-          {card.title}
-        </span>
-        <span className="apple-num text-[#1d1d1f]">¥{totalYuan}</span>
-      </div>
+    <Card padding={4}>
+      <VStack gap={3}>
+        <HStack justify="between" align="center">
+          <HStack align="center" gap={1.5}>
+            <ShieldCheck className="h-4 w-4 text-accent" />
+            <Text size="sm" weight="semibold">
+              {card.title}
+            </Text>
+          </HStack>
+          <Text size="sm" weight="semibold" hasTabularNumbers>
+            ¥{totalYuan}
+          </Text>
+        </HStack>
 
-      <div className="mt-3 divide-y divide-black/[0.05] rounded-xl bg-[#f5f5f7]/80 px-3 py-1">
-        {items.map((item) => (
-          <label
-            key={item.id}
-            className="flex cursor-pointer items-center justify-between gap-3 py-2 text-[12px]"
-          >
-            <span className="inline-flex min-w-0 items-center gap-2.5 text-[#1d1d1f]">
-              <input
-                type="checkbox"
-                checked={selectedIds.includes(item.id)}
-                onChange={() => toggle(item.id)}
-                className="shrink-0 accent-[#0071e3]"
-              />
-              <span className="truncate">{item.title}</span>
-            </span>
-            <span className="apple-num shrink-0 font-medium text-[#424245]">
-              ¥{item.amountYuan}
-            </span>
-          </label>
-        ))}
-      </div>
+        <Card padding={2} variant="muted">
+          <div className="divide-y divide-border">
+            {items.map((item) => (
+              <label
+                key={item.id}
+                className="flex cursor-pointer items-center justify-between gap-3 py-2 text-xs"
+              >
+                <span className="inline-flex min-w-0 items-center gap-2 text-primary">
+                  <input
+                    type="checkbox"
+                    checked={selectedIds.includes(item.id)}
+                    onChange={() => toggle(item.id)}
+                    className="shrink-0"
+                  />
+                  <span className="truncate">{item.title}</span>
+                </span>
+                <Text size="xsm" weight="medium" color="secondary" hasTabularNumbers>
+                  ¥{item.amountYuan}
+                </Text>
+              </label>
+            ))}
+          </div>
+        </Card>
 
-      <div className="mt-3.5 flex gap-2">
-        {!armed ? (
-          <button
-            type="button"
-            disabled={selectedIds.length === 0}
-            onClick={() => setArmed(true)}
-            className="apple-ease rounded-full bg-[#0071e3] px-4 py-1.5 text-[12px] font-medium text-white hover:bg-[#0077ed] active:scale-[0.98] disabled:opacity-40"
-          >
-            提交已选 {selectedIds.length} 笔报销审批
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={() =>
-              onAction(
-                { card_id: card.card_id, action: "approve_submit", payload: { selectedIds } },
-                `已确认提交 ${selectedIds.length} 笔审批`,
-              )
-            }
-            className="apple-ease rounded-full bg-[#d70015] px-4 py-1.5 text-[12px] font-medium text-white hover:bg-[#b80012] active:scale-[0.98]"
-          >
-            再次点击确认提交（提交后不可撤销）
-          </button>
-        )}
-      </div>
-    </div>
+        <HStack gap={2}>
+          {!armed ? (
+            <Button
+              variant="primary"
+              size="sm"
+              isDisabled={selectedIds.length === 0}
+              label={`提交已选 ${selectedIds.length} 笔报销审批`}
+              onClick={() => setArmed(true)}
+            />
+          ) : (
+            <Button
+              variant="destructive"
+              size="sm"
+              label="再次点击确认提交（提交后不可撤销）"
+              onClick={() =>
+                onAction(
+                  { card_id: card.card_id, action: "approve_submit", payload: { selectedIds } },
+                  `已确认提交 ${selectedIds.length} 笔审批`,
+                )
+              }
+            />
+          )}
+        </HStack>
+      </VStack>
+    </Card>
   );
 }

@@ -39,14 +39,14 @@ function CardActions({
         <button
           type="button"
           onClick={onConfirmDelete}
-          className="rounded-full bg-[#ff3b30] px-2.5 py-0.5 text-[11px] font-medium text-white hover:bg-[#d70015]"
+          className="rounded-full bg-error px-2.5 py-0.5 text-[11px] font-medium text-white hover:bg-error"
         >
           确认删除
         </button>
         <button
           type="button"
           onClick={onCancelDelete}
-          className="rounded-full px-2 py-0.5 text-[11px] text-[#6e6e73] hover:bg-black/[0.05]"
+          className="rounded-full px-2 py-0.5 text-[11px] text-secondary hover:bg-muted"
         >
           取消
         </button>
@@ -60,10 +60,10 @@ function CardActions({
           type="button"
           onClick={onToggleFocus}
           title={focused ? "取消右侧助手引用" : "引用到右侧助手上下文"}
-          className={`apple-ease inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium ${
+          className={`transition-colors inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium ${
             focused
-              ? "bg-[#0071e3] text-white"
-              : "text-[#6e6e73] hover:bg-[#0071e3]/10 hover:text-[#0071e3]"
+              ? "bg-accent-bg text-white"
+              : "text-secondary hover:bg-accent-muted hover:text-accent"
           }`}
         >
           <Sparkles className="h-3 w-3" />
@@ -74,7 +74,7 @@ function CardActions({
         type="button"
         onClick={onStartEdit}
         title="编辑内容"
-        className="apple-ease rounded-full p-1.5 text-[#86868b] hover:bg-black/[0.05] hover:text-[#1d1d1f]"
+        className="transition-colors rounded-full p-1.5 text-secondary hover:bg-muted hover:text-primary"
       >
         <Pencil className="h-3 w-3" />
       </button>
@@ -82,7 +82,7 @@ function CardActions({
         type="button"
         onClick={onRequestDelete}
         title="删除该条习惯"
-        className="apple-ease rounded-full p-1.5 text-[#86868b] hover:bg-[#ff3b30]/10 hover:text-[#d70015]"
+        className="transition-colors rounded-full p-1.5 text-secondary hover:bg-error-muted hover:text-error"
       >
         <Trash2 className="h-3 w-3" />
       </button>
@@ -96,13 +96,13 @@ function resolveCardClass(
   editing: boolean,
   focused: boolean,
 ): string {
-  if (pendingDelete) return "border-[#ff3b30]/40 bg-[#fff5f5]/85";
-  if (hasPendingUpdate) return "border-[#0071e3]/40 bg-[#f4f8ff]/80";
-  if (editing) return "border-[#0071e3]/50 bg-white shadow-[0_2px_10px_rgba(0,113,227,0.08)]";
+  if (pendingDelete) return "border-[#ff3b30]/40 bg-error-muted/85";
+  if (hasPendingUpdate) return "border-accent bg-accent-muted/80";
+  if (editing) return "border-accent bg-card shadow-[0_2px_10px_rgba(59,91,219,0.08)]";
   if (focused) {
-    return "border-[#0071e3]/45 bg-[#f7faff]/70 ring-2 ring-[#0071e3]/15";
+    return "border-accent bg-[#f7faff]/70 ring-2 ring-[#3b5bdb]/15";
   }
-  return "border-black/[0.06] bg-white hover:border-black/[0.12]";
+  return "border-border bg-card hover:border-border";
 }
 
 export function MemoryListItem({
@@ -141,22 +141,24 @@ export function MemoryListItem({
   };
 
   return (
-    <div className={`apple-ease group rounded-[16px] border px-4 py-3.5 transition ${cardCls}`}>
+    <div
+      className={`transition-colors group rounded-[16px] border px-4 py-3.5 transition ${cardCls}`}
+    >
       <div className="flex items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="rounded-full bg-[#f5f5f7] px-2.5 py-0.5 text-[11px] font-semibold text-[#1d1d1f]">
+          <span className="rounded-full bg-muted px-2.5 py-0.5 text-[11px] font-semibold text-primary">
             {label}
           </span>
-          <span className="apple-num text-[11px] text-[#86868b]">
+          <span className="tabular-nums text-[11px] text-secondary">
             {item.updated_at.slice(0, 10)}
           </span>
           {pendingDelete && (
-            <span className="rounded-full bg-[#ff3b30]/12 px-2 py-0.5 text-[10px] font-medium text-[#d70015]">
+            <span className="rounded-full bg-error-muted px-2 py-0.5 text-[10px] font-medium text-error">
               待确认删除
             </span>
           )}
           {pendingUpdate && (
-            <span className="rounded-full bg-[#0071e3]/12 px-2 py-0.5 text-[10px] font-medium text-[#0071e3]">
+            <span className="rounded-full bg-accent-muted px-2 py-0.5 text-[10px] font-medium text-accent">
               待确认修改
             </span>
           )}
@@ -189,15 +191,15 @@ export function MemoryListItem({
                 setEditing(false);
               }
             }}
-            className="w-full resize-y rounded-xl border border-[#0071e3]/45 bg-[#fbfbfd] px-3 py-2 text-[13px] leading-relaxed text-[#1d1d1f] outline-none focus:border-[#0071e3] focus:bg-white"
+            className="w-full resize-y rounded-xl border border-accent bg-muted px-3 py-2 text-[13px] leading-relaxed text-primary outline-none focus:border-accent focus:bg-card"
           />
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[10.5px] text-[#86868b]">⌘/Ctrl + Enter 保存 · Esc 取消</span>
+            <span className="text-[10.5px] text-secondary">⌘/Ctrl + Enter 保存 · Esc 取消</span>
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => setEditing(false)}
-                className="rounded-full px-3 py-1 text-[11.5px] text-[#6e6e73] hover:bg-black/[0.05]"
+                className="rounded-full px-3 py-1 text-[11.5px] text-secondary hover:bg-muted"
               >
                 取消
               </button>
@@ -205,7 +207,7 @@ export function MemoryListItem({
                 type="button"
                 disabled={saving || !draft.trim()}
                 onClick={() => void handleSave()}
-                className="inline-flex items-center gap-1 rounded-full bg-[#0071e3] px-3.5 py-1 text-[11.5px] font-medium text-white hover:bg-[#0077ed] disabled:opacity-45"
+                className="inline-flex items-center gap-1 rounded-full bg-accent-bg px-3.5 py-1 text-[11.5px] font-medium text-white hover:bg-accent-bg disabled:opacity-45"
               >
                 <Check className="h-3 w-3" />
                 保存
@@ -221,19 +223,19 @@ export function MemoryListItem({
             title="点击直接编辑"
             className={`mt-2 block w-full cursor-text rounded-lg text-left text-[13px] leading-relaxed transition ${
               pendingDelete || pendingUpdate
-                ? "text-[#86868b] line-through"
-                : "text-[#1d1d1f] hover:text-[#0071e3]"
+                ? "text-secondary line-through"
+                : "text-primary hover:text-accent"
             }`}
           >
             {item.content}
           </button>
           {pendingUpdate && (
-            <div className="mt-2 rounded-xl bg-white px-2.5 py-1.5 ring-1 ring-[#0071e3]/25 focus-within:ring-2 focus-within:ring-[#0071e3]">
+            <div className="mt-2 rounded-xl bg-card px-2.5 py-1.5 ring-1 ring-[#3b5bdb]/25 focus-within:ring-2 focus-within:ring-[#3b5bdb]">
               <AutoGrowTextarea
                 value={pendingUpdate.content ?? ""}
                 onChange={(val) => onEditPending?.(item.key, val)}
                 placeholder="可直接编辑待确认的新习惯内容…"
-                className="text-[13px] leading-relaxed text-[#1d1d1f]"
+                className="text-[13px] leading-relaxed text-primary"
               />
             </div>
           )}

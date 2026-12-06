@@ -16,9 +16,9 @@ interface Props {
 type BreakdownTab = "category" | "project" | "vendor";
 
 const CATEGORY_COLOR: Record<string, string> = {
-  daily: "bg-[#0071e3]",
-  travel: "bg-[#34c759]",
-  entertainment: "bg-[#ff9500]",
+  daily: "bg-accent-bg",
+  travel: "bg-[#16a34a]",
+  entertainment: "bg-[#d97706]",
   other: "bg-[#8e8e93]",
 };
 
@@ -58,29 +58,29 @@ function TrendBarColumn({
         dimmed ? "opacity-45 hover:opacity-85" : "opacity-100"
       }`}
     >
-      <span className="apple-num text-[10px] font-medium text-[#6e6e73] group-hover:text-[#1d1d1f]">
+      <span className="tabular-nums text-[10px] font-medium text-secondary group-hover:text-primary">
         {formatCompactYuan(point.totalCents)}
       </span>
       <div className="flex w-full max-w-[34px] flex-1 items-end">
         <div
           style={{ height: `${totalPct}%` }}
           className={`flex w-full flex-col overflow-hidden rounded-t-lg transition-all ${
-            isSelected ? "ring-2 ring-[#0071e3]/45 ring-offset-1" : ""
+            isSelected ? "ring-2 ring-[#3b5bdb]/45 ring-offset-1" : ""
           }`}
         >
           {inFlightPct > 0 && (
-            <div style={{ height: `${inFlightPct}%` }} className="w-full bg-[#ff9500]/85" />
+            <div style={{ height: `${inFlightPct}%` }} className="w-full bg-[#d97706]/85" />
           )}
           <div
             className={`w-full flex-1 ${
-              isSelected ? "bg-[#0071e3]" : "bg-[#0071e3]/80 group-hover:bg-[#0071e3]"
+              isSelected ? "bg-accent-bg" : "bg-accent-bg/80 group-hover:bg-accent-bg"
             }`}
           />
         </div>
       </div>
       <span
-        className={`apple-num text-[10.5px] ${
-          isSelected ? "font-semibold text-[#0071e3]" : "text-[#86868b]"
+        className={`tabular-nums text-[10.5px] ${
+          isSelected ? "font-semibold text-accent" : "text-secondary"
         }`}
       >
         {point.label}
@@ -101,33 +101,33 @@ function MonthlyTrendCard({
   const maxCents = points.reduce((m, p) => Math.max(m, p.totalCents), 0);
 
   return (
-    <section className="apple-surface flex flex-col justify-between rounded-[20px] p-4 lg:col-span-7">
+    <section className="border border-border bg-card shadow-xs flex flex-col justify-between rounded-[20px] p-4 lg:col-span-7">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#0071e3]/10 text-[#0071e3]">
+          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-accent-muted text-accent">
             <BarChart3 className="h-3.5 w-3.5" />
           </span>
           <div>
-            <h3 className="text-[13px] font-semibold tracking-[-0.01em] text-[#1d1d1f]">
+            <h3 className="text-[13px] font-semibold tracking-[-0.01em] text-primary">
               月度报销趋势
             </h3>
-            <p className="text-[11px] text-[#86868b]">点击柱形可下钻查看单月明细与结构</p>
+            <p className="text-[11px] text-secondary">点击柱形可下钻查看单月明细与结构</p>
           </div>
         </div>
-        <div className="flex items-center gap-3 text-[10.5px] text-[#6e6e73]">
+        <div className="flex items-center gap-3 text-[10.5px] text-secondary">
           <span className="inline-flex items-center gap-1">
-            <span className="h-2 w-2 rounded-xs bg-[#0071e3]" />
+            <span className="h-2 w-2 rounded-xs bg-accent-bg" />
             已报销
           </span>
           <span className="inline-flex items-center gap-1">
-            <span className="h-2 w-2 rounded-xs bg-[#ff9500]" />
+            <span className="h-2 w-2 rounded-xs bg-[#d97706]" />
             审批中
           </span>
         </div>
       </div>
 
       {points.length === 0 ? (
-        <div className="my-8 text-center text-[12px] text-[#86868b]">
+        <div className="my-8 text-center text-[12px] text-secondary">
           暂无月度台账趋势数据，提交或同步报销记录后将自动生成。
         </div>
       ) : (
@@ -169,17 +169,17 @@ function BreakdownBarRow({
   return (
     <div className="space-y-1">
       <div className="flex items-baseline justify-between gap-2 text-[11.5px]">
-        <span className="truncate font-medium text-[#1d1d1f]" title={label}>
+        <span className="truncate font-medium text-primary" title={label}>
           {label}
         </span>
-        <span className="apple-num shrink-0 text-[#424245]">
-          <strong className="font-semibold text-[#1d1d1f]">¥{amountYuan}</strong>
-          <span className="ml-1.5 text-[10.5px] text-[#86868b]">
+        <span className="tabular-nums shrink-0 text-secondary">
+          <strong className="font-semibold text-primary">¥{amountYuan}</strong>
+          <span className="ml-1.5 text-[10.5px] text-secondary">
             {count}笔 · {sharePct}
           </span>
         </span>
       </div>
-      <div className="h-1.5 w-full overflow-hidden rounded-full bg-black/[0.06]">
+      <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
         <div
           style={{ width: `${Math.max(Math.round(shareRatio * 100), 3)}%` }}
           className={`h-full rounded-full ${barClass}`}
@@ -203,7 +203,7 @@ function BreakdownList({
   if (tab === "category") {
     if (categories.length === 0) {
       return (
-        <p className="py-8 text-center text-[12px] text-[#86868b]">当前账期暂无已报销分类记录</p>
+        <p className="py-8 text-center text-[12px] text-secondary">当前账期暂无已报销分类记录</p>
       );
     }
     return (
@@ -216,7 +216,7 @@ function BreakdownList({
             count={c.count}
             sharePct={c.sharePct}
             shareRatio={c.shareRatio}
-            barClass={CATEGORY_COLOR[c.key] ?? "bg-[#0071e3]"}
+            barClass={CATEGORY_COLOR[c.key] ?? "bg-accent-bg"}
           />
         ))}
       </div>
@@ -226,7 +226,7 @@ function BreakdownList({
   const list = tab === "project" ? projects : vendors;
   if (list.length === 0) {
     return (
-      <p className="py-8 text-center text-[12px] text-[#86868b]">
+      <p className="py-8 text-center text-[12px] text-secondary">
         {tab === "project" ? "当前账期暂无归属项目记录" : "当前账期暂无销方统计记录"}
       </p>
     );
@@ -241,7 +241,7 @@ function BreakdownList({
           count={item.count}
           sharePct={item.sharePct}
           shareRatio={item.shareRatio}
-          barClass={tab === "project" ? "bg-[#34c759]" : "bg-[#0071e3]"}
+          barClass={tab === "project" ? "bg-[#16a34a]" : "bg-accent-bg"}
         />
       ))}
     </div>
@@ -259,18 +259,18 @@ export function LedgerAnalyticsPanel({ stats, selectedMonth, onSelectMonth }: Pr
         onSelectMonth={onSelectMonth}
       />
 
-      <section className="apple-surface flex flex-col justify-between rounded-[20px] p-4 lg:col-span-5">
+      <section className="border border-border bg-card shadow-xs flex flex-col justify-between rounded-[20px] p-4 lg:col-span-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#34c759]/12 text-[#1d7a36]">
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-success-muted text-success">
               <PieChart className="h-3.5 w-3.5" />
             </span>
-            <h3 className="text-[13px] font-semibold tracking-[-0.01em] text-[#1d1d1f]">
+            <h3 className="text-[13px] font-semibold tracking-[-0.01em] text-primary">
               费用结构分布
             </h3>
           </div>
 
-          <div className="flex rounded-full bg-black/[0.05] p-0.5 text-[10.5px]">
+          <div className="flex rounded-full bg-muted p-0.5 text-[10.5px]">
             {(
               [
                 { key: "category", label: "费用类型" },
@@ -282,10 +282,10 @@ export function LedgerAnalyticsPanel({ stats, selectedMonth, onSelectMonth }: Pr
                 key={opt.key}
                 type="button"
                 onClick={() => setTab(opt.key)}
-                className={`apple-ease rounded-full px-2.5 py-0.5 font-medium ${
+                className={`transition-colors rounded-full px-2.5 py-0.5 font-medium ${
                   tab === opt.key
-                    ? "bg-white text-[#1d1d1f] shadow-[0_1px_2px_rgba(0,0,0,0.08)]"
-                    : "text-[#6e6e73]"
+                    ? "bg-card text-primary shadow-[0_1px_2px_rgba(0,0,0,0.08)]"
+                    : "text-secondary"
                 }`}
               >
                 {opt.label}

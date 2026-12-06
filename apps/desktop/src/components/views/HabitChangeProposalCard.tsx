@@ -33,12 +33,12 @@ function parseChanges(card: AgUiCard): ProposedHabitChange[] {
 
 function opBadge(op: ProposedHabitChange["op"]) {
   if (op === "delete") {
-    return { text: "删除", cls: "bg-[#ff3b30]/10 text-[#d70015]" };
+    return { text: "删除", cls: "bg-error-muted text-error" };
   }
   if (op === "dismiss_suggestion") {
-    return { text: "忽略建议", cls: "bg-black/[0.06] text-[#6e6e73]" };
+    return { text: "忽略建议", cls: "bg-muted text-secondary" };
   }
-  return { text: "新增 / 更新", cls: "bg-[#0071e3]/10 text-[#0071e3]" };
+  return { text: "新增 / 更新", cls: "bg-accent-muted text-accent" };
 }
 
 export function HabitChangeProposalCard({
@@ -86,8 +86,8 @@ export function HabitChangeProposalCard({
 
   if (resolvedLabel) {
     return (
-      <div className="inline-flex items-center gap-1.5 rounded-xl border border-black/[0.06] bg-[#f5f5f7] px-3 py-2 text-[11.5px] text-[#6e6e73]">
-        <CheckCircle2 className="h-3.5 w-3.5 text-[#1d7a36]" />
+      <div className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-muted px-3 py-2 text-[11.5px] text-secondary">
+        <CheckCircle2 className="h-3.5 w-3.5 text-success" />
         <span>{resolvedLabel}</span>
       </div>
     );
@@ -116,9 +116,9 @@ export function HabitChangeProposalCard({
   };
 
   return (
-    <div className="rounded-2xl border border-[#0071e3]/22 bg-[#f7faff] p-3.5 shadow-[0_1px_6px_rgba(0,113,227,0.06)]">
-      <div className="text-[12.5px] font-semibold text-[#1d1d1f]">{card.title}</div>
-      <div className="mt-0.5 text-[11.5px] text-[#6e6e73]">{summary}</div>
+    <div className="rounded-2xl border border-accent/22 bg-[#f7faff] p-3.5 shadow-[0_1px_6px_rgba(59,91,219,0.06)]">
+      <div className="text-[12.5px] font-semibold text-primary">{card.title}</div>
+      <div className="mt-0.5 text-[11.5px] text-secondary">{summary}</div>
 
       <div className="mt-3 space-y-2">
         {changes.map((item, idx) => {
@@ -133,16 +133,14 @@ export function HabitChangeProposalCard({
             <div
               key={`${item.op}_${item.key}_${idx}`}
               className={`flex items-start gap-2.5 rounded-xl border px-3 py-2.5 text-[12px] transition ${
-                checked
-                  ? "border-[#0071e3]/30 bg-white"
-                  : "border-black/[0.06] bg-white/50 opacity-60"
+                checked ? "border-accent bg-card" : "border-border bg-card/50 opacity-60"
               }`}
             >
               <input
                 type="checkbox"
                 checked={checked}
                 onChange={() => toggle(idx)}
-                className="mt-0.5 h-3.5 w-3.5 shrink-0 cursor-pointer accent-[#0071e3]"
+                className="mt-0.5 h-3.5 w-3.5 shrink-0 cursor-pointer accent-[#3b5bdb]"
               />
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center justify-between gap-1.5">
@@ -152,13 +150,13 @@ export function HabitChangeProposalCard({
                     >
                       {badge.text}
                     </span>
-                    <span className="font-medium text-[#1d1d1f]">{title}</span>
+                    <span className="font-medium text-primary">{title}</span>
                   </div>
                   {item.op === "upsert" && (
                     <button
                       type="button"
                       onClick={() => setEditingIdx(isEditing ? null : idx)}
-                      className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] text-[#6e6e73] hover:bg-black/[0.05] hover:text-[#0071e3]"
+                      className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] text-secondary hover:bg-muted hover:text-accent"
                     >
                       <Pencil className="h-3 w-3" />
                       {isEditing ? "完成" : "编辑"}
@@ -178,16 +176,16 @@ export function HabitChangeProposalCard({
                       }));
                       onDraftChange?.(item.key, val);
                     }}
-                    className="mt-1.5 w-full resize-y rounded-lg border border-[#0071e3]/50 bg-[#fbfdff] px-2.5 py-1.5 text-[12px] leading-relaxed text-[#1d1d1f] outline-none focus:border-[#0071e3]"
+                    className="mt-1.5 w-full resize-y rounded-lg border border-accent bg-[#fbfdff] px-2.5 py-1.5 text-[12px] leading-relaxed text-primary outline-none focus:border-accent"
                   />
                 ) : (
                   currentText && (
-                    <p className="mt-1 leading-relaxed text-[#424245]">{currentText}</p>
+                    <p className="mt-1 leading-relaxed text-secondary">{currentText}</p>
                   )
                 )}
 
                 {item.reason && (
-                  <p className="mt-0.5 text-[11px] text-[#86868b]">原因：{item.reason}</p>
+                  <p className="mt-0.5 text-[11px] text-secondary">原因：{item.reason}</p>
                 )}
               </div>
             </div>
@@ -200,7 +198,7 @@ export function HabitChangeProposalCard({
           type="button"
           disabled={busy}
           onClick={() => onCancel(card.card_id)}
-          className="apple-ease inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[11.5px] font-medium text-[#6e6e73] hover:bg-black/[0.05] hover:text-[#1d1d1f]"
+          className="transition-colors inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[11.5px] font-medium text-secondary hover:bg-muted hover:text-primary"
         >
           <X className="h-3.5 w-3.5" />
           暂不应用
@@ -209,7 +207,7 @@ export function HabitChangeProposalCard({
           type="button"
           disabled={busy}
           onClick={() => void handleConfirm()}
-          className="apple-ease inline-flex items-center gap-1 rounded-full bg-[#0071e3] px-3.5 py-1.5 text-[11.5px] font-medium text-white hover:bg-[#0077ed] active:scale-[0.98] disabled:opacity-45"
+          className="transition-colors inline-flex items-center gap-1 rounded-full bg-accent-bg px-3.5 py-1.5 text-[11.5px] font-medium text-white hover:bg-accent-bg active:scale-[0.98] disabled:opacity-45"
         >
           <Check className="h-3.5 w-3.5" />
           {chosen.length > 0 ? `确认应用（${chosen.length} 项）` : "取消"}

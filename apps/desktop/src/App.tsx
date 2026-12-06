@@ -28,7 +28,6 @@ export function App() {
     void refreshPendingSuggestions();
   }, [hydrateFromBackend, refreshPendingSuggestions]);
 
-  // 工作台每轮核验完成后，延迟刷新一次待确认习惯建议角标（后台习惯提炼异步产出）
   useEffect(() => {
     if (running) return;
     const t1 = window.setTimeout(() => void refreshPendingSuggestions(), 1500);
@@ -40,16 +39,16 @@ export function App() {
   }, [running, refreshPendingSuggestions]);
 
   return (
-    <div className="print-reset flex h-screen flex-col overflow-hidden bg-[#f5f5f7] text-[#1d1d1f]">
+    <div className="print-reset flex h-screen flex-col overflow-hidden bg-body text-primary">
       <TopBar />
 
       <div className="print-reset flex flex-1 overflow-hidden">
         <NavRail />
 
-        <main className="print-reset min-w-0 flex-1 overflow-hidden p-3.5 pl-1">
+        <main className="print-reset min-w-0 flex-1 overflow-hidden p-3 pl-1">
           {activeNav === "batches" && <BatchesHomeView />}
           {activeNav === "workbench" && (
-            <div className="print-reset grid h-full grid-cols-[29fr_43fr_28fr] gap-3.5 overflow-hidden">
+            <div className="print-reset grid h-full grid-cols-[29fr_43fr_28fr] gap-3 overflow-hidden">
               <SourcesPane />
               <AgentStreamPane />
               <StudioPane />

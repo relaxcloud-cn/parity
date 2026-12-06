@@ -6,22 +6,22 @@ import { UsageHeatmap } from "../UsageHeatmap";
 import { AgentTopologyPanel } from "./AgentTopologyPanel";
 
 const STATUS_BADGE: Record<string, { label: string; cls: string }> = {
-  completed: { label: "已完成", cls: "bg-[#34c759]/12 text-[#1d7a36]" },
-  error: { label: "运行异常", cls: "bg-[#ff3b30]/12 text-[#d70015]" },
-  no_key: { label: "未配置引擎", cls: "bg-[#ff9500]/12 text-[#b25000]" },
+  completed: { label: "已完成", cls: "bg-success-muted text-success" },
+  error: { label: "运行异常", cls: "bg-error-muted text-error" },
+  no_key: { label: "未配置引擎", cls: "bg-warning-muted text-warning" },
 };
 
 const AGENT_BADGE: Record<string, { label: string; cls: string }> = {
-  invoice_auditor: { label: "票据审单员", cls: "bg-[#0071e3]/10 text-[#0071e3]" },
-  habit_coach: { label: "报销政策顾问", cls: "bg-[#5856d6]/10 text-[#4240b3]" },
-  habit_distiller: { label: "台账巡检员", cls: "bg-[#ff9500]/12 text-[#b25000]" },
+  invoice_auditor: { label: "报销核验助手", cls: "bg-accent-muted text-accent" },
+  habit_coach: { label: "报销习惯助手", cls: "bg-[#4f46e5]/10 text-[#4338ca]" },
+  habit_distiller: { label: "历史台账巡检", cls: "bg-warning-muted text-warning" },
 };
 
 const AGENT_FILTERS = [
-  { id: "all", label: "全部角色" },
-  { id: "invoice_auditor", label: "票据审单员" },
-  { id: "habit_coach", label: "报销政策顾问" },
-  { id: "habit_distiller", label: "台账巡检员" },
+  { id: "all", label: "全部" },
+  { id: "invoice_auditor", label: "报销核验助手" },
+  { id: "habit_coach", label: "报销习惯助手" },
+  { id: "habit_distiller", label: "历史台账巡检" },
 ];
 
 function formatCompact(n: number): string {
@@ -60,41 +60,44 @@ function KpiMetricGrid({
       label: "今日消耗",
       value: formatCompact(summary.todayTokens),
       unit: "tokens",
-      icon: <Flame className="h-4 w-4 text-[#ff9500]" />,
+      icon: <Flame className="h-4 w-4 text-warning" />,
     },
     {
       label: "近一年累计",
       value: formatCompact(summary.last30dTokens),
       unit: "tokens",
-      icon: <Cpu className="h-4 w-4 text-[#0071e3]" />,
+      icon: <Cpu className="h-4 w-4 text-accent" />,
     },
     {
       label: "累计核验次数",
       value: String(summary.totalRuns),
       unit: "次运行",
-      icon: <Activity className="h-4 w-4 text-[#1d7a36]" />,
+      icon: <Activity className="h-4 w-4 text-success" />,
     },
     {
       label: "平均单次耗时",
       value: formatDuration(summary.avgDurationMs),
       unit: "端到端响应",
-      icon: <Clock className="h-4 w-4 text-[#5856d6]" />,
+      icon: <Clock className="h-4 w-4 text-[#4f46e5]" />,
     },
   ];
 
   return (
     <div className="grid shrink-0 grid-cols-2 gap-3 lg:grid-cols-4">
       {items.map((item) => (
-        <div key={item.label} className="apple-surface rounded-[18px] px-4 py-3.5">
-          <div className="flex items-center justify-between text-[11.5px] text-[#6e6e73]">
+        <div
+          key={item.label}
+          className="border border-border bg-card shadow-xs rounded-[18px] px-4 py-3.5"
+        >
+          <div className="flex items-center justify-between text-[11.5px] text-secondary">
             <span>{item.label}</span>
             {item.icon}
           </div>
-          <div className="apple-num mt-2 flex items-baseline gap-1.5">
-            <span className="text-[22px] font-semibold tracking-[-0.02em] text-[#1d1d1f]">
+          <div className="tabular-nums mt-2 flex items-baseline gap-1.5">
+            <span className="text-[22px] font-semibold tracking-[-0.02em] text-primary">
               {item.value}
             </span>
-            <span className="text-[11px] text-[#86868b]">{item.unit}</span>
+            <span className="text-[11px] text-secondary">{item.unit}</span>
           </div>
         </div>
       ))}
@@ -117,25 +120,27 @@ function RecentRunsTable({
       : runs.filter((r) => (r.agentId ?? "invoice_auditor") === selectedAgentId);
 
   return (
-    <section className="apple-surface shrink-0 overflow-hidden rounded-[20px]">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-black/[0.05] px-5 py-3.5">
+    <section className="border border-border bg-card shadow-xs shrink-0 overflow-hidden rounded-[20px]">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-3.5">
         <div className="flex items-center gap-2.5">
-          <h3 className="text-[13.5px] font-semibold tracking-[-0.01em] text-[#1d1d1f]">
+          <h3 className="text-[13.5px] font-semibold tracking-[-0.01em] text-primary">
             近期处理明细
           </h3>
-          <span className="apple-num text-[11.5px] text-[#86868b]">共 {visible.length} 条记录</span>
+          <span className="tabular-nums text-[11.5px] text-secondary">
+            共 {visible.length} 条记录
+          </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1 rounded-full bg-black/[0.04] p-0.5">
+        <div className="flex flex-wrap items-center gap-1 rounded-full bg-muted p-0.5">
           {AGENT_FILTERS.map((f) => (
             <button
               key={f.id}
               type="button"
               onClick={() => onSelectAgent(f.id)}
-              className={`apple-ease rounded-full px-2.5 py-1 text-[11px] font-medium ${
+              className={`transition-colors rounded-full px-2.5 py-1 text-[11px] font-medium ${
                 selectedAgentId === f.id
-                  ? "bg-white text-[#1d1d1f] shadow-xs"
-                  : "text-[#6e6e73] hover:text-[#1d1d1f]"
+                  ? "bg-card text-primary shadow-xs"
+                  : "text-secondary hover:text-primary"
               }`}
             >
               {f.label}
@@ -145,16 +150,16 @@ function RecentRunsTable({
       </div>
 
       {visible.length === 0 ? (
-        <div className="px-5 py-10 text-center text-[12.5px] text-[#86868b]">
+        <div className="px-5 py-10 text-center text-[12.5px] text-secondary">
           暂无该智能体的运行记录。
         </div>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-left text-[12px]">
             <thead>
-              <tr className="border-b border-black/[0.05] bg-[#fbfbfd] text-[11px] text-[#86868b]">
+              <tr className="border-b border-border bg-muted text-[11px] text-secondary">
                 <th className="px-5 py-2.5 font-medium">时间</th>
-                <th className="px-3 py-2.5 font-medium">协同角色</th>
+                <th className="px-3 py-2.5 font-medium">执行模块</th>
                 <th className="px-3 py-2.5 font-medium">大模型</th>
                 <th className="px-3 py-2.5 font-medium">状态</th>
                 <th className="px-3 py-2.5 text-right font-medium">执行步骤</th>
@@ -168,15 +173,15 @@ function RecentRunsTable({
               {visible.map((r) => {
                 const badge = STATUS_BADGE[r.status] ?? {
                   label: r.status,
-                  cls: "bg-black/[0.06] text-[#424245]",
+                  cls: "bg-muted text-secondary",
                 };
                 const agentBadge = AGENT_BADGE[r.agentId ?? "invoice_auditor"] ?? {
-                  label: r.agentName ?? "票据审单员",
-                  cls: "bg-black/[0.05] text-[#424245]",
+                  label: r.agentName ?? "报销核验助手",
+                  cls: "bg-muted text-secondary",
                 };
                 return (
                   <tr key={r.runId} className="hover:bg-black/[0.015]">
-                    <td className="apple-num px-5 py-2.5 text-[#424245]">
+                    <td className="tabular-nums px-5 py-2.5 text-secondary">
                       {formatLocalTime(r.startedAt)}
                     </td>
                     <td className="px-3 py-2.5">
@@ -186,7 +191,7 @@ function RecentRunsTable({
                         {agentBadge.label}
                       </span>
                     </td>
-                    <td className="px-3 py-2.5 font-medium text-[#1d1d1f]">{r.model}</td>
+                    <td className="px-3 py-2.5 font-medium text-primary">{r.model}</td>
                     <td className="px-3 py-2.5">
                       <span
                         className={`rounded-full px-2 py-0.5 text-[10.5px] font-medium ${badge.cls}`}
@@ -194,19 +199,19 @@ function RecentRunsTable({
                         {badge.label}
                       </span>
                     </td>
-                    <td className="apple-num px-3 py-2.5 text-right text-[#424245]">
+                    <td className="tabular-nums px-3 py-2.5 text-right text-secondary">
                       {r.toolCallsCount}
                     </td>
-                    <td className="apple-num px-3 py-2.5 text-right text-[#6e6e73]">
+                    <td className="tabular-nums px-3 py-2.5 text-right text-secondary">
                       {r.promptTokens.toLocaleString()}
                     </td>
-                    <td className="apple-num px-3 py-2.5 text-right text-[#6e6e73]">
+                    <td className="tabular-nums px-3 py-2.5 text-right text-secondary">
                       {r.completionTokens.toLocaleString()}
                     </td>
-                    <td className="apple-num px-3 py-2.5 text-right font-semibold text-[#1d1d1f]">
+                    <td className="tabular-nums px-3 py-2.5 text-right font-semibold text-primary">
                       {r.totalTokens.toLocaleString()}
                     </td>
-                    <td className="apple-num px-5 py-2.5 text-right text-[#6e6e73]">
+                    <td className="tabular-nums px-5 py-2.5 text-right text-secondary">
                       {formatDuration(r.durationMs)}
                     </td>
                   </tr>
@@ -262,7 +267,7 @@ export function UsageMonitorView() {
         <KpiMetricGrid summary={summary} />
 
         {showHeatmap && (
-          <section className="apple-surface shrink-0 rounded-[20px] p-5">
+          <section className="border border-border bg-card shadow-xs shrink-0 rounded-[20px] p-5">
             <UsageHeatmap buckets={data?.dailyHeatmap ?? []} />
           </section>
         )}

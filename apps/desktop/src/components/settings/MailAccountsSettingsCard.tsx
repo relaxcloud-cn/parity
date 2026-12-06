@@ -105,17 +105,17 @@ export function MailAccountsSettingsCard({
   };
 
   return (
-    <section className="apple-surface rounded-[22px] p-5">
+    <section className="border border-border bg-card shadow-xs rounded-[22px] p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#0071e3]/10 text-[#0071e3]">
+          <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-accent-muted text-accent">
             <Mail className="h-4 w-4" />
           </div>
           <div>
-            <h3 className="text-[13.5px] font-semibold tracking-[-0.01em] text-[#1d1d1f]">
+            <h3 className="text-[13.5px] font-semibold tracking-[-0.01em] text-primary">
               通用收票邮箱（IMAP / POP3）
             </h3>
-            <p className="text-[11.5px] text-[#6e6e73]">
+            <p className="text-[11.5px] text-secondary">
               可选接入 QQ、163、企业邮、Gmail 等邮箱，支持多账户按时间范围检索发票。
             </p>
           </div>
@@ -128,7 +128,7 @@ export function MailAccountsSettingsCard({
               setEditingId(null);
               setDraft(createEmptyDraft(accounts.length + 1));
             }}
-            className="apple-ease inline-flex shrink-0 items-center gap-1 rounded-full bg-[#0071e3] px-3.5 py-1.5 text-[11.5px] font-medium text-white hover:bg-[#0077ed] active:scale-[0.97] disabled:opacity-45"
+            className="transition-colors inline-flex shrink-0 items-center gap-1 rounded-full bg-accent-bg px-3.5 py-1.5 text-[11.5px] font-medium text-white hover:bg-accent-bg active:scale-[0.97] disabled:opacity-45"
           >
             <Plus className="h-3.5 w-3.5" />
             添加邮箱
@@ -137,27 +137,27 @@ export function MailAccountsSettingsCard({
       </div>
 
       {accounts.length > 0 && (
-        <div className="mt-3.5 divide-y divide-black/[0.05] rounded-2xl bg-[#f5f5f7]/75 px-4 text-[12px]">
+        <div className="mt-3.5 divide-y divide-border rounded-2xl bg-muted px-4 text-[12px]">
           {accounts.map((acc) => (
             <div key={acc.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
               <div className="flex min-w-0 items-center gap-2">
                 <span
-                  className={`h-1.5 w-1.5 shrink-0 rounded-full ${acc.enabled ? "bg-[#1d7a36]" : "bg-[#86868b]"}`}
+                  className={`h-1.5 w-1.5 shrink-0 rounded-full ${acc.enabled ? "bg-[#15803d]" : "bg-[#86868b]"}`}
                 />
-                <span className="truncate font-medium text-[#1d1d1f]">
+                <span className="truncate font-medium text-primary">
                   {acc.label || acc.username}
                 </span>
-                <span className="rounded bg-black/[0.06] px-1.5 py-0.5 text-[10px] font-medium uppercase text-[#424245]">
+                <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium uppercase text-secondary">
                   {acc.protocol}
                 </span>
-                <span className="truncate text-[#6e6e73]">{acc.username}</span>
+                <span className="truncate text-secondary">{acc.username}</span>
               </div>
               <div className="flex shrink-0 items-center gap-1.5">
                 <button
                   type="button"
                   disabled={disabled || saving}
                   onClick={() => handleToggle(acc)}
-                  className="rounded-full border border-black/[0.08] bg-white px-2.5 py-1 text-[11px] text-[#424245] hover:bg-[#f5f5f7]"
+                  className="rounded-full border border-border bg-card px-2.5 py-1 text-[11px] text-secondary hover:bg-muted"
                 >
                   {acc.enabled ? "停用" : "启用"}
                 </button>
@@ -168,7 +168,7 @@ export function MailAccountsSettingsCard({
                     setEditingId(acc.id);
                     setDraft({ ...toUpdate(acc), password: "" });
                   }}
-                  className="rounded-full border border-black/[0.08] bg-white px-2.5 py-1 text-[11px] text-[#424245] hover:bg-[#f5f5f7]"
+                  className="rounded-full border border-border bg-card px-2.5 py-1 text-[11px] text-secondary hover:bg-muted"
                 >
                   编辑
                 </button>
@@ -176,7 +176,7 @@ export function MailAccountsSettingsCard({
                   type="button"
                   disabled={disabled || saving}
                   onClick={() => handleDelete(acc)}
-                  className="rounded-full border border-black/[0.08] bg-white p-1 text-[#86868b] hover:text-[#d70015]"
+                  className="rounded-full border border-border bg-card p-1 text-secondary hover:text-error"
                   aria-label="删除邮箱"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
