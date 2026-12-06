@@ -149,8 +149,34 @@ impl AgentTool for DedupCheckTool {
         };
 
         let matches = reconcile_invoices(&candidates, &history);
+        let mut downgraded_count = 0usize;
+        if !matches.is_empty()
+            && let Ok(guard) = self.ledger.lock()
+        {
+            let now = Utc::now();
+            for m in &matches {
+                if let Some(orig) = candidates.iter().find(|c| c.id == m.invoice_id)
+                    && matches!(
+                        orig.status,
+                        InvoiceStatus::Pending
+                            | InvoiceStatus::NeedsInput
+                            | InvoiceStatus::Confirmed
+                    )
+                    && !guard
+                        .has_event(&orig.id.to_string(), "duplicate_override_confirmed")
+                        .unwrap_or(false)
+                {
+                    let mut updated = orig.clone();
+                    updated.status = InvoiceStatus::DuplicateSuspected;
+                    if guard.upsert_invoice(&updated, now).is_ok() {
+                        downgraded_count += 1;
+                    }
+                }
+            }
+        }
         Ok(ToolOutcome::Completed(json!({
             "match_count": matches.len(),
+            "downgraded_count": downgraded_count,
             "matches": matches,
         })))
     }

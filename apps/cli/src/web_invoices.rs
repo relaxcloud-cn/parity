@@ -28,6 +28,32 @@ pub struct UpdateInvoiceRequest {
     pub vendor: Option<String>,
 }
 
+fn apply_invoice_request_fields(inv: &mut invoice_core::model::Invoice, req: UpdateInvoiceRequest) {
+    if let Some(cat) = req.category {
+        inv.category = cat;
+    }
+    if let Some(st) = req.status {
+        inv.status = st;
+    }
+    if let Some(proj) = req.project_name {
+        let trimmed = proj.trim();
+        inv.project_name = if trimmed.is_empty() {
+            None
+        } else {
+            Some(trimmed.to_string())
+        };
+    }
+    if let Some(desc) = req.description {
+        inv.description = desc.trim().to_string();
+    }
+    if let Some(vendor) = req.vendor {
+        let trimmed = vendor.trim();
+        if !trimmed.is_empty() {
+            inv.seller_name = trimmed.to_string();
+        }
+    }
+}
+
 pub async fn post_invoice_update(
     State(state): State<ServerState>,
     Json(req): Json<UpdateInvoiceRequest>,
@@ -45,29 +71,7 @@ pub async fn post_invoice_update(
             .ok_or(StatusCode::NOT_FOUND)?;
 
         let prev_status = inv.status;
-        if let Some(cat) = req.category {
-            inv.category = cat;
-        }
-        if let Some(st) = req.status {
-            inv.status = st;
-        }
-        if let Some(proj) = req.project_name {
-            let trimmed = proj.trim();
-            inv.project_name = if trimmed.is_empty() {
-                None
-            } else {
-                Some(trimmed.to_string())
-            };
-        }
-        if let Some(desc) = req.description {
-            inv.description = desc.trim().to_string();
-        }
-        if let Some(vendor) = req.vendor {
-            let trimmed = vendor.trim();
-            if !trimmed.is_empty() {
-                inv.seller_name = trimmed.to_string();
-            }
-        }
+        apply_invoice_request_fields(&mut inv, req);
 
         guard
             .upsert_invoice(&inv, now)
@@ -86,6 +90,18 @@ pub async fn post_invoice_update(
             .to_string(),
             created_at: now,
         });
+
+        if prev_status == InvoiceStatus::DuplicateSuspected
+            && inv.status == InvoiceStatus::Confirmed
+        {
+            let _ = guard.append_event(&LedgerEvent {
+                id: Uuid::new_v4(),
+                entity_id: inv.id.to_string(),
+                event_type: "duplicate_override_confirmed".to_string(),
+                payload_json: json!({ "source": "manual_ui" }).to_string(),
+                created_at: now,
+            });
+        }
 
         if inv.status == InvoiceStatus::Submitted || prev_status == InvoiceStatus::Submitted {
             let hist_status = if inv.status == InvoiceStatus::Submitted {

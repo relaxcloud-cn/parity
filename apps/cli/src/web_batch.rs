@@ -136,15 +136,22 @@ pub fn snapshot_batch_invoices(ledger: &Arc<Mutex<Ledger>>, batch_id: &str) -> V
         .map(|m| m.invoice_id.to_string())
         .collect();
 
+    let now = Utc::now();
     list.iter()
         .map(|inv| {
             let mut dto = to_invoice_row(inv);
             if matches!(
                 inv.status,
-                InvoiceStatus::Pending | InvoiceStatus::NeedsInput
+                InvoiceStatus::Pending | InvoiceStatus::NeedsInput | InvoiceStatus::Confirmed
             ) && dup_ids.contains(&dto.id)
+                && !guard
+                    .has_event(&dto.id, "duplicate_override_confirmed")
+                    .unwrap_or(false)
             {
                 dto.status = InvoiceStatus::DuplicateSuspected;
+                let mut downgraded = inv.clone();
+                downgraded.status = InvoiceStatus::DuplicateSuspected;
+                let _ = guard.upsert_invoice(&downgraded, now);
             }
             dto
         })

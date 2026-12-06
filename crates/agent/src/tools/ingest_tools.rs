@@ -299,6 +299,16 @@ impl AgentTool for LedgerUpsertTool {
                 message: e.to_string(),
             })?;
 
+        if allow_duplicate && inv.status == InvoiceStatus::Confirmed {
+            let _ = guard.append_event(&invoice_core::db::LedgerEvent {
+                id: Uuid::new_v4(),
+                entity_id: inv.id.to_string(),
+                event_type: "duplicate_override_confirmed".to_string(),
+                payload_json: json!({ "source": "ledger_upsert" }).to_string(),
+                created_at: Utc::now(),
+            });
+        }
+
         let required_action = if duplicate_hit.is_some() {
             Some(
                 "该票据命中全局已报销防重底库！必须立即调用 show_card 发射 duplicate_alert 卡片交由用户确认，严禁直接报销或静默跳过。",

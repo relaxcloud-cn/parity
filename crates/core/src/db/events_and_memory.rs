@@ -33,6 +33,18 @@ impl Ledger {
         Ok(())
     }
 
+    pub fn has_event(&self, entity_id: &str, event_type: &str) -> Result<bool, CoreError> {
+        let found: Option<i64> = self
+            .conn
+            .query_row(
+                "SELECT 1 FROM ledger_events WHERE entity_id = ?1 AND event_type = ?2 LIMIT 1",
+                params![entity_id, event_type],
+                |r| r.get(0),
+            )
+            .optional()?;
+        Ok(found.is_some())
+    }
+
     pub fn list_events_for_entity(&self, entity_id: &str) -> Result<Vec<LedgerEvent>, CoreError> {
         let mut stmt = self.conn.prepare(
             "SELECT id, entity_id, event_type, payload_json, created_at

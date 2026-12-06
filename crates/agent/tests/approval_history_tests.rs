@@ -156,11 +156,13 @@ async fn optional_approval_sync_populates_local_kb_and_powers_offline_dedup() {
     assert_eq!(query_val["count"], 1);
     assert_eq!(query_val["approvals"][0]["instance_id"], "inst_001");
 
-    // 3. 写入一张同发票号候选票，验证 dedup_check 直接命中本地历史底库
+    // 3. 写入一张同发票号候选票（即使初始为 Confirmed），验证 dedup_check 自动降级为 DuplicateSuspected
+    let mut dup_inv = sample_duplicate_invoice();
+    dup_inv.status = InvoiceStatus::Confirmed;
     ledger
         .lock()
         .expect("lock")
-        .upsert_invoice(&sample_duplicate_invoice(), Utc::now())
+        .upsert_invoice(&dup_inv, Utc::now())
         .expect("upsert");
 
     let dedup_out = registry
@@ -178,4 +180,12 @@ async fn optional_approval_sync_populates_local_kb_and_powers_offline_dedup() {
         panic!("expected completed");
     };
     assert_eq!(dedup_val["match_count"], 1);
+    assert_eq!(dedup_val["downgraded_count"], 1);
+    let stored = ledger
+        .lock()
+        .expect("lock")
+        .get_invoice(dup_inv.id)
+        .expect("get")
+        .expect("exists");
+    assert_eq!(stored.status, InvoiceStatus::DuplicateSuspected);
 }
