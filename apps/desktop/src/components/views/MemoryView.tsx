@@ -1,4 +1,4 @@
-import { BookMarked, Check, Plus, RefreshCw, Sparkles, Trash2, X } from "lucide-react";
+import { Check, Pencil, Plus, RefreshCw, Sparkles, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { ALL_RULE_LABELS } from "../../lib/ruleTemplates";
 import { useWorkbenchStore } from "../../lib/useWorkbenchStore";
@@ -11,69 +11,74 @@ interface RuleSuggestion {
   sourceCount: number;
 }
 
-function SuggestionCard({
+function DiscoveryNote({
   item,
-  onApprove,
-  onDismiss,
+  onRemember,
+  onIgnore,
 }: {
   item: RuleSuggestion;
-  onApprove: (key: string, content: string) => Promise<void>;
-  onDismiss: (key: string) => void;
+  onRemember: (key: string, content: string) => Promise<void>;
+  onIgnore: (key: string) => void;
 }) {
-  const [content, setContent] = useState(item.suggestedContent);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(item.suggestedContent);
   const [busy, setBusy] = useState(false);
 
-  const approve = async () => {
-    if (!content.trim()) return;
+  const commit = async () => {
+    if (!draft.trim()) return;
     setBusy(true);
     try {
-      await onApprove(item.key, content.trim());
+      await onRemember(item.key, draft.trim());
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <div className="rounded-2xl border border-[#0071e3]/20 bg-gradient-to-b from-[#f5f9ff]/90 to-white p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <span className="inline-flex h-6 w-6 items-center justify-center rounded-lg bg-[#0071e3]/12 text-[#0071e3]">
-            <Sparkles className="h-3.5 w-3.5" />
-          </span>
-          <span className="text-[13px] font-semibold text-[#1d1d1f]">{item.label}</span>
-          <span className="rounded-full bg-[#0071e3]/10 px-2 py-0.5 text-[10.5px] font-medium text-[#0071e3]">
-            待审批
-          </span>
-        </div>
-        <span className="text-[11px] text-[#6e6e73]">{item.evidence}</span>
+    <div className="rounded-2xl border border-[#0071e3]/18 bg-[#f7faff] px-5 py-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#1d1d1f]">
+          <Sparkles className="h-3.5 w-3.5 text-[#0071e3]" />
+          {item.label}
+        </span>
+        <span className="text-[11px] text-[#86868b]">{item.evidence}</span>
       </div>
 
-      <div className="mt-2.5 flex flex-wrap items-center gap-2">
-        <input
-          value={content}
-          onChange={(e) => setContent(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") void approve();
-          }}
-          className="min-w-[240px] flex-1 rounded-xl border border-black/[0.08] bg-white px-3 py-1.5 text-[12.5px] text-[#1d1d1f] outline-none focus:border-[#0071e3]"
+      {editing ? (
+        <textarea
+          rows={3}
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          className="mt-2.5 w-full resize-y rounded-xl border border-[#0071e3]/50 bg-white px-3.5 py-2.5 text-[13px] leading-relaxed text-[#1d1d1f] outline-none focus:border-[#0071e3]"
         />
+      ) : (
+        <p className="mt-2 text-[13px] leading-relaxed text-[#1d1d1f]">{draft}</p>
+      )}
+
+      <div className="mt-3 flex items-center gap-2">
         <button
           type="button"
-          disabled={busy || !content.trim()}
-          onClick={() => void approve()}
+          disabled={busy || !draft.trim()}
+          onClick={() => void commit()}
           className="apple-ease inline-flex items-center gap-1 rounded-full bg-[#0071e3] px-3.5 py-1.5 text-[11.5px] font-medium text-white hover:bg-[#0077ed] active:scale-[0.98] disabled:opacity-45"
         >
           <Check className="h-3.5 w-3.5" />
-          采纳生效
+          记住
         </button>
         <button
           type="button"
-          onClick={() => onDismiss(item.key)}
-          title="暂不需要此规则"
-          className="apple-ease inline-flex items-center gap-1 rounded-full border border-black/[0.08] bg-white px-2.5 py-1.5 text-[11.5px] font-medium text-[#6e6e73] hover:bg-black/[0.05] hover:text-[#1d1d1f]"
+          onClick={() => setEditing((v) => !v)}
+          className="apple-ease inline-flex items-center gap-1 rounded-full border border-black/[0.08] bg-white px-3 py-1.5 text-[11.5px] font-medium text-[#424245] hover:bg-black/[0.04] hover:text-[#1d1d1f]"
         >
-          <X className="h-3.5 w-3.5" />
-          忽略
+          <Pencil className="h-3 w-3" />
+          {editing ? "完成编辑" : "改一下"}
+        </button>
+        <button
+          type="button"
+          onClick={() => onIgnore(item.key)}
+          className="apple-ease rounded-full px-2.5 py-1.5 text-[11.5px] text-[#86868b] hover:bg-black/[0.04] hover:text-[#424245]"
+        >
+          先不用
         </button>
       </div>
     </div>
@@ -85,7 +90,7 @@ export function MemoryView() {
   const [suggestions, setSuggestions] = useState<RuleSuggestion[]>([]);
   const [dismissed, setDismissed] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(false);
-  const [quickRule, setQuickRule] = useState("");
+  const [quickNote, setQuickNote] = useState("");
   const [editingKey, setEditingKey] = useState<string | null>(null);
   const [editingVal, setEditingVal] = useState("");
 
@@ -110,7 +115,7 @@ export function MemoryView() {
 
   const visibleSuggestions = suggestions.filter((s) => !dismissed.has(s.key));
 
-  const handleApprove = async (key: string, content: string) => {
+  const handleRemember = async (key: string, content: string) => {
     const ok = await saveMemoryRule(key, content);
     if (ok) {
       setSuggestions((prev) => prev.filter((s) => s.key !== key));
@@ -118,11 +123,11 @@ export function MemoryView() {
   };
 
   const handleQuickAdd = async () => {
-    const text = quickRule.trim();
+    const text = quickNote.trim();
     if (!text) return;
-    const key = `rule_${Date.now().toString(36)}`;
+    const key = `habit_${Date.now().toString(36)}`;
     const ok = await saveMemoryRule(key, text);
-    if (ok) setQuickRule("");
+    if (ok) setQuickNote("");
   };
 
   const handleSaveEdit = async (key: string) => {
@@ -132,25 +137,20 @@ export function MemoryView() {
   };
 
   return (
-    <div className="apple-enter h-full overflow-y-auto px-2 pb-10">
-      <div className="mx-auto max-w-4xl space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[20px] border border-black/[0.06] bg-white px-5 py-4">
+    <div className="apple-enter h-full overflow-y-auto px-2 pb-12">
+      <div className="mx-auto max-w-3xl space-y-6">
+        <div className="flex flex-wrap items-end justify-between gap-3 pt-1">
           <div>
             <div className="flex items-center gap-2.5">
-              <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-[#1d1d1f]">
-                归类规则审批中心
+              <h2 className="text-[19px] font-semibold tracking-[-0.02em] text-[#1d1d1f]">
+                报销习惯
               </h2>
-              <span className="apple-num rounded-full bg-[#34c759]/12 px-2.5 py-0.5 text-[11px] font-medium text-[#1d7a36]">
-                已生效 {memories.length} 条
+              <span className="apple-num rounded-full bg-black/[0.05] px-2.5 py-0.5 text-[11px] font-medium text-[#6e6e73]">
+                已记住 {memories.length} 条
               </span>
-              {visibleSuggestions.length > 0 && (
-                <span className="apple-num rounded-full bg-[#0071e3]/10 px-2.5 py-0.5 text-[11px] font-medium text-[#0071e3]">
-                  待审批 {visibleSuggestions.length} 条
-                </span>
-              )}
             </div>
-            <p className="mt-1 text-[12px] text-[#86868b]">
-              智能体在日常核验中自动从你的票据提炼报销习惯，你只需点「采纳」即可全批次实时生效，无需手动填表。
+            <p className="mt-1 text-[12.5px] text-[#86868b]">
+              助理在日常核验中会记住你的出行与报销偏好，后续自动套用；你可以随时修改或让它忘掉。
             </p>
           </div>
           <button
@@ -160,131 +160,129 @@ export function MemoryView() {
               setDismissed(new Set());
               void fetchSuggestions();
             }}
-            className="apple-ease inline-flex items-center gap-1.5 rounded-full border border-black/[0.08] bg-[#f5f5f7] px-3.5 py-1.5 text-[12px] font-medium text-[#1d1d1f] hover:bg-black/[0.07] active:scale-[0.98] disabled:opacity-50"
+            className="apple-ease inline-flex items-center gap-1.5 rounded-full border border-black/[0.08] bg-white px-3.5 py-1.5 text-[12px] font-medium text-[#424245] hover:bg-[#f5f5f7] active:scale-[0.98] disabled:opacity-50"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
-            从历史票据发现习惯
+            从历史票据发现
           </button>
         </div>
 
         {visibleSuggestions.length > 0 && (
-          <section className="space-y-2.5">
-            <h3 className="px-1 text-[12px] font-semibold tracking-wide text-[#6e6e73]">
-              待审批的智能提炼建议（点击即可生效，也可微调文字）
-            </h3>
+          <section className="space-y-3">
+            <div className="text-[12px] font-medium text-[#6e6e73]">
+              助理从历史票据新发现了 {visibleSuggestions.length} 条习惯，要记住吗？
+            </div>
             {visibleSuggestions.map((item) => (
-              <SuggestionCard
+              <DiscoveryNote
                 key={item.key}
                 item={item}
-                onApprove={handleApprove}
-                onDismiss={(k) => setDismissed((prev) => new Set(prev).add(k))}
+                onRemember={handleRemember}
+                onIgnore={(k) => setDismissed((prev) => new Set(prev).add(k))}
               />
             ))}
           </section>
         )}
 
         <section className="apple-surface overflow-hidden rounded-[20px] border border-black/[0.06]">
-          <div className="border-b border-black/[0.05] bg-[#fbfbfd] px-5 py-3">
-            <h3 className="text-[13px] font-semibold text-[#1d1d1f]">已生效规则</h3>
+          <div className="border-b border-black/[0.05] bg-[#fbfbfd] px-5 py-3 text-[12.5px] font-semibold text-[#1d1d1f]">
+            助理已记住的习惯
           </div>
           {memories.length === 0 ? (
-            <div className="px-5 py-8 text-center text-[12.5px] text-[#86868b]">
-              暂无已生效规则。点击上方建议的「采纳生效」，或在工作台正常核验几张票据后系统会自动提炼。
+            <div className="px-6 py-10 text-center text-[13px] text-[#86868b]">
+              目前还没有记住任何习惯。点上方「记住」，或在工作台聊天里随口交代一句即可。
             </div>
           ) : (
             <div className="divide-y divide-black/[0.05]">
               {memories.map((item) => (
-                <div
-                  key={item.key}
-                  className="group flex items-center justify-between gap-4 px-5 py-3.5 text-[12.5px]"
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <BookMarked className="h-3.5 w-3.5 shrink-0 text-[#5856d6]" />
-                      <span className="font-medium text-[#1d1d1f]">
-                        {ALL_RULE_LABELS[item.key] ?? item.key}
-                      </span>
-                      <span className="apple-num text-[11px] text-[#86868b]">
-                        {item.updated_at.slice(0, 10)}
-                      </span>
+                <div key={item.key} className="group px-5 py-4">
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2 text-[11.5px] text-[#86868b]">
+                        <span className="font-medium text-[#424245]">
+                          {ALL_RULE_LABELS[item.key] ?? "个人习惯"}
+                        </span>
+                        <span>·</span>
+                        <span className="apple-num">{item.updated_at.slice(0, 10)}</span>
+                      </div>
+                      {editingKey === item.key ? (
+                        <div className="mt-2 space-y-2">
+                          <textarea
+                            rows={2}
+                            value={editingVal}
+                            onChange={(e) => setEditingVal(e.target.value)}
+                            className="w-full resize-y rounded-xl border border-[#0071e3]/60 bg-white px-3 py-2 text-[13px] leading-relaxed text-[#1d1d1f] outline-none"
+                          />
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => void handleSaveEdit(item.key)}
+                              className="rounded-full bg-[#0071e3] px-3.5 py-1 text-[11.5px] font-medium text-white"
+                            >
+                              保存
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setEditingKey(null)}
+                              className="rounded-full px-3 py-1 text-[11.5px] text-[#6e6e73] hover:bg-black/[0.05]"
+                            >
+                              取消
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <p className="mt-1 text-[13px] leading-relaxed text-[#1d1d1f]">
+                          {item.content}
+                        </p>
+                      )}
                     </div>
-                    {editingKey === item.key ? (
-                      <div className="mt-2 flex items-center gap-2">
-                        <input
-                          value={editingVal}
-                          onChange={(e) => setEditingVal(e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter") void handleSaveEdit(item.key);
-                          }}
-                          className="flex-1 rounded-xl border border-[#0071e3] bg-white px-3 py-1 text-[12.5px] outline-none"
-                        />
+
+                    {editingKey !== item.key && (
+                      <div className="flex shrink-0 items-center gap-1 opacity-0 transition group-hover:opacity-100">
                         <button
                           type="button"
-                          onClick={() => void handleSaveEdit(item.key)}
-                          className="rounded-full bg-[#0071e3] px-3 py-1 text-[11.5px] font-medium text-white"
+                          onClick={() => {
+                            setEditingKey(item.key);
+                            setEditingVal(item.content);
+                          }}
+                          className="rounded-full px-2.5 py-1 text-[11.5px] text-[#6e6e73] hover:bg-black/[0.05] hover:text-[#1d1d1f]"
                         >
-                          保存
+                          修改
                         </button>
                         <button
                           type="button"
-                          onClick={() => setEditingKey(null)}
-                          className="rounded-full px-2.5 py-1 text-[11.5px] text-[#6e6e73] hover:bg-black/[0.05]"
+                          onClick={() => void deleteMemoryRule(item.key)}
+                          title="忘掉这条习惯"
+                          className="rounded-full p-1.5 text-[#86868b] hover:bg-[#ff3b30]/10 hover:text-[#d70015]"
                         >
-                          取消
+                          <Trash2 className="h-3.5 w-3.5" />
                         </button>
                       </div>
-                    ) : (
-                      <p className="mt-1 text-[12.5px] leading-relaxed text-[#424245]">
-                        {item.content}
-                      </p>
                     )}
                   </div>
-                  {editingKey !== item.key && (
-                    <div className="flex shrink-0 items-center gap-1 opacity-0 transition group-hover:opacity-100">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEditingKey(item.key);
-                          setEditingVal(item.content);
-                        }}
-                        className="rounded-full px-2.5 py-1 text-[11.5px] font-medium text-[#424245] hover:bg-black/[0.06]"
-                      >
-                        微调
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void deleteMemoryRule(item.key)}
-                        title="停用并删除"
-                        className="rounded-full p-1.5 text-[#86868b] hover:bg-[#ff3b30]/10 hover:text-[#d70015]"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  )}
                 </div>
               ))}
             </div>
           )}
         </section>
 
-        <div className="flex items-center gap-2 rounded-[20px] border border-black/[0.06] bg-white px-4 py-3">
+        <div className="flex items-center gap-2 rounded-2xl border border-black/[0.07] bg-white px-4 py-2.5 shadow-[0_1px_4px_rgba(0,0,0,0.02)]">
           <input
-            value={quickRule}
-            onChange={(e) => setQuickRule(e.target.value)}
+            value={quickNote}
+            onChange={(e) => setQuickNote(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter") void handleQuickAdd();
             }}
-            placeholder="兜底补充：用一句话交代一条个人规则（如：工作日 21 点后从公司打车回家算加班打车）…"
-            className="flex-1 bg-transparent text-[12.5px] text-[#1d1d1f] outline-none placeholder:text-[#86868b]"
+            placeholder="也可以直接交代一句习惯，例如：工作日 21 点后从公司打车回家算加班…"
+            className="flex-1 bg-transparent text-[13px] text-[#1d1d1f] outline-none placeholder:text-[#86868b]"
           />
           <button
             type="button"
-            disabled={!quickRule.trim()}
+            disabled={!quickNote.trim()}
             onClick={() => void handleQuickAdd()}
-            className="apple-ease inline-flex shrink-0 items-center gap-1 rounded-full bg-[#1d1d1f] px-3.5 py-1.5 text-[11.5px] font-medium text-white hover:bg-[#0071e3] active:scale-[0.98] disabled:opacity-35"
+            className="apple-ease inline-flex shrink-0 items-center gap-1 rounded-full bg-[#1d1d1f] px-3.5 py-1.5 text-[11.5px] font-medium text-white hover:bg-[#0071e3] active:scale-[0.98] disabled:opacity-30"
           >
             <Plus className="h-3.5 w-3.5" />
-            补充
+            记住
           </button>
         </div>
       </div>

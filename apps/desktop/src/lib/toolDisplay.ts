@@ -16,7 +16,7 @@ export const TOOL_LABELS: Record<string, string> = {
   fetch_url: "获取电子发票文件",
   render_print_packet: "生成报销贴票单",
   approval_submit: "组装报销审批单",
-  memory_save: "保存归类规则",
+  memory_save: "记住报销习惯",
   config_get: "读取报销档案配置",
   config_update: "保存报销档案配置",
   load_skill: "按需加载专业核验剧本",
