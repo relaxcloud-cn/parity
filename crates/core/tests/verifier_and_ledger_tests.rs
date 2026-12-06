@@ -240,3 +240,42 @@ fn ledger_isolates_batch_invoices_while_sharing_submitted_reimbursements() {
         1
     );
 }
+
+#[test]
+fn fx_integer_conversion_and_sqlite_cache_are_exact() {
+    use invoice_core::fx::{
+        FxRateQuote, convert_to_cny_cents, format_fx_audit_note, format_rate_micros,
+        normalize_currency, parse_decimal_scaled,
+    };
+
+    assert_eq!(normalize_currency("us$").unwrap(), "USD");
+    assert_eq!(normalize_currency("日元").unwrap(), "JPY");
+    assert_eq!(normalize_currency("rmb").unwrap(), "CNY");
+
+    let rate_micros = parse_decimal_scaled("7.245", 6).unwrap();
+    assert_eq!(rate_micros, 7_245_000);
+    assert_eq!(format_rate_micros(rate_micros), "7.2450");
+
+    let foreign_cents = parse_decimal_scaled("49.50", 2).unwrap();
+    let cny_cents = convert_to_cny_cents(foreign_cents, rate_micros).unwrap();
+    // 49.50 * 7.245 = 358.6275 -> 四舍五入为 358.63 元 (35863 分)
+    assert_eq!(cny_cents, 35_863);
+    assert_eq!(
+        format_fx_audit_note("USD", foreign_cents, rate_micros, "2026-11-14", cny_cents),
+        "USD 49.50 × 7.2450（2026-11-14）= ¥358.63"
+    );
+
+    let ledger = Ledger::open_in_memory().unwrap();
+    let quote = FxRateQuote {
+        currency: "USD".to_string(),
+        rate_date: "2026-11-14".to_string(),
+        rate_micros,
+        rate_display: "7.2450".to_string(),
+        source: "ECB / Frankfurter".to_string(),
+        fetched_at: Utc::now(),
+    };
+    ledger.upsert_fx_rate(&quote).unwrap();
+    let cached = ledger.get_fx_rate("USD", "2026-11-14").unwrap().unwrap();
+    assert_eq!(cached.rate_micros, 7_245_000);
+    assert_eq!(cached.source, "ECB / Frankfurter");
+}

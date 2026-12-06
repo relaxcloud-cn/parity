@@ -53,7 +53,7 @@ export async function startFeishuQrAuth(creds?: {
   appId?: string;
   appSecret?: string;
 }): Promise<FeishuAuthStartResponse> {
-  const res = await fetch("/api/settings/feishu/auth/start", {
+  const res = await fetch("/api/feishu/auth/start", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(creds ?? {}),
@@ -62,14 +62,14 @@ export async function startFeishuQrAuth(creds?: {
 }
 
 export async function pollFeishuQrAuth(): Promise<FeishuAuthPollResponse> {
-  const res = await fetch("/api/settings/feishu/auth/poll", {
-    method: "POST",
+  const res = await fetch("/api/feishu/auth/poll", {
+    method: "GET",
   });
   return parseJsonOrThrow<FeishuAuthPollResponse>(res);
 }
 
 export async function disconnectFeishu(): Promise<{ status: DesktopStatus }> {
-  const res = await fetch("/api/settings/feishu/disconnect", {
+  const res = await fetch("/api/feishu/auth/disconnect", {
     method: "POST",
   });
   return parseJsonOrThrow<{ status: DesktopStatus }>(res);

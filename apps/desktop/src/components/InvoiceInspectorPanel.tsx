@@ -1,4 +1,4 @@
-import { Check, FileSpreadsheet, Save, Sparkles } from "lucide-react";
+import { Check, Eye, FileSpreadsheet, Save, Sparkles } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useWorkbenchStore } from "../lib/useWorkbenchStore";
 import type { InvoiceCategory, InvoiceRow, InvoiceStatus } from "../types/agui";
@@ -30,7 +30,8 @@ const STATUS_OPTIONS: { key: InvoiceStatus; label: string; activeCls: string }[]
 ];
 
 export function InvoiceInspectorPanel({ current }: { current: InvoiceRow | undefined }) {
-  const { updateInvoice, openInvoiceSheet, startPrompt, running } = useWorkbenchStore();
+  const { updateInvoice, openInvoiceSheet, openOriginalPreview, startPrompt, running } =
+    useWorkbenchStore();
   const [projectName, setProjectName] = useState("");
   const [description, setDescription] = useState("");
   const [savedFlash, setSavedFlash] = useState(false);
@@ -207,24 +208,34 @@ export function InvoiceInspectorPanel({ current }: { current: InvoiceRow | undef
         )}
       </div>
 
-      <div className="grid grid-cols-2 gap-2">
+      <div className="space-y-2">
         <button
           type="button"
-          onClick={() => openInvoiceSheet(current.category)}
-          className="apple-ease inline-flex items-center justify-center gap-1.5 rounded-full border border-black/[0.09] bg-white py-2 text-[11.5px] font-medium text-[#1d1d1f] hover:bg-[#f5f5f7] active:scale-[0.98]"
+          onClick={() => openOriginalPreview(current.id)}
+          className="apple-ease inline-flex w-full items-center justify-center gap-1.5 rounded-full border border-black/[0.09] bg-white py-2 text-[11.5px] font-medium text-[#1d1d1f] hover:bg-[#f5f5f7] active:scale-[0.98]"
         >
-          <FileSpreadsheet className="h-3.5 w-3.5 text-[#1d7a36]" />
-          查看贴票单
+          <Eye className="h-3.5 w-3.5 text-[#0071e3]" />
+          预览原始发票{current.hasItinerary ? "与行程单" : ""}
         </button>
-        <button
-          type="button"
-          disabled={running}
-          onClick={handleAskAgent}
-          className="apple-ease inline-flex items-center justify-center gap-1.5 rounded-full border border-black/[0.09] bg-white py-2 text-[11.5px] font-medium text-[#0071e3] hover:bg-[#0071e3]/[0.06] active:scale-[0.98] disabled:opacity-40"
-        >
-          <Sparkles className="h-3.5 w-3.5" />
-          让助手核验
-        </button>
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={() => openInvoiceSheet(current.category)}
+            className="apple-ease inline-flex items-center justify-center gap-1.5 rounded-full border border-black/[0.09] bg-white py-2 text-[11.5px] font-medium text-[#1d1d1f] hover:bg-[#f5f5f7] active:scale-[0.98]"
+          >
+            <FileSpreadsheet className="h-3.5 w-3.5 text-[#1d7a36]" />
+            查看贴票单
+          </button>
+          <button
+            type="button"
+            disabled={running}
+            onClick={handleAskAgent}
+            className="apple-ease inline-flex items-center justify-center gap-1.5 rounded-full border border-black/[0.09] bg-white py-2 text-[11.5px] font-medium text-[#0071e3] hover:bg-[#0071e3]/[0.06] active:scale-[0.98] disabled:opacity-40"
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            让助手核验
+          </button>
+        </div>
       </div>
     </div>
   );

@@ -111,7 +111,7 @@ impl AgentTool for MailSearchTool {
     fn spec(&self) -> ToolSpec {
         ToolSpec {
             name: "mail_search".to_string(),
-            description: "按文件夹、时间段和关键词检索邮箱发票邮件摘要（未授权或令牌失效时自动弹出飞书扫码授权卡）".to_string(),
+            description: "按文件夹、时间段和关键词检索企业邮箱发票邮件摘要（仅当用户明确要求同步或检索企业邮箱时调用；处理本地上传文件或普通问答时不要调用；令牌失效时自动弹出飞书扫码授权卡）".to_string(),
             parameters_schema: json!({
                 "type": "object",
                 "properties": {

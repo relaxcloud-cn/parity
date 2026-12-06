@@ -26,7 +26,8 @@ impl AgentTool for ShowCardTool {
                 3) classify_confirm: { \"invoiceId\", \"suggestedCategory\": \"daily|travel|entertainment\", \"date\", \"vendor\", \"amountYuan\" }；\
                 4) print_packet: { \"totalYuan\", \"dailyCount\", \"travelCount\", \"entertainmentCount\" }；\
                 5) batch_kickoff: { \"startDate\", \"endDate\", \"source\": \"mail|local\", \"defaultFolder\", \"focusCategory\" }；\
-                6) feishu_auth: { \"failedTool\", \"scopeLabel\", \"reason\", \"errorCode\", \"autoStartQr\": true }"
+                6) feishu_auth: { \"failedTool\", \"scopeLabel\", \"reason\", \"errorCode\", \"autoStartQr\": true }；\
+                7) fx_confirm: { \"vendor\", \"serviceDate\", \"currency\", \"foreignAmount\", \"rate\", \"rateDate\", \"source\", \"cnyYuan\", \"cnyCents\" }"
                 .to_string(),
             parameters_schema: json!({
                 "type": "object",
@@ -35,7 +36,7 @@ impl AgentTool for ShowCardTool {
                     "card_id": { "type": "string" },
                     "card_type": {
                         "type": "string",
-                        "enum": ["profile_setup", "batch_kickoff", "feishu_auth", "approval_confirm", "duplicate_alert", "classify_confirm", "print_packet"]
+                        "enum": ["profile_setup", "batch_kickoff", "feishu_auth", "fx_confirm", "approval_confirm", "duplicate_alert", "classify_confirm", "print_packet"]
                     },
                     "title": { "type": "string" },
                     "payload": { "type": "object" }

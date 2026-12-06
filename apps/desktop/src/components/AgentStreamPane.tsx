@@ -1,38 +1,21 @@
-import { Check, Copy, FileText, Loader2, Plus, Sparkles, Upload } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { Check, Copy, FileText, Plus, Sparkles, Upload } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { SlashLocalAction } from "../lib/slashCommands";
+import { groupTimelineItems } from "../lib/toolDisplay";
 import { uploadLocalFiles } from "../lib/uploadApi";
 import { useWorkbenchStore } from "../lib/useWorkbenchStore";
 import type { UploadedAttachment } from "../types/agui";
 import { CardRenderer } from "./CardRenderer";
 import { ChatComposer } from "./ChatComposer";
 import { MarkdownContent } from "./MarkdownContent";
+import { NextStepBar } from "./NextStepBar";
+import { TurnActivityBlock } from "./TurnActivityBlock";
 
 const QUICK_PROMPTS = [
   "核验已导入的本地发票或海外收据，完成归类并生成贴票单",
   "同步近 30 日飞书邮箱发票并执行重复报销核验（可选）",
   "同步飞书历史报销审批到本地底库并提炼我的分类习惯（可选冷启动）",
 ];
-
-const TOOL_LABELS: Record<string, string> = {
-  mail_search: "检索企业邮箱",
-  mail_read: "读取邮件与附件",
-  dedup_check: "核验重复报销记录",
-  ledger_query: "查询本地台账",
-  ledger_upsert: "登记票据台账",
-  approval_history_query: "检索历史审批底库",
-  approval_history_sync: "同步历史审批底库",
-  inspect_file: "解析票据明细",
-  read_artifact: "读取完整票据长文本",
-  fetch_url: "获取电子发票文件",
-  render_print_packet: "生成报销贴票单",
-  approval_submit: "组装报销审批单",
-  memory_save: "保存归类规则",
-  config_get: "读取报销档案配置",
-  config_update: "保存报销档案配置",
-  load_skill: "按需加载专业核验剧本",
-  show_card: "生成核验确认项",
-};
 
 export function AgentStreamPane() {
   const {
@@ -80,6 +63,9 @@ export function AgentStreamPane() {
   };
 
   const hasActiveStream = timeline.some((item) => item.kind === "assistant" && item.streaming);
+  const grouped = useMemo(() => groupTimelineItems(timeline), [timeline]);
+  const lastEntry = grouped[grouped.length - 1];
+  const trailingActivityActive = running && !hasActiveStream && lastEntry?.kind === "activity";
   const lastTextLen = timeline.reduce(
     (sum, item) => sum + (item.kind === "assistant" || item.kind === "user" ? item.text.length : 0),
     0,
@@ -200,7 +186,12 @@ export function AgentStreamPane() {
           </div>
         )}
 
-        {timeline.map((item) => {
+        {grouped.map((entry, idx) => {
+          if (entry.kind === "activity") {
+            const isActiveBlock = trailingActivityActive && idx === grouped.length - 1;
+            return <TurnActivityBlock key={entry.id} tools={entry.tools} active={isActiveBlock} />;
+          }
+          const { item } = entry;
           if (item.kind === "user") {
             return (
               <div key={item.id} className="apple-enter flex flex-col items-end gap-1.5">
@@ -239,22 +230,6 @@ export function AgentStreamPane() {
                 <div className="max-w-[82%] rounded-[20px] rounded-br-[6px] bg-[#0071e3] px-4 py-2.5 text-[13px] leading-relaxed text-white shadow-[0_1px_2px_rgba(0,113,227,0.22)]">
                   {item.text}
                 </div>
-              </div>
-            );
-          }
-          if (item.kind === "tool") {
-            const label = TOOL_LABELS[item.toolName] ?? "执行票据处理";
-            return (
-              <div
-                key={item.id}
-                className="apple-enter mr-1.5 inline-flex items-center gap-1.5 rounded-full border border-black/[0.06] bg-[#f5f5f7] px-3 py-1 text-[11px] font-medium text-[#424245]"
-              >
-                {item.done ? (
-                  <Check className="h-3 w-3 text-[#34c759]" />
-                ) : (
-                  <Loader2 className="h-3 w-3 animate-spin text-[#0071e3]" />
-                )}
-                <span>{label}</span>
               </div>
             );
           }
@@ -305,15 +280,14 @@ export function AgentStreamPane() {
           );
         })}
 
-        {running && !hasActiveStream && (
-          <div className="apple-enter inline-flex items-center gap-2 rounded-full bg-[#f5f5f7] px-3.5 py-2 text-[12px] text-[#6e6e73]">
-            <Loader2 className="h-3.5 w-3.5 animate-spin text-[#0071e3]" />
-            <span>正在分析票据与核验规则…</span>
-          </div>
+        {running && !hasActiveStream && !trailingActivityActive && (
+          <TurnActivityBlock tools={[]} active />
         )}
 
         <div ref={bottomRef} />
       </div>
+
+      <NextStepBar />
 
       <ChatComposer
         running={running}

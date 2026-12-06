@@ -1,15 +1,16 @@
 use axum::Json;
-use axum::extract::State;
+use axum::extract::{Path as AxumPath, State};
 use axum::http::StatusCode;
 use chrono::Utc;
 use invoice_core::db::LedgerEvent;
-use invoice_core::model::{HistoricalApproval, InvoiceCategory, InvoiceStatus};
+use invoice_core::model::{HistoricalApproval, InvoiceCategory, InvoiceStatus, MemoryEntry};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use uuid::Uuid;
 
 use crate::web_batch::{snapshot_batch_invoices, snapshot_reimbursed_ledger, snapshot_sessions};
 use crate::web_server::ServerState;
+use crate::web_session::snapshot_memories;
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -111,5 +112,54 @@ pub async fn post_invoice_update(
         "invoices": snapshot_batch_invoices(&state.ledger, &thread_id),
         "reimbursedLedger": snapshot_reimbursed_ledger(&state.ledger),
         "sessions": snapshot_sessions(&state.ledger),
+    })))
+}
+
+#[derive(Debug, Deserialize)]
+pub struct UpsertMemoryRequest {
+    pub key: String,
+    pub content: String,
+}
+
+pub async fn post_memory_upsert(
+    State(state): State<ServerState>,
+    Json(req): Json<UpsertMemoryRequest>,
+) -> Result<Json<Value>, StatusCode> {
+    let key = req.key.trim();
+    let content = req.content.trim();
+    if key.is_empty() || content.is_empty() {
+        return Err(StatusCode::BAD_REQUEST);
+    }
+    let guard = state
+        .ledger
+        .lock()
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    guard
+        .upsert_memory(&MemoryEntry {
+            key: key.to_string(),
+            content: content.to_string(),
+            updated_at: Utc::now(),
+        })
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    drop(guard);
+    Ok(Json(json!({
+        "memories": snapshot_memories(&state.ledger),
+    })))
+}
+
+pub async fn delete_memory_entry(
+    State(state): State<ServerState>,
+    AxumPath(key): AxumPath<String>,
+) -> Result<Json<Value>, StatusCode> {
+    let guard = state
+        .ledger
+        .lock()
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let _ = guard
+        .delete_memory(key.trim())
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    drop(guard);
+    Ok(Json(json!({
+        "memories": snapshot_memories(&state.ledger),
     })))
 }

@@ -4,6 +4,7 @@ export type CardType =
   | "profile_setup"
   | "batch_kickoff"
   | "feishu_auth"
+  | "fx_confirm"
   | "duplicate_alert"
   | "classify_confirm"
   | "print_packet"
@@ -123,8 +124,13 @@ export interface ReimbursedRecord {
   amountYuan: string;
   status: string;
   submittedAt: string;
+  serviceDate?: string;
+  category?: InvoiceCategory;
+  projectName?: string;
   invoiceNumber?: string;
   batchId?: string;
+  batchTitle?: string;
+  fileUrl?: string;
 }
 
 export interface ActiveSessionPayload {
@@ -132,6 +138,7 @@ export interface ActiveSessionPayload {
   title: string;
   timeline: TimelineItem[];
   usage?: TokenUsage;
+  isRunning?: boolean;
 }
 
 export interface LiveRunSnapshot {
@@ -204,5 +211,13 @@ export interface UploadedAttachment {
 export type TimelineItem =
   | { kind: "user"; id: string; text: string; attachments?: UploadedAttachment[] }
   | { kind: "assistant"; id: string; text: string; streaming?: boolean }
-  | { kind: "tool"; id: string; toolName: string; done: boolean }
+  | {
+      kind: "tool";
+      id: string;
+      toolName: string;
+      done: boolean;
+      detail?: string;
+      startedAt?: number;
+      finishedAt?: number;
+    }
   | { kind: "card"; id: string; card: AgUiCard; state: CardState; resolutionLabel?: string };

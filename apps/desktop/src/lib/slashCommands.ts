@@ -84,6 +84,19 @@ export const SLASH_COMMANDS: SlashCommand[] = [
     buildPrompt: () => "同步飞书历史报销审批到本地底库并提炼我的分类习惯",
   },
   {
+    command: "/fx",
+    aliases: ["汇率", "换算", "外币"],
+    label: "实时汇率折算",
+    description: "按实时或消费当日汇率将外币精确折算为人民币",
+    group: "workflow",
+    argHint: "如：49.5 USD / 8500 JPY",
+    kind: "prompt",
+    buildPrompt: (arg) =>
+      arg
+        ? `请调用 fx_convert 工具按实时参考汇率将「${arg}」精确折算为人民币，并给出汇率日期与明细`
+        : "请帮我查询当前常用海外报销币种（USD、EUR、JPY、HKD）的实时人民币参考汇率",
+  },
+  {
     command: "/profile",
     aliases: ["抬头", "档案", "个人"],
     label: "核对个人与开票抬头",

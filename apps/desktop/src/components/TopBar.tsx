@@ -21,7 +21,7 @@ export function TopBar() {
   const [uploading, setUploading] = useState(false);
   const isTauri = isTauriRuntime();
   const runtimeLabel = isTauri ? "桌面端" : desktopStatus ? "服务已连接" : "演示模式";
-  const allReady = Boolean(desktopStatus?.hasFeishuMail && desktopStatus?.hasLlm);
+  const llmReady = Boolean(desktopStatus?.hasLlm);
 
   const runInWorkbench = (prompt: string) => {
     setActiveNav("workbench");
@@ -86,15 +86,15 @@ export function TopBar() {
         >
           <span
             className={`h-1.5 w-1.5 rounded-full ${
-              allReady ? "bg-[#34c759]" : desktopStatus ? "bg-[#ff9500]" : "bg-[#8e8e93]"
+              llmReady ? "bg-[#34c759]" : desktopStatus ? "bg-[#ff9500]" : "bg-[#8e8e93]"
             }`}
           />
           <span>{runtimeLabel}</span>
           {desktopStatus && (
             <>
               <span className="text-black/15">|</span>
-              <span className={desktopStatus.hasFeishuMail ? "text-[#1d1d1f]" : "text-[#b25000]"}>
-                {desktopStatus.hasFeishuMail ? "企业邮箱已连接" : "未授权企业邮箱"}
+              <span className={desktopStatus.hasFeishuMail ? "text-[#1d1d1f]" : "text-[#6e6e73]"}>
+                {desktopStatus.hasFeishuMail ? "企业邮箱已连接" : "本地模式"}
               </span>
             </>
           )}
@@ -114,24 +114,28 @@ export function TopBar() {
               type="button"
               disabled={uploading}
               onClick={() => fileInputRef.current?.click()}
-              className="apple-ease inline-flex items-center gap-1.5 rounded-full border border-black/[0.08] bg-white px-3.5 py-1.5 text-[12px] font-medium text-[#1d1d1f] hover:bg-[#f5f5f7] active:scale-[0.98] disabled:opacity-50"
+              className="apple-ease inline-flex items-center gap-1.5 rounded-full bg-[#0071e3] px-4 py-1.5 text-[12px] font-medium text-white shadow-[0_1px_2px_rgba(0,113,227,0.3)] hover:bg-[#0077ed] active:scale-[0.98] disabled:opacity-50"
             >
               {uploading ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin text-[#0071e3]" />
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-white" />
               ) : (
-                <FolderInput className="h-3.5 w-3.5 text-[#6e6e73]" />
+                <FolderInput className="h-3.5 w-3.5 text-white/90" />
               )}
               {uploading ? "上传中…" : "导入本地票据"}
             </button>
 
-            <button
-              type="button"
-              onClick={() => runInWorkbench("同步近 30 日企业邮箱中的发票并执行重复报销核验与归类")}
-              className="apple-ease inline-flex items-center gap-1.5 rounded-full bg-[#0071e3] px-4 py-1.5 text-[12px] font-medium text-white shadow-[0_1px_2px_rgba(0,113,227,0.3)] hover:bg-[#0077ed] active:scale-[0.98]"
-            >
-              <RefreshCw className="h-3.5 w-3.5" />
-              同步并核验票据
-            </button>
+            {desktopStatus?.hasFeishuMail && (
+              <button
+                type="button"
+                onClick={() =>
+                  runInWorkbench("同步近 30 日企业邮箱中的发票并执行重复报销核验与归类")
+                }
+                className="apple-ease inline-flex items-center gap-1.5 rounded-full border border-black/[0.08] bg-white px-3.5 py-1.5 text-[12px] font-medium text-[#1d1d1f] hover:bg-[#f5f5f7] active:scale-[0.98]"
+              >
+                <RefreshCw className="h-3.5 w-3.5 text-[#6e6e73]" />
+                同步邮箱票据
+              </button>
+            )}
           </>
         )}
       </div>

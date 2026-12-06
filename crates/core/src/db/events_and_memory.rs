@@ -108,6 +108,13 @@ impl Ledger {
         Ok(())
     }
 
+    pub fn delete_memory(&self, key: &str) -> Result<bool, CoreError> {
+        let rows = self
+            .conn
+            .execute("DELETE FROM agent_memories WHERE key = ?1", params![key])?;
+        Ok(rows > 0)
+    }
+
     pub fn list_memories(&self) -> Result<Vec<MemoryEntry>, CoreError> {
         let mut stmt = self
             .conn

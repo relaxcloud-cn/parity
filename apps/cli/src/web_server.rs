@@ -6,7 +6,7 @@ use axum::body::Body;
 use axum::extract::{DefaultBodyLimit, Path as AxumPath, State};
 use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
-use axum::routing::{get, post};
+use axum::routing::{delete, get, post};
 use axum::{Json, Router};
 use chrono::{DateTime, Utc};
 use invoice_agent::runtime::{AgentRuntime, AgentSession};
@@ -27,10 +27,11 @@ use crate::settings_api::{
 };
 use crate::settings_store::{DesktopStatus, SettingsPayload, build_settings_payload};
 use crate::web_batch::{
-    ReimbursedRecordDto, SessionSummaryDto, post_delete_session, post_rename_session,
-    snapshot_batch_invoices, snapshot_reimbursed_ledger, snapshot_sessions,
+    ReimbursedRecordDto, SessionSummaryDto, post_delete_session, post_fx_convert,
+    post_rename_session, snapshot_batch_invoices, snapshot_reimbursed_ledger, snapshot_sessions,
 };
-use crate::web_invoices::post_invoice_update;
+use crate::web_hub::{RunHub, get_session_stream};
+use crate::web_invoices::{delete_memory_entry, post_invoice_update, post_memory_upsert};
 use crate::web_kickoff::build_batch_kickoff;
 use crate::web_print::post_invoice_print_pages;
 use crate::web_session::{
@@ -62,6 +63,7 @@ struct ActiveSessionPayload {
     title: String,
     timeline: Vec<Value>,
     usage: invoice_agent::llm::TokenUsage,
+    is_running: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -110,6 +112,7 @@ pub struct ServerState {
     pub skill_catalog: Arc<Vec<SkillSummary>>,
     pub active: Arc<tokio::sync::Mutex<ActiveSessionState>>,
     pub live_run: Arc<Mutex<LiveRunSnapshot>>,
+    pub run_hub: RunHub,
     pub steering: SteeringHandle,
     pub pending_feishu_auth: Arc<tokio::sync::Mutex<Option<PendingDeviceAuth>>>,
 }
@@ -171,6 +174,16 @@ impl ServerState {
         )
     }
 
+    pub fn build_current_system_prompt(&self) -> String {
+        let memories = snapshot_memories(&self.ledger);
+        let status = self.current_status();
+        let caps = PromptCapabilities {
+            has_feishu_mail: status.has_feishu_mail,
+            has_feishu_approval: status.has_feishu_approval,
+        };
+        build_progressive_system_prompt_with_caps(&memories, &self.skill_catalog, caps)
+    }
+
     pub fn reload(&self) {
         let fresh_dotenv = load_dotenv_map(&self.env_file);
         if let Ok(mut guard) = self.dotenv.write() {
@@ -207,6 +220,7 @@ async fn get_workbench(State(state): State<ServerState>) -> Json<WorkbenchInitPa
         memories: snapshot_memories(&state.ledger),
         artifacts: list_print_artifacts(),
         active_session: ActiveSessionPayload {
+            is_running: state.run_hub.is_running(&thread_id),
             thread_id,
             title: active.title.clone(),
             timeline: active.timeline.clone(),
@@ -272,6 +286,7 @@ async fn post_new_session(
         title,
         timeline,
         usage: invoice_agent::llm::TokenUsage::default(),
+        is_running: false,
     })
 }
 
@@ -296,11 +311,13 @@ async fn post_select_session(
     active.timeline.clone_from(&timeline);
 
     let usage = active.session.usage;
+    let is_running = state.run_hub.is_running(&rec.thread_id);
     Ok(Json(ActiveSessionPayload {
         thread_id: rec.thread_id,
         title: rec.title,
         timeline,
         usage,
+        is_running,
     }))
 }
 
@@ -431,6 +448,7 @@ pub async fn run_web_server(
         skill_catalog: Arc::new(skill_catalog),
         active: Arc::new(tokio::sync::Mutex::new(active)),
         live_run: Arc::new(Mutex::new(LiveRunSnapshot::default())),
+        run_hub: RunHub::new(),
         steering,
         pending_feishu_auth: Arc::new(tokio::sync::Mutex::new(None)),
     };
@@ -443,13 +461,17 @@ pub async fn run_web_server(
         .route("/api/sessions/select", post(post_select_session))
         .route("/api/sessions/rename", post(post_rename_session))
         .route("/api/sessions/delete", post(post_delete_session))
+        .route("/api/sessions/{thread_id}/stream", get(get_session_stream))
         .route("/api/turn", post(post_turn))
         .route("/api/turn/steer", post(post_turn_steer))
         .route("/api/turn/abort", post(post_turn_abort))
         .route("/api/card-action", post(post_card_action))
         .route("/api/invoices/status", post(post_invoice_status))
         .route("/api/invoices/update", post(post_invoice_update))
+        .route("/api/fx/convert", post(post_fx_convert))
         .route("/api/invoices/print-pages", post(post_invoice_print_pages))
+        .route("/api/memories", post(post_memory_upsert))
+        .route("/api/memories/{key}", delete(delete_memory_entry))
         .route(
             "/api/uploads",
             post(post_upload_invoice).layer(DefaultBodyLimit::max(20 * 1024 * 1024)),

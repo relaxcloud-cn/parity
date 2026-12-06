@@ -12,6 +12,7 @@ pub enum CardType {
     ProfileSetup,
     BatchKickoff,
     FeishuAuth,
+    FxConfirm,
     DuplicateAlert,
     ClassifyConfirm,
     PrintPacket,

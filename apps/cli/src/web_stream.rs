@@ -3,14 +3,14 @@ use std::path::Path;
 use std::sync::{Arc, Mutex};
 
 use axum::Json;
-use axum::body::Body;
 use axum::extract::State;
-use axum::http::{HeaderValue, header};
 use axum::response::Response;
 use chrono::Utc;
 use invoice_agent::agui::{AgUiEvent, CardAction, EventSink};
+use invoice_agent::llm::{Message, Role};
 use invoice_agent::openai::{OpenAiCompatibleLlm, OpenAiConfig};
-use invoice_agent::runtime::{AgentRuntime, RunStatus};
+use invoice_agent::runtime::{AgentRuntime, AgentSession, RunStatus};
+use invoice_agent::skills::{PromptCapabilities, build_progressive_system_prompt_with_caps};
 use invoice_agent::steering::SteeringHandle;
 use invoice_agent::telemetry::TelemetrySink;
 use invoice_agent::tool::ToolRegistry;
@@ -21,32 +21,15 @@ use invoice_core::db::Ledger;
 use invoice_core::model::AppConfig;
 use serde::Deserialize;
 use serde_json::{Value, json};
-use tokio::sync::mpsc;
-use tokio_stream::StreamExt;
-use tokio_stream::wrappers::UnboundedReceiverStream;
 
 use crate::feishu_cli::{build_feishu_connectors, env_or_dotenv};
 use crate::settings_store::DesktopStatus;
 use crate::web_batch::{snapshot_batch_invoices, snapshot_reimbursed_ledger, snapshot_sessions};
+use crate::web_hub::{commit_session_after_run, make_hub_sink, sse_from_broadcast};
 use crate::web_kickoff::build_kickoff_action_prompt;
-use crate::web_server::{ActiveSessionState, ServerState};
-use crate::web_session::{
-    RecordingSink, list_print_artifacts, persist_session, save_profile_from_payload,
-    snapshot_memories,
-};
-use crate::web_usage::{begin_live_run, finish_live_run, update_live_run_from_event};
-
-struct LiveRecordingSink {
-    inner: RecordingSink,
-    live_run: std::sync::Arc<std::sync::Mutex<crate::web_usage::LiveRunSnapshot>>,
-}
-
-impl EventSink for LiveRecordingSink {
-    fn emit(&self, event: AgUiEvent) {
-        update_live_run_from_event(&self.live_run, &event);
-        self.inner.emit(event);
-    }
-}
+use crate::web_server::ServerState;
+use crate::web_session::{list_print_artifacts, save_profile_from_payload, snapshot_memories};
+use crate::web_usage::{begin_live_run, finish_live_run};
 
 #[allow(clippy::too_many_arguments)]
 pub fn build_runtime_and_status(
@@ -203,23 +186,6 @@ pub fn emit_state_snapshot(state: &ServerState, batch_id: &str, sink: &dyn Event
     });
 }
 
-fn sse_response(rx: mpsc::UnboundedReceiver<AgUiEvent>) -> Response {
-    let stream = UnboundedReceiverStream::new(rx).map(|ev| {
-        let json = serde_json::to_string(&ev).unwrap_or_else(|_| "{}".to_string());
-        Ok::<_, std::io::Error>(format!("data: {json}\n\n"))
-    });
-    let mut resp = Response::new(Body::from_stream(stream));
-    resp.headers_mut().insert(
-        header::CONTENT_TYPE,
-        HeaderValue::from_static("text/event-stream; charset=utf-8"),
-    );
-    resp.headers_mut()
-        .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-cache"));
-    resp.headers_mut()
-        .insert(header::CONNECTION, HeaderValue::from_static("keep-alive"));
-    resp
-}
-
 fn mark_card_resolved(timeline: &mut [Value], card_id: &str, label: &str) {
     if let Some(item) = timeline
         .iter_mut()
@@ -232,7 +198,7 @@ fn mark_card_resolved(timeline: &mut [Value], card_id: &str, label: &str) {
 
 fn handle_profile_card_save(
     state: &ServerState,
-    active: &ActiveSessionState,
+    session: &AgentSession,
     action: &CardAction,
     sink: &dyn EventSink,
 ) -> bool {
@@ -244,8 +210,8 @@ fn handle_profile_card_save(
     ) {
         Ok(_) => {
             state.reload();
-            emit_state_snapshot(state, &active.session.thread_id, sink);
-            if !matches!(active.session.status, RunStatus::Suspended { .. }) {
+            emit_state_snapshot(state, &session.thread_id, sink);
+            if !matches!(session.status, RunStatus::Suspended { .. }) {
                 let msg_id = format!("msg_cfg_{}", Utc::now().timestamp_millis());
                 sink.emit(AgUiEvent::TextMessageStart {
                     message_id: msg_id.clone(),
@@ -253,7 +219,7 @@ fn handle_profile_card_save(
                 });
                 sink.emit(AgUiEvent::TextMessageContent {
                     message_id: msg_id.clone(),
-                    delta: "已保存您的报销身份、开票抬头与归类偏好。现在可以直接点击右上角「同步并核验票据」，或告诉我您要整理的报销周期。".to_string(),
+                    delta: "已保存您的报销身份、开票抬头与归类偏好。现在可以直接拖入本地发票/图片，或告诉我您要整理的报销周期。".to_string(),
                 });
                 sink.emit(AgUiEvent::TextMessageEnd { message_id: msg_id });
                 sink.emit(AgUiEvent::RunFinished {
@@ -308,38 +274,63 @@ fn build_prompt_with_attachments(
     (combined, image_paths)
 }
 
+fn refresh_session_system_prompt(state: &ServerState, session: &mut AgentSession) {
+    let memories = snapshot_memories(&state.ledger);
+    let status = state.current_status();
+    let caps = PromptCapabilities {
+        has_feishu_mail: status.has_feishu_mail,
+        has_feishu_approval: status.has_feishu_approval,
+    };
+    let fresh = build_progressive_system_prompt_with_caps(&memories, &state.skill_catalog, caps);
+    if let Some(first) = session.messages.first_mut()
+        && first.role == Role::System
+    {
+        first.content = fresh;
+    } else {
+        session.messages.insert(0, Message::system(fresh));
+    }
+}
+
 pub async fn post_turn(State(state): State<ServerState>, Json(req): Json<TurnRequest>) -> Response {
-    let (tx, rx) = mpsc::unbounded_channel();
-    tokio::spawn(async move {
+    let (title, created_at, mut session, timeline) = {
         let mut active = state.active.lock().await;
-        state.steering.reset_abort();
-        let mut timeline = active.timeline.clone();
-        timeline.push(json!({
+        active.timeline.push(json!({
             "kind": "user",
             "id": format!("u_{}", Utc::now().timestamp_millis()),
             "text": req.prompt,
             "attachments": req.attachments,
         }));
+        (
+            active.title.clone(),
+            active.created_at,
+            active.session.clone(),
+            active.timeline.clone(),
+        )
+    };
+    let thread_id = session.thread_id.clone();
+    let rx = state.run_hub.begin(&thread_id);
+
+    tokio::spawn(async move {
+        refresh_session_system_prompt(&state, &mut session);
+        state.steering.reset_abort();
         let started_at = begin_live_run(
             &state.live_run,
-            &active.session.thread_id,
+            &thread_id,
             &state.current_model(),
             &req.prompt,
         );
-        let sink = LiveRecordingSink {
-            inner: RecordingSink::new(tx, timeline),
-            live_run: std::sync::Arc::clone(&state.live_run),
-        };
+        let sink = make_hub_sink(&state, &thread_id, timeline);
         let runtime = state.runtime.read().ok().and_then(|g| g.clone());
         let mut run_status = "completed";
 
         if let Some(runtime) = runtime {
+            session.refresh_system_prompt(state.build_current_system_prompt());
             let (agent_prompt, image_paths) =
                 build_prompt_with_attachments(&req.prompt, &req.attachments);
             let res = runtime
-                .start_turn_with_images(&mut active.session, agent_prompt, image_paths, &sink)
+                .start_turn_with_images(&mut session, agent_prompt, image_paths, &sink)
                 .await;
-            emit_state_snapshot(&state, &active.session.thread_id, &sink);
+            emit_state_snapshot(&state, &thread_id, &sink);
             if let Err(err) = res {
                 run_status = "error";
                 sink.emit(AgUiEvent::RunError {
@@ -358,21 +349,21 @@ pub async fn post_turn(State(state): State<ServerState>, Json(req): Json<TurnReq
             });
         }
         finish_live_run(&state.live_run, &state.ledger, run_status, started_at);
-        active.timeline = sink.inner.into_timeline();
-        persist_session(
-            &state.ledger,
-            &active.title,
-            active.created_at,
-            &active.session,
-            &active.timeline,
-        );
+        commit_session_after_run(
+            &state,
+            &title,
+            created_at,
+            session,
+            sink.inner.into_timeline(),
+        )
+        .await;
     });
-    sse_response(rx)
+    sse_from_broadcast(Vec::new(), rx, false)
 }
 
 async fn handle_kickoff_card_action(
     state: &ServerState,
-    active: &mut ActiveSessionState,
+    session: &mut AgentSession,
     action_name: &str,
     maybe_prompt: Option<String>,
     sink: &dyn EventSink,
@@ -386,7 +377,7 @@ async fn handle_kickoff_card_action(
             });
             sink.emit(AgUiEvent::TextMessageContent {
                 message_id: msg_id.clone(),
-                delta: "好的，本批次仅处理本地上传文件。你可以直接把 PDF、OFD 或发票/收据照片拖进对话区，或点击输入框左侧回形针 / 粘贴截图上传。".to_string(),
+                delta: "好的，本批次仅处理本地上传文件。你可以直接把 PDF、OFD 或发票/收据照片拖进对话区，或点击输入框左下角上传 / 粘贴截图。".to_string(),
             });
             sink.emit(AgUiEvent::TextMessageEnd { message_id: msg_id });
         }
@@ -403,10 +394,9 @@ async fn handle_kickoff_card_action(
         return "no_key";
     };
 
-    let res = runtime
-        .start_turn(&mut active.session, kickoff_prompt, sink)
-        .await;
-    emit_state_snapshot(state, &active.session.thread_id, sink);
+    session.refresh_system_prompt(state.build_current_system_prompt());
+    let res = runtime.start_turn(session, kickoff_prompt, sink).await;
+    emit_state_snapshot(state, &session.thread_id, sink);
     if let Err(err) = res {
         sink.emit(AgUiEvent::RunError {
             run_id: "run_error".to_string(),
@@ -421,48 +411,52 @@ pub async fn post_card_action(
     State(state): State<ServerState>,
     Json(action): Json<CardAction>,
 ) -> Response {
-    let (tx, rx) = mpsc::unbounded_channel();
-    tokio::spawn(async move {
+    let kickoff_action = build_kickoff_action_prompt(&action);
+    let label = if let Some((ref k_label, _)) = kickoff_action {
+        k_label.clone()
+    } else if action.action == "save_profile_config" {
+        "已保存报销档案与偏好".to_string()
+    } else if action.action == "feishu_authorized" {
+        state.reload();
+        "飞书授权成功 · 继续同步".to_string()
+    } else if action.action == "skip_feishu_auth" {
+        "已改为本地上传票据".to_string()
+    } else {
+        "已确认处理".to_string()
+    };
+
+    let (title, created_at, mut session, timeline) = {
         let mut active = state.active.lock().await;
+        mark_card_resolved(&mut active.timeline, &action.card_id, &label);
+        (
+            active.title.clone(),
+            active.created_at,
+            active.session.clone(),
+            active.timeline.clone(),
+        )
+    };
+    let thread_id = session.thread_id.clone();
+    let rx = state.run_hub.begin(&thread_id);
+
+    tokio::spawn(async move {
+        refresh_session_system_prompt(&state, &mut session);
         state.steering.reset_abort();
-        let mut timeline = active.timeline.clone();
-        let kickoff_action = build_kickoff_action_prompt(&action);
-        let label = if let Some((ref k_label, _)) = kickoff_action {
-            k_label.clone()
-        } else if action.action == "save_profile_config" {
-            "已保存报销档案与偏好".to_string()
-        } else if action.action == "feishu_authorized" {
-            state.reload();
-            "飞书授权成功 · 继续同步".to_string()
-        } else if action.action == "skip_feishu_auth" {
-            "已改为本地上传票据".to_string()
-        } else {
-            "已确认处理".to_string()
-        };
-        mark_card_resolved(&mut timeline, &action.card_id, &label);
-        let started_at = begin_live_run(
-            &state.live_run,
-            &active.session.thread_id,
-            &state.current_model(),
-            &label,
-        );
-        let sink = LiveRecordingSink {
-            inner: RecordingSink::new(tx, timeline),
-            live_run: std::sync::Arc::clone(&state.live_run),
-        };
+        let started_at =
+            begin_live_run(&state.live_run, &thread_id, &state.current_model(), &label);
+        let sink = make_hub_sink(&state, &thread_id, timeline);
         let mut run_status = "completed";
 
         let mut handled = action.action == "save_profile_config"
-            && handle_profile_card_save(&state, &active, &action, &sink);
+            && handle_profile_card_save(&state, &session, &action, &sink);
 
         if !handled
-            && !matches!(active.session.status, RunStatus::Suspended { .. })
+            && !matches!(session.status, RunStatus::Suspended { .. })
             && let Some((_, maybe_prompt)) = kickoff_action
         {
             handled = true;
             run_status = handle_kickoff_card_action(
                 &state,
-                &mut active,
+                &mut session,
                 &action.action,
                 maybe_prompt,
                 &sink,
@@ -471,10 +465,11 @@ pub async fn post_card_action(
         }
 
         if !handled && let Some(runtime) = state.runtime.read().ok().and_then(|g| g.clone()) {
+            session.refresh_system_prompt(state.build_current_system_prompt());
             let res = runtime
-                .resume_with_card_action(&mut active.session, action, &sink)
+                .resume_with_card_action(&mut session, action, &sink)
                 .await;
-            emit_state_snapshot(&state, &active.session.thread_id, &sink);
+            emit_state_snapshot(&state, &thread_id, &sink);
             if let Err(err) = res {
                 run_status = "error";
                 sink.emit(AgUiEvent::RunError {
@@ -484,14 +479,14 @@ pub async fn post_card_action(
             }
         }
         finish_live_run(&state.live_run, &state.ledger, run_status, started_at);
-        active.timeline = sink.inner.into_timeline();
-        persist_session(
-            &state.ledger,
-            &active.title,
-            active.created_at,
-            &active.session,
-            &active.timeline,
-        );
+        commit_session_after_run(
+            &state,
+            &title,
+            created_at,
+            session,
+            sink.inner.into_timeline(),
+        )
+        .await;
     });
-    sse_response(rx)
+    sse_from_broadcast(Vec::new(), rx, false)
 }

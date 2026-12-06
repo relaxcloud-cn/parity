@@ -2,6 +2,7 @@ pub mod action_tools;
 pub mod approval_history_tools;
 pub mod config_tools;
 pub mod file_tools;
+pub mod fx_tools;
 pub mod ingest_tools;
 pub mod ledger_tools;
 pub mod mail_tools;
@@ -19,6 +20,7 @@ use action_tools::{ApprovalSubmitTool, ShowCardTool};
 use approval_history_tools::{ApprovalHistoryQueryTool, ApprovalHistorySyncTool};
 use config_tools::{ConfigGetTool, ConfigUpdateTool};
 use file_tools::{InspectFileTool, RenderPrintPacketTool};
+use fx_tools::FxConvertTool;
 use ingest_tools::{FetchUrlTool, LedgerUpsertTool};
 use ledger_tools::{DedupCheckTool, LedgerQueryTool, MemorySaveTool};
 use mail_tools::{MailReadTool, MailSearchTool};
@@ -40,6 +42,7 @@ pub fn register_builtin_tools(
         config.clone(),
     )));
     registry.register(Arc::new(DedupCheckTool::new(Arc::clone(&ledger))));
+    registry.register(Arc::new(FxConvertTool::new(Arc::clone(&ledger))));
     registry.register(Arc::new(MemorySaveTool::new(Arc::clone(&ledger))));
     registry.register(Arc::new(InspectFileTool::new(config.clone())));
     registry.register(Arc::new(FetchUrlTool::new(
@@ -57,13 +60,15 @@ pub fn register_builtin_tools(
         ArtifactStore::new("data/artifacts"),
     ))));
 
-    registry.register(Arc::new(MailSearchTool::new_optional(mail_source.clone())));
-    registry.register(Arc::new(MailReadTool::new_optional(mail_source)));
-    registry.register(Arc::new(ApprovalHistorySyncTool::new_optional(
-        Arc::clone(&ledger),
-        approval_provider.clone(),
-    )));
+    if let Some(src) = mail_source {
+        registry.register(Arc::new(MailSearchTool::new(Arc::clone(&src))));
+        registry.register(Arc::new(MailReadTool::new(src)));
+    }
     if let Some(provider) = approval_provider {
+        registry.register(Arc::new(ApprovalHistorySyncTool::new(
+            Arc::clone(&ledger),
+            Arc::clone(&provider),
+        )));
         registry.register(Arc::new(ApprovalSubmitTool::new(ledger, provider)));
     }
 }

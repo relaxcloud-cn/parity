@@ -1,6 +1,7 @@
-import { ExternalLink, FileText, Loader2 } from "lucide-react";
+import { Eye, FileText, Loader2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { type PrintAttachmentPage, fetchInvoicePrintPages } from "../../lib/agentBridge";
+import { useWorkbenchStore } from "../../lib/useWorkbenchStore";
 import type { InvoiceRow } from "../../types/agui";
 
 export type PrintLayoutMode = "2up" | "1up";
@@ -26,6 +27,7 @@ export function OriginalAttachmentsPrintSection({
   compact = false,
   onPageCountChange,
 }: Props) {
+  const { openOriginalPreview } = useWorkbenchStore();
   const [pages, setPages] = useState<PrintAttachmentPage[]>([]);
   const [loading, setLoading] = useState(false);
 
@@ -102,15 +104,14 @@ export function OriginalAttachmentsPrintSection({
                       {" · "}
                       {page.vendor} · {page.serviceDate} · ¥{page.amountYuan}
                     </span>
-                    <a
-                      href={page.originalUrl}
-                      target="_blank"
-                      rel="noreferrer"
+                    <button
+                      type="button"
+                      onClick={() => openOriginalPreview(page.invoiceId)}
                       className="no-print inline-flex shrink-0 items-center gap-1 text-[#0071e3] hover:underline"
                     >
-                      打开原件
-                      <ExternalLink className="h-3 w-3" />
-                    </a>
+                      <Eye className="h-3 w-3" />
+                      大图查看
+                    </button>
                   </div>
 
                   {page.kind === "image" && page.imageUrl ? (

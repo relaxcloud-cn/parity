@@ -5,6 +5,7 @@ import { BatchKickoffCard } from "./cards/BatchKickoffCard";
 import { ClassifyConfirmCard } from "./cards/ClassifyConfirmCard";
 import { DuplicateAlertCard } from "./cards/DuplicateAlertCard";
 import { FeishuAuthCard } from "./cards/FeishuAuthCard";
+import { FxConfirmCard } from "./cards/FxConfirmCard";
 import { PrintPacketCard } from "./cards/PrintPacketCard";
 import { ProfileSetupCard } from "./cards/ProfileSetupCard";
 
@@ -36,6 +37,8 @@ export function CardRenderer({ card, state, resolutionLabel, onAction, onInspect
       return <BatchKickoffCard card={card} onAction={onAction} />;
     case "feishu_auth":
       return <FeishuAuthCard card={card} onAction={onAction} />;
+    case "fx_confirm":
+      return <FxConfirmCard card={card} onAction={onAction} />;
     case "duplicate_alert":
       return (
         <DuplicateAlertCard card={card} onAction={onAction} onInspectInvoice={onInspectInvoice} />

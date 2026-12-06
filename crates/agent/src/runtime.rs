@@ -170,7 +170,7 @@ impl AgentRuntime {
             && action.action == "feishu_authorized"
         {
             Some(
-                "飞书授权已刷新并立即生效，请立刻重新调用刚才因授权中断的飞书工具继续原任务，不要再向用户重复询问。",
+                "飞书授权已刷新并立即生效，邮箱与审批工具已动态挂载到当前会话，请立刻调用对应飞书工具（如 mail_search / mail_read）继续原任务，不要再向用户重复询问。",
             )
         } else {
             None

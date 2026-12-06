@@ -1,4 +1,5 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
+use std::path::Path;
 use std::sync::{Arc, Mutex};
 
 use axum::Json;
@@ -8,7 +9,8 @@ use chrono::{DateTime, Utc};
 use invoice_agent::runtime::AgentSession;
 use invoice_agent::skills::{PromptCapabilities, build_progressive_system_prompt_with_caps};
 use invoice_core::db::Ledger;
-use invoice_core::model::{Invoice, InvoiceStatus};
+use invoice_core::dedup::reconcile_invoices;
+use invoice_core::model::{HistoricalApproval, Invoice, InvoiceCategory, InvoiceStatus};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -41,9 +43,38 @@ pub struct ReimbursedRecordDto {
     pub status: String,
     pub submitted_at: String,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub service_date: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub category: Option<InvoiceCategory>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub project_name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub invoice_number: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub batch_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub batch_title: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub file_url: Option<String>,
+}
+
+fn resolve_viewable_file_url(raw_path: &str) -> Option<String> {
+    let rel = raw_path.trim().trim_start_matches("./").replace('\\', "/");
+    if !(rel.starts_with("data/attachments/") || rel.starts_with("data/uploads/")) {
+        return None;
+    }
+    let path = Path::new(&rel);
+    if path
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| e.eq_ignore_ascii_case("ofd"))
+    {
+        let sibling_pdf = path.with_extension("pdf");
+        if sibling_pdf.is_file() {
+            return Some(format!("/api/artifacts/{}", sibling_pdf.display()));
+        }
+    }
+    path.is_file().then(|| format!("/api/artifacts/{rel}"))
 }
 
 fn to_invoice_row(inv: &Invoice) -> InvoiceRowDto {
@@ -67,14 +98,57 @@ fn to_invoice_row(inv: &Invoice) -> InvoiceRowDto {
     }
 }
 
-/// 仅返回指定报销批次导入的所有票据（含本批次内待核验、已确认、疑似重复与已报销）
+/// 返回指定报销批次的票据，并在读时确定性复核全局已报销底库（防止跨批次后标已报销漏拦）
 pub fn snapshot_batch_invoices(ledger: &Arc<Mutex<Ledger>>, batch_id: &str) -> Vec<InvoiceRowDto> {
-    ledger
-        .lock()
-        .ok()
-        .and_then(|g| g.list_invoices_by_batch(batch_id, None).ok())
-        .map(|list| list.iter().map(to_invoice_row).collect())
-        .unwrap_or_default()
+    let Ok(guard) = ledger.lock() else {
+        return Vec::new();
+    };
+    let Ok(list) = guard.list_invoices_by_batch(batch_id, None) else {
+        return Vec::new();
+    };
+    let mut history = guard.list_historical_approvals().unwrap_or_default();
+    if let Ok(submitted) = guard.list_invoices(Some(InvoiceStatus::Submitted)) {
+        for sub in submitted {
+            if sub.batch_id.as_deref() == Some(batch_id) {
+                continue;
+            }
+            let inst_id = sub
+                .approval_instance_id
+                .clone()
+                .unwrap_or_else(|| format!("reimbursed:{}", sub.id));
+            if !history.iter().any(|h| h.instance_id == inst_id) {
+                history.push(HistoricalApproval {
+                    instance_id: inst_id,
+                    provider: "reimbursed_ledger".to_string(),
+                    title: format!("已报销台账 · {}", sub.seller_name),
+                    status: "APPROVED".to_string(),
+                    submitted_at: sub.created_at,
+                    amount_cents: sub.amount_cents,
+                    invoice_number: sub.invoice_number.clone(),
+                    business_fingerprint: Some(sub.business_fingerprint.clone()),
+                    summary: sub.description.clone(),
+                });
+            }
+        }
+    }
+    let dup_ids: HashSet<String> = reconcile_invoices(&list, &history)
+        .into_iter()
+        .map(|m| m.invoice_id.to_string())
+        .collect();
+
+    list.iter()
+        .map(|inv| {
+            let mut dto = to_invoice_row(inv);
+            if matches!(
+                inv.status,
+                InvoiceStatus::Pending | InvoiceStatus::NeedsInput
+            ) && dup_ids.contains(&dto.id)
+            {
+                dto.status = InvoiceStatus::DuplicateSuspected;
+            }
+            dto
+        })
+        .collect()
 }
 
 /// 返回全局报销批次摘要列表（含各批次票据数与金额汇总）
@@ -109,6 +183,12 @@ pub fn snapshot_reimbursed_ledger(ledger: &Arc<Mutex<Ledger>>) -> Vec<Reimbursed
         .list_invoices(Some(InvoiceStatus::Submitted))
         .unwrap_or_default();
     let historical = guard.list_historical_approvals().unwrap_or_default();
+    let batch_titles: HashMap<String, String> = guard
+        .list_workbench_sessions()
+        .unwrap_or_default()
+        .into_iter()
+        .map(|s| (s.thread_id, s.title))
+        .collect();
 
     let mut records: Vec<(DateTime<Utc>, ReimbursedRecordDto)> = Vec::new();
     let mut seen_keys: HashSet<String> = HashSet::new();
@@ -119,6 +199,10 @@ pub fn snapshot_reimbursed_ledger(ledger: &Arc<Mutex<Ledger>>) -> Vec<Reimbursed
         if let Some(inst) = &inv.approval_instance_id {
             seen_keys.insert(inst.clone());
         }
+        let batch_title = inv
+            .batch_id
+            .as_ref()
+            .and_then(|bid| batch_titles.get(bid).cloned());
         records.push((
             inv.created_at,
             ReimbursedRecordDto {
@@ -129,17 +213,17 @@ pub fn snapshot_reimbursed_ledger(ledger: &Arc<Mutex<Ledger>>) -> Vec<Reimbursed
                     "manual".to_string()
                 },
                 title: inv.seller_name.clone(),
-                summary: format!(
-                    "{} · {}",
-                    inv.effective_date()
-                        .map_or_else(|| "-".to_string(), |d| d.to_string()),
-                    inv.description
-                ),
+                summary: inv.description.clone(),
                 amount_yuan: format_cents_yuan(inv.amount_cents),
                 status: "APPROVED".to_string(),
                 submitted_at: inv.created_at.format("%Y-%m-%d").to_string(),
+                service_date: inv.effective_date().map(|d| d.to_string()),
+                category: Some(inv.category),
+                project_name: inv.project_name.clone(),
                 invoice_number: inv.invoice_number.clone(),
                 batch_id: inv.batch_id.clone(),
+                batch_title,
+                file_url: resolve_viewable_file_url(&inv.file_path),
             },
         ));
     }
@@ -159,8 +243,13 @@ pub fn snapshot_reimbursed_ledger(ledger: &Arc<Mutex<Ledger>>) -> Vec<Reimbursed
                 amount_yuan: format_cents_yuan(hist.amount_cents),
                 status: hist.status,
                 submitted_at: hist.submitted_at.format("%Y-%m-%d").to_string(),
+                service_date: None,
+                category: None,
+                project_name: None,
                 invoice_number: hist.invoice_number,
                 batch_id: None,
+                batch_title: None,
+                file_url: None,
             },
         ));
     }
@@ -242,6 +331,42 @@ pub async fn post_delete_session(
             "usage": usage,
         },
     })))
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FxConvertRequest {
+    pub currency: String,
+    pub amount: String,
+    #[serde(default)]
+    pub date: Option<String>,
+    #[serde(default)]
+    pub override_rate: Option<String>,
+    #[serde(default)]
+    pub force_refresh: bool,
+}
+
+pub async fn post_fx_convert(
+    State(state): State<ServerState>,
+    Json(req): Json<FxConvertRequest>,
+) -> Result<Json<Value>, (StatusCode, Json<Value>)> {
+    let res = invoice_agent::tools::fx_tools::convert_foreign_amount(
+        &state.ledger,
+        &req.currency,
+        &req.amount,
+        req.date.as_deref(),
+        req.override_rate.as_deref(),
+        req.force_refresh,
+    )
+    .await
+    .map_err(|msg| (StatusCode::BAD_REQUEST, Json(json!({ "error": msg }))))?;
+
+    serde_json::to_value(res).map(Json).map_err(|e| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({ "error": e.to_string() })),
+        )
+    })
 }
 
 #[derive(Debug, Deserialize)]

@@ -136,17 +136,62 @@ export async function abortActiveTurn(reason?: string): Promise<boolean> {
   }
 }
 
-function dispatchSseFrame(frame: string, onEvent: (event: AgUiEvent) => void): void {
+function dispatchSseFrame(frame: string, onEvent: (event: AgUiEvent) => void): AgUiEvent | null {
   const dataLines: string[] = [];
   for (const rawLine of frame.split(/\r?\n/)) {
     if (rawLine.startsWith("data:")) {
       dataLines.push(rawLine.slice(5).trimStart());
     }
   }
-  if (dataLines.length === 0) return;
+  if (dataLines.length === 0) return null;
   const payload = dataLines.join("\n").trim();
-  if (!payload || payload === "[DONE]") return;
-  onEvent(JSON.parse(payload) as AgUiEvent);
+  if (!payload || payload === "[DONE]") return null;
+  const ev = JSON.parse(payload) as AgUiEvent;
+  onEvent(ev);
+  return ev;
+}
+
+function isTerminalSseEvent(ev: AgUiEvent | null): boolean {
+  return (
+    ev !== null &&
+    (ev.type === "RUN_FINISHED" || ev.type === "RUN_ERROR" || ev.type === "INTERACTIVE_CARD")
+  );
+}
+
+async function consumeSseResponse(
+  res: Response,
+  onEvent: (event: AgUiEvent) => void,
+): Promise<void> {
+  if (!res.ok || !res.body) {
+    throw new Error(`HTTP ${res.status}: ${await res.text()}`);
+  }
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let terminated = false;
+
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const frames = buffer.split(/\r?\n\r?\n/);
+    buffer = frames.pop() ?? "";
+    for (const frame of frames) {
+      if (isTerminalSseEvent(dispatchSseFrame(frame, onEvent))) {
+        terminated = true;
+      }
+    }
+  }
+  if (buffer.trim().length > 0 && isTerminalSseEvent(dispatchSseFrame(buffer, onEvent))) {
+    terminated = true;
+  }
+  if (!terminated) {
+    onEvent({
+      type: "RUN_ERROR",
+      run_id: "sse_eof",
+      message: "实时连接已断开（服务可能刚刚重启），已停止等待，请直接重试或继续发送指令。",
+    });
+  }
 }
 
 async function consumeSseStream(
@@ -162,26 +207,19 @@ async function consumeSseStream(
     },
     body: JSON.stringify(body),
   });
-  if (!res.ok || !res.body) {
-    throw new Error(`HTTP ${res.status}: ${await res.text()}`);
-  }
-  const reader = res.body.getReader();
-  const decoder = new TextDecoder();
-  let buffer = "";
+  await consumeSseResponse(res, onEvent);
+}
 
-  while (true) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
-    const frames = buffer.split(/\r?\n\r?\n/);
-    buffer = frames.pop() ?? "";
-    for (const frame of frames) {
-      dispatchSseFrame(frame, onEvent);
-    }
-  }
-  if (buffer.trim().length > 0) {
-    dispatchSseFrame(buffer, onEvent);
-  }
+export async function subscribeSessionStream(
+  threadId: string,
+  onEvent: (event: AgUiEvent) => void,
+): Promise<void> {
+  if (!httpBackendConnected || !threadId) return;
+  const res = await fetch(`/api/sessions/${encodeURIComponent(threadId)}/stream`, {
+    method: "GET",
+    headers: { Accept: "text/event-stream" },
+  });
+  await consumeSseResponse(res, onEvent);
 }
 
 export async function runAgentTurn(

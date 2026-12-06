@@ -4,6 +4,7 @@ import { NavRail } from "./components/NavRail";
 import { SourcesPane } from "./components/SourcesPane";
 import { StudioPane } from "./components/StudioPane";
 import { TopBar } from "./components/TopBar";
+import { OriginalFilePreviewModal } from "./components/sheets/OriginalFilePreviewModal";
 import { ApprovalHistoryView } from "./components/views/ApprovalHistoryView";
 import { BatchesHomeView } from "./components/views/BatchesHomeView";
 import { MemoryView } from "./components/views/MemoryView";
@@ -40,6 +41,7 @@ export function App() {
           {activeNav === "settings" && <SettingsView />}
         </main>
       </div>
+      <OriginalFilePreviewModal />
     </div>
   );
 }

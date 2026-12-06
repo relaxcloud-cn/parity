@@ -42,6 +42,20 @@ impl AgentSession {
         }
     }
 
+    /// 热刷新当前会话的 System Prompt（例如对话中完成飞书授权后，动态反映新挂载的工具与能力）
+    pub fn refresh_system_prompt(&mut self, system_prompt: impl Into<String>) {
+        let updated = Message::system(system_prompt);
+        if self
+            .messages
+            .first()
+            .is_some_and(|m| matches!(m.role, crate::llm::Role::System))
+        {
+            self.messages[0] = updated;
+        } else {
+            self.messages.insert(0, updated);
+        }
+    }
+
     pub(crate) fn trace_meta(&self) -> TraceMeta<'_> {
         TraceMeta {
             run_id: &self.run_id,

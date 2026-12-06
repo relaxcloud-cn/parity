@@ -4,10 +4,11 @@ use std::sync::{Arc, Mutex};
 use async_trait::async_trait;
 use chrono::{NaiveDate, Utc};
 use invoice_core::db::Ledger;
+use invoice_core::dedup::reconcile_invoices;
 use invoice_core::fingerprint::compute_business_fingerprint;
 use invoice_core::model::{
-    AppConfig, EntertainmentMeta, Invoice, InvoiceCategory, InvoiceStatus, InvoiceVendorKind,
-    RailTicketMeta, TaxiItineraryMeta,
+    AppConfig, DedupMatch, EntertainmentMeta, HistoricalApproval, Invoice, InvoiceCategory,
+    InvoiceStatus, InvoiceVendorKind, RailTicketMeta, TaxiItineraryMeta,
 };
 use invoice_core::verifier::verify_invoice;
 use invoice_ingest::fetcher::fetch_whitelisted_invoice;
@@ -236,6 +237,10 @@ impl AgentTool for LedgerUpsertTool {
                             "location": { "type": "string" },
                             "reason": { "type": "string" }
                         }
+                    },
+                    "allow_duplicate": {
+                        "type": "boolean",
+                        "description": "仅在用户通过 duplicate_alert 卡片明确确认仍要报销时设为 true"
                     }
                 }
             }),
@@ -249,22 +254,44 @@ impl AgentTool for LedgerUpsertTool {
         args: Value,
         ctx: &ToolContext,
     ) -> Result<ToolOutcome, AgentError> {
+        let has_explicit_id = args
+            .get("id")
+            .and_then(Value::as_str)
+            .is_some_and(|s| Uuid::parse_str(s).is_ok());
+        let allow_duplicate = args
+            .get("allow_duplicate")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
         let net_cents = args.get("net_amount_cents").and_then(Value::as_i64);
         let mut inv = build_invoice_from_args(args)?;
         if inv.batch_id.is_none() {
             inv.batch_id = ctx.batch_id().map(ToString::to_string);
-        }
-        let issues = verify_invoice(&inv, &self.config.company, net_cents);
-
-        // 若存在阻断性财务问题，禁止直接落为 Confirmed
-        if issues.iter().any(|i| i.blocking) && inv.status == InvoiceStatus::Confirmed {
-            inv.status = InvoiceStatus::NeedsInput;
         }
 
         let guard = self.ledger.lock().map_err(|_| AgentError::ToolExecution {
             tool: "ledger_upsert".to_string(),
             message: "ledger lock poisoned".to_string(),
         })?;
+
+        merge_existing_in_batch(&guard, &mut inv, has_explicit_id);
+
+        let duplicate_hit = if !allow_duplicate
+            && !matches!(
+                inv.status,
+                InvoiceStatus::SkippedDuplicate | InvoiceStatus::Submitted
+            ) {
+            find_historical_duplicate(&guard, &inv)
+        } else {
+            None
+        };
+
+        let issues = verify_invoice(&inv, &self.config.company, net_cents);
+        if duplicate_hit.is_some() {
+            inv.status = InvoiceStatus::DuplicateSuspected;
+        } else if issues.iter().any(|i| i.blocking) && inv.status == InvoiceStatus::Confirmed {
+            inv.status = InvoiceStatus::NeedsInput;
+        }
+
         guard
             .upsert_invoice(&inv, Utc::now())
             .map_err(|e| AgentError::ToolExecution {
@@ -272,11 +299,85 @@ impl AgentTool for LedgerUpsertTool {
                 message: e.to_string(),
             })?;
 
+        let required_action = if duplicate_hit.is_some() {
+            Some(
+                "该票据命中全局已报销防重底库！必须立即调用 show_card 发射 duplicate_alert 卡片交由用户确认，严禁直接报销或静默跳过。",
+            )
+        } else if inv.category == InvoiceCategory::NeedsReview
+            || (inv.category == InvoiceCategory::Travel && inv.project_name.is_none())
+        {
+            Some(
+                "若归类或关联项目尚不明确，请优先调用 show_card 发射 classify_confirm 卡片交由用户确认，并在确认后调用 memory_save 沉淀规则。",
+            )
+        } else {
+            None
+        };
+
         Ok(ToolOutcome::Completed(json!({
             "invoice_id": inv.id.to_string(),
             "status": inv.status,
             "business_fingerprint": inv.business_fingerprint,
             "verification_issues": issues,
+            "duplicate_match": duplicate_hit,
+            "required_action": required_action,
         })))
     }
+}
+
+fn merge_existing_in_batch(guard: &Ledger, inv: &mut Invoice, has_explicit_id: bool) {
+    if has_explicit_id {
+        return;
+    }
+    let Some(ref bid) = inv.batch_id else {
+        return;
+    };
+    let Ok(existing_list) = guard.list_invoices_by_batch(bid, None) else {
+        return;
+    };
+    if let Some(prev) = existing_list.into_iter().find(|e| {
+        (inv.invoice_number.is_some() && e.invoice_number == inv.invoice_number)
+            || e.business_fingerprint == inv.business_fingerprint
+    }) {
+        inv.id = prev.id;
+        if inv.file_path.trim().is_empty() {
+            inv.file_path = prev.file_path;
+        }
+        if inv.taxi_meta.is_none() {
+            inv.taxi_meta = prev.taxi_meta;
+        }
+        if inv.rail_meta.is_none() {
+            inv.rail_meta = prev.rail_meta;
+        }
+    }
+}
+
+fn find_historical_duplicate(guard: &Ledger, inv: &Invoice) -> Option<DedupMatch> {
+    let mut history = guard.list_historical_approvals().unwrap_or_default();
+    if let Ok(submitted) = guard.list_invoices(Some(InvoiceStatus::Submitted)) {
+        for sub in submitted {
+            if inv.batch_id.as_deref() == sub.batch_id.as_deref() && sub.id == inv.id {
+                continue;
+            }
+            let inst_id = sub
+                .approval_instance_id
+                .clone()
+                .unwrap_or_else(|| format!("reimbursed:{}", sub.id));
+            if !history.iter().any(|h| h.instance_id == inst_id) {
+                history.push(HistoricalApproval {
+                    instance_id: inst_id,
+                    provider: "reimbursed_ledger".to_string(),
+                    title: format!("已报销台账 · {}", sub.seller_name),
+                    status: "APPROVED".to_string(),
+                    submitted_at: sub.created_at,
+                    amount_cents: sub.amount_cents,
+                    invoice_number: sub.invoice_number.clone(),
+                    business_fingerprint: Some(sub.business_fingerprint.clone()),
+                    summary: sub.description.clone(),
+                });
+            }
+        }
+    }
+    reconcile_invoices(std::slice::from_ref(inv), &history)
+        .into_iter()
+        .next()
 }

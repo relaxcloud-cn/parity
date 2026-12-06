@@ -1,7 +1,10 @@
-import { Check, CheckCircle2, Clock, Loader2, RotateCcw, ShieldCheck } from "lucide-react";
-import { useState } from "react";
+import { Check, Loader2, RefreshCw, ShieldCheck } from "lucide-react";
+import { useMemo, useState } from "react";
 import { useWorkbenchStore } from "../../lib/useWorkbenchStore";
 import { CardRenderer } from "../CardRenderer";
+import { fmtCents, parseCents } from "../sheets/sheetFormat";
+import { ApprovalQueueTable } from "./ApprovalQueueTable";
+import { ReimbursedLedgerTable } from "./ReimbursedLedgerTable";
 
 export function ApprovalHistoryView() {
   const {
@@ -15,14 +18,36 @@ export function ApprovalHistoryView() {
     handleCardAction,
     selectInvoice,
     updateInvoiceStatus,
+    openBatch,
+    setActiveNav,
   } = useWorkbenchStore();
-  const [subTab, setSubTab] = useState<"queue" | "history">("queue");
+  const [subTab, setSubTab] = useState<"queue" | "history">(
+    invoices.some((i) => i.status === "confirmed") ? "queue" : "history",
+  );
   const [previewRequested, setPreviewRequested] = useState(false);
 
   const readyToSubmit = invoices.filter((i) => i.status === "confirmed");
-  const localSubmittedIds = new Set(
-    invoices.filter((i) => i.status === "submitted").map((i) => i.id),
+  const localSubmittedIds = useMemo(
+    () => new Set(invoices.filter((i) => i.status === "submitted").map((i) => i.id)),
+    [invoices],
   );
+
+  const stats = useMemo(() => {
+    const queueCents = readyToSubmit.reduce((s, i) => s + parseCents(i.amountYuan), 0);
+    const approved = reimbursedLedger.filter((r) => r.status !== "PENDING");
+    const inFlight = reimbursedLedger.filter((r) => r.status === "PENDING");
+    const approvedCents = approved.reduce((s, r) => s + parseCents(r.amountYuan), 0);
+    const inFlightCents = inFlight.reduce((s, r) => s + parseCents(r.amountYuan), 0);
+    const protectedCount = reimbursedLedger.filter((r) => Boolean(r.invoiceNumber)).length;
+    return {
+      queueCents,
+      approvedCount: approved.length,
+      approvedCents,
+      inFlightCount: inFlight.length,
+      inFlightCents,
+      protectedCount,
+    };
+  }, [readyToSubmit, reimbursedLedger]);
 
   const approvalCards = timeline.filter(
     (item) => item.kind === "card" && item.card.card_type === "approval_confirm",
@@ -35,9 +60,64 @@ export function ApprovalHistoryView() {
     void startPrompt("为当前可报销票据生成审批单预览，供提交前逐笔核对");
   };
 
+  const handleSyncApprovals = () => {
+    setActiveNav("workbench");
+    void startPrompt("同步飞书企业历史报销审批记录到本地防重台账");
+  };
+
   return (
     <div className="apple-enter flex h-full flex-col gap-3.5 overflow-hidden">
-      <div className="apple-surface flex items-center justify-between rounded-[20px] px-4 py-3">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="apple-surface rounded-[18px] px-4 py-3.5">
+          <div className="text-[11px] font-medium text-[#86868b]">本批次待提交</div>
+          <div className="apple-num mt-1 text-[20px] font-semibold tracking-[-0.02em] text-[#1d1d1f]">
+            ¥{fmtCents(stats.queueCents)}
+          </div>
+          <div className="mt-0.5 text-[11px] text-[#6e6e73]">
+            {readyToSubmit.length} 份 · {activeSessionTitle}
+          </div>
+        </div>
+
+        <div className="apple-surface rounded-[18px] px-4 py-3.5">
+          <div className="text-[11px] font-medium text-[#86868b]">累计已报销（共享台账）</div>
+          <div className="apple-num mt-1 text-[20px] font-semibold tracking-[-0.02em] text-[#1d7a36]">
+            ¥{fmtCents(stats.approvedCents)}
+          </div>
+          <div className="mt-0.5 text-[11px] text-[#6e6e73]">共 {stats.approvedCount} 笔已入账</div>
+        </div>
+
+        <div className="apple-surface rounded-[18px] px-4 py-3.5">
+          <div className="text-[11px] font-medium text-[#86868b]">审批中 / 在途</div>
+          <div className="apple-num mt-1 text-[20px] font-semibold tracking-[-0.02em] text-[#b25000]">
+            ¥{fmtCents(stats.inFlightCents)}
+          </div>
+          <div className="mt-0.5 text-[11px] text-[#6e6e73]">{stats.inFlightCount} 笔待办审批</div>
+        </div>
+
+        <div className="apple-surface rounded-[18px] px-4 py-3.5">
+          <div className="flex items-center justify-between text-[11px] font-medium text-[#86868b]">
+            <span>防重底库保护</span>
+            <span
+              className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium ${
+                desktopStatus?.hasFeishuApproval
+                  ? "bg-[#34c759]/12 text-[#1d7a36]"
+                  : "bg-black/[0.05] text-[#6e6e73]"
+              }`}
+            >
+              <ShieldCheck className="h-3 w-3" />
+              {desktopStatus?.hasFeishuApproval ? "审批已连接" : "本地模式"}
+            </span>
+          </div>
+          <div className="apple-num mt-1 text-[20px] font-semibold tracking-[-0.02em] text-[#1d1d1f]">
+            {reimbursedLedger.length} 条记录
+          </div>
+          <div className="mt-0.5 text-[11px] text-[#6e6e73]">
+            含 {stats.protectedCount} 个发票号精确指纹
+          </div>
+        </div>
+      </div>
+
+      <div className="apple-surface flex flex-wrap items-center justify-between gap-2.5 rounded-[20px] px-4 py-3">
         <div className="flex rounded-[12px] bg-black/[0.05] p-0.5">
           <button
             type="button"
@@ -59,21 +139,22 @@ export function ApprovalHistoryView() {
                 : "text-[#6e6e73] hover:text-[#1d1d1f]"
             }`}
           >
-            历史已报销台账 · 共享（{reimbursedLedger.length}）
+            历史已报销台账（{reimbursedLedger.length}）
           </button>
         </div>
 
-        <div className="flex items-center gap-2.5 text-[12px]">
-          <span
-            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-medium ${
-              desktopStatus?.hasFeishuApproval
-                ? "bg-[#34c759]/12 text-[#1d7a36]"
-                : "bg-black/[0.05] text-[#6e6e73]"
-            }`}
-          >
-            <ShieldCheck className="h-3.5 w-3.5" />
-            {desktopStatus?.hasFeishuApproval ? "审批服务已连接" : "审批服务待配置"}
-          </span>
+        <div className="flex flex-wrap items-center gap-2 text-[12px]">
+          {desktopStatus?.hasFeishuApproval && (
+            <button
+              type="button"
+              disabled={running}
+              onClick={handleSyncApprovals}
+              className="apple-ease inline-flex items-center gap-1.5 rounded-full border border-black/[0.08] bg-white px-3.5 py-1.5 text-[12px] font-medium text-[#1d1d1f] hover:bg-[#f5f5f7] disabled:opacity-45"
+            >
+              <RefreshCw className="h-3.5 w-3.5 text-[#6e6e73]" />
+              同步企业审批
+            </button>
+          )}
           {subTab === "queue" && readyToSubmit.length > 0 && (
             <button
               type="button"
@@ -121,95 +202,19 @@ export function ApprovalHistoryView() {
               />
             )}
 
-            {readyToSubmit.length === 0 ? (
-              <div className="mx-auto mt-12 max-w-md rounded-2xl border border-dashed border-black/[0.08] bg-[#f5f5f7]/60 p-8 text-center text-[12.5px] text-[#6e6e73]">
-                <Clock className="mx-auto h-6 w-6 text-[#aeaeb2]" />
-                <p className="mt-2.5 font-semibold text-[#1d1d1f]">
-                  「{activeSessionTitle}」暂无待提交的可报销单据
-                </p>
-                <p className="mt-1 text-[12px] text-[#86868b]">
-                  在当前批次的工作台完成合规核验与归类后，可报销票据将汇总至此队列。
-                </p>
-              </div>
-            ) : (
-              <div className="divide-y divide-black/[0.05] rounded-2xl border border-black/[0.06] bg-white">
-                {readyToSubmit.map((row) => (
-                  <div
-                    key={row.id}
-                    className="flex items-center justify-between gap-4 px-4 py-3.5 text-[12.5px]"
-                  >
-                    <div className="min-w-0">
-                      <div className="font-medium text-[#1d1d1f]">{row.vendor}</div>
-                      <div className="mt-0.5 truncate text-[11.5px] text-[#86868b]">
-                        {row.serviceDate} · {row.description}
-                      </div>
-                    </div>
-                    <div className="flex shrink-0 items-center gap-3">
-                      <span className="apple-num text-[14px] font-semibold text-[#1d1d1f]">
-                        ¥{row.amountYuan}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => void updateInvoiceStatus([row.id], "submitted")}
-                        className="apple-ease inline-flex items-center gap-1 rounded-full border border-[#34c759]/35 bg-[#34c759]/10 px-3 py-1 text-[11.5px] font-medium text-[#1d7a36] hover:bg-[#34c759]/20 active:scale-[0.98]"
-                      >
-                        <Check className="h-3 w-3" />
-                        标记已报销
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
+            <ApprovalQueueTable
+              activeSessionTitle={activeSessionTitle}
+              rows={readyToSubmit}
+              onMarkSubmitted={(ids) => updateInvoiceStatus(ids, "submitted")}
+            />
           </>
-        ) : reimbursedLedger.length === 0 ? (
-          <div className="mx-auto mt-12 max-w-md rounded-2xl border border-dashed border-black/[0.08] bg-[#f5f5f7]/60 p-8 text-center text-[12.5px] text-[#6e6e73]">
-            <CheckCircle2 className="mx-auto h-6 w-6 text-[#aeaeb2]" />
-            <p className="mt-2.5 font-semibold text-[#1d1d1f]">历史已报销台账（跨批次共享）</p>
-            <p className="mt-1 text-[12px] leading-relaxed text-[#86868b]">
-              仅汇总所有批次已提交审批、手动标记已报销或从企业审批同步的历史记录，用于跨批次与跨期补开发票的防重核验；未报销票据仅在各自批次内可见。
-            </p>
-          </div>
         ) : (
-          <div className="divide-y divide-black/[0.05] rounded-2xl border border-black/[0.06] bg-white">
-            {reimbursedLedger.map((row) => (
-              <div
-                key={row.id}
-                className="flex items-center justify-between gap-4 px-4 py-3.5 text-[12.5px]"
-              >
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-medium text-[#1d1d1f]">{row.title}</span>
-                    <span className="rounded-full bg-[#34c759]/12 px-2 py-0.5 text-[10.5px] font-medium text-[#1d7a36]">
-                      {row.status === "PENDING" ? "审批中" : "已报销"}
-                    </span>
-                    <span className="rounded-full bg-black/[0.05] px-2 py-0.5 text-[10.5px] text-[#6e6e73]">
-                      {row.source === "feishu" ? "企业审批" : "已入台账"}
-                    </span>
-                  </div>
-                  <div className="mt-0.5 truncate text-[11.5px] text-[#86868b]">
-                    {row.submittedAt} · {row.summary}
-                    {row.invoiceNumber ? ` · 票号 ${row.invoiceNumber}` : ""}
-                  </div>
-                </div>
-                <div className="flex shrink-0 items-center gap-3">
-                  <span className="apple-num text-[14px] font-semibold text-[#6e6e73]">
-                    ¥{row.amountYuan}
-                  </span>
-                  {localSubmittedIds.has(row.id) && (
-                    <button
-                      type="button"
-                      onClick={() => void updateInvoiceStatus([row.id], "confirmed")}
-                      className="apple-ease inline-flex items-center gap-1 rounded-full border border-black/[0.09] bg-[#f5f5f7] px-3 py-1 text-[11.5px] font-medium text-[#6e6e73] hover:bg-black/[0.07] hover:text-[#1d1d1f] active:scale-[0.98]"
-                    >
-                      <RotateCcw className="h-3 w-3" />
-                      移回待提交
-                    </button>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
+          <ReimbursedLedgerTable
+            records={reimbursedLedger}
+            localSubmittedIds={localSubmittedIds}
+            onRevertToConfirmed={(id) => updateInvoiceStatus([id], "confirmed")}
+            onOpenBatch={openBatch}
+          />
         )}
       </div>
     </div>

@@ -13,6 +13,7 @@ pub use sessions::{WorkbenchSessionRecord, WorkbenchSessionSummary};
 pub use usage::{DailyUsageBucket, UsageRunRecord};
 
 use crate::error::CoreError;
+use crate::fx::FxRateQuote;
 use crate::model::{HistoricalApproval, Invoice, InvoiceStatus};
 
 /// 基于 `SQLite` 的确定性本地财务账本
@@ -96,6 +97,16 @@ CREATE TABLE IF NOT EXISTS usage_runs (
     ended_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_usage_runs_started ON usage_runs(started_at);
+
+CREATE TABLE IF NOT EXISTS fx_rates (
+    currency TEXT NOT NULL,
+    rate_date TEXT NOT NULL,
+    rate_micros INTEGER NOT NULL,
+    rate_display TEXT NOT NULL,
+    source TEXT NOT NULL,
+    fetched_at TEXT NOT NULL,
+    PRIMARY KEY (currency, rate_date)
+);
 ";
 
 impl Ledger {
@@ -280,6 +291,68 @@ impl Ledger {
             results.push(serde_json::from_str(&row?)?);
         }
         Ok(results)
+    }
+
+    pub fn get_fx_rate(
+        &self,
+        currency: &str,
+        rate_date: &str,
+    ) -> Result<Option<FxRateQuote>, CoreError> {
+        let row = self
+            .conn
+            .query_row(
+                "SELECT currency, rate_date, rate_micros, rate_display, source, fetched_at
+                 FROM fx_rates WHERE currency = ?1 AND rate_date = ?2",
+                params![currency, rate_date],
+                |r| {
+                    Ok((
+                        r.get::<_, String>(0)?,
+                        r.get::<_, String>(1)?,
+                        r.get::<_, i64>(2)?,
+                        r.get::<_, String>(3)?,
+                        r.get::<_, String>(4)?,
+                        r.get::<_, String>(5)?,
+                    ))
+                },
+            )
+            .optional()?;
+        row.map(
+            |(currency, rate_date, rate_micros, rate_display, source, fetched_raw)| {
+                let fetched_at = DateTime::parse_from_rfc3339(&fetched_raw)
+                    .map(|dt| dt.with_timezone(&Utc))
+                    .map_err(|e| CoreError::InvalidData(format!("invalid fx timestamp: {e}")))?;
+                Ok(FxRateQuote {
+                    currency,
+                    rate_date,
+                    rate_micros,
+                    rate_display,
+                    source,
+                    fetched_at,
+                })
+            },
+        )
+        .transpose()
+    }
+
+    pub fn upsert_fx_rate(&self, quote: &FxRateQuote) -> Result<(), CoreError> {
+        self.conn.execute(
+            "INSERT INTO fx_rates (currency, rate_date, rate_micros, rate_display, source, fetched_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+             ON CONFLICT(currency, rate_date) DO UPDATE SET
+                rate_micros = excluded.rate_micros,
+                rate_display = excluded.rate_display,
+                source = excluded.source,
+                fetched_at = excluded.fetched_at",
+            params![
+                quote.currency,
+                quote.rate_date,
+                quote.rate_micros,
+                quote.rate_display,
+                quote.source,
+                quote.fetched_at.to_rfc3339(),
+            ],
+        )?;
+        Ok(())
     }
 }
 

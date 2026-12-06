@@ -234,9 +234,8 @@ impl AgentTool for RenderPrintPacketTool {
         Ok(ToolOutcome::Completed(json!({
             "invoice_count": invoices.len(),
             "grand_total_cents": plan.grand_total_cents,
-            "html_path": html_path,
-            "xlsx_path": xlsx_path,
-            "zip_path": zip_path,
+            "ready_in_workbench": true,
+            "ui_hint": "贴票单、汇总明细与归档包已在右侧「贴票单与打印」工作区就绪，用户可直接点击预览、打印或下载。面向用户回复时请勿展示服务器本地目录路径（如 output/...）。"
         })))
     }
 }

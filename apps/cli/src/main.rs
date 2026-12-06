@@ -2,6 +2,7 @@ mod feishu_cli;
 mod settings_api;
 mod settings_store;
 mod web_batch;
+mod web_hub;
 mod web_invoices;
 mod web_kickoff;
 mod web_print;

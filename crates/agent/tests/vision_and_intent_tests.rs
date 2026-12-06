@@ -216,3 +216,180 @@ async fn progressive_skill_loading_keeps_system_prompt_lean_and_loads_on_demand(
     };
     assert!(bad_val.get("error").is_some());
 }
+
+struct StubMailSource;
+
+#[async_trait]
+impl invoice_core::model::InvoiceSource for StubMailSource {
+    fn name(&self) -> &'static str {
+        "stub_mail"
+    }
+
+    async fn search_messages(
+        &self,
+        _query: &invoice_core::model::MailSearchQuery,
+    ) -> anyhow::Result<Vec<invoice_core::model::MailSummary>> {
+        Ok(vec![])
+    }
+
+    async fn read_message(
+        &self,
+        _message_id: &str,
+    ) -> anyhow::Result<invoice_core::model::MailDetail> {
+        Err(anyhow::anyhow!("unused"))
+    }
+}
+
+struct InspectingLlm {
+    step: std::sync::Mutex<usize>,
+}
+
+#[async_trait]
+impl invoice_agent::llm::LlmClient for InspectingLlm {
+    async fn complete(
+        &self,
+        messages: &[invoice_agent::llm::Message],
+        tools: &[invoice_agent::tool::ToolSpec],
+    ) -> Result<invoice_agent::llm::LlmResponse, invoice_agent::error::AgentError> {
+        let mut step = self.step.lock().unwrap();
+        let current = *step;
+        *step += 1;
+        let has_mail = tools.iter().any(|t| t.name == "mail_search");
+        match current {
+            0 => {
+                assert!(!has_mail, "mail_search must not be registered before auth");
+                assert!(messages[0].content.contains("当前未连接企业邮箱"));
+                Ok(invoice_agent::llm::LlmResponse {
+                    usage: None,
+                    content: None,
+                    tool_calls: vec![invoice_agent::tool::ToolCall {
+                        id: "tc_auth".to_string(),
+                        name: "show_card".to_string(),
+                        arguments: json!({
+                            "card_id": "card_feishu_1",
+                            "card_type": "feishu_auth",
+                            "title": "连接飞书以同步企业邮箱发票",
+                            "payload": { "failedTool": "mail_search", "notConnected": true }
+                        }),
+                    }],
+                })
+            }
+            1 => {
+                assert!(
+                    has_mail,
+                    "mail_search must be dynamically mounted after auth"
+                );
+                assert!(messages[0].content.contains("企业邮箱已连接"));
+                Ok(invoice_agent::llm::LlmResponse {
+                    usage: None,
+                    content: None,
+                    tool_calls: vec![invoice_agent::tool::ToolCall {
+                        id: "tc_mail".to_string(),
+                        name: "mail_search".to_string(),
+                        arguments: json!({ "folder": "invoce" }),
+                    }],
+                })
+            }
+            _ => Ok(invoice_agent::llm::LlmResponse {
+                usage: None,
+                content: Some("已完成邮箱检索。".to_string()),
+                tool_calls: vec![],
+            }),
+        }
+    }
+}
+
+fn build_test_runtime(
+    llm: Arc<dyn invoice_agent::llm::LlmClient>,
+    ledger: &Arc<std::sync::Mutex<invoice_core::db::Ledger>>,
+    mail: Option<Arc<dyn invoice_core::model::InvoiceSource>>,
+) -> invoice_agent::runtime::AgentRuntime {
+    let cfg = invoice_core::model::AppConfig {
+        profile: invoice_core::model::UserProfile {
+            name: "测试".to_string(),
+            department: "研发".to_string(),
+            title: "工程师".to_string(),
+        },
+        company: invoice_core::model::CompanyConfig {
+            buyer_name: "示例公司".to_string(),
+            buyer_tax_id: "91110000000000000X".to_string(),
+        },
+        allowed_download_domains: vec![],
+    };
+    let mut reg = invoice_agent::tool::ToolRegistry::new();
+    invoice_agent::tools::register_builtin_tools(
+        &mut reg,
+        Arc::clone(ledger),
+        &cfg,
+        PathBuf::from("output"),
+        mail,
+        None,
+    );
+    invoice_agent::runtime::AgentRuntime::new(llm, reg)
+}
+
+#[tokio::test]
+async fn feishu_auth_card_dynamically_mounts_mail_search_into_active_session() {
+    use invoice_agent::agui::{CardAction, CardType, VecEventSink};
+    use invoice_agent::runtime::{AgentSession, RunStatus};
+    use invoice_agent::skills::{PromptCapabilities, build_progressive_system_prompt_with_caps};
+
+    let ledger = Arc::new(std::sync::Mutex::new(
+        invoice_core::db::Ledger::open_in_memory().unwrap(),
+    ));
+    let llm: Arc<dyn invoice_agent::llm::LlmClient> = Arc::new(InspectingLlm {
+        step: std::sync::Mutex::new(0),
+    });
+
+    let rt_before = build_test_runtime(Arc::clone(&llm), &ledger, None);
+    let mut session = AgentSession::new(
+        build_progressive_system_prompt_with_caps(
+            &[],
+            &[],
+            PromptCapabilities {
+                has_feishu_mail: false,
+                has_feishu_approval: false,
+            },
+        ),
+        8,
+    );
+    let sink = VecEventSink::new();
+
+    let status = rt_before
+        .start_turn(&mut session, "帮我查一下企业邮箱里的发票", &sink)
+        .await
+        .unwrap();
+    let RunStatus::Suspended { pending_card: card } = status else {
+        panic!("expected Suspended with feishu_auth card, got {status:?}");
+    };
+    assert_eq!(card.card_type, CardType::FeishuAuth);
+
+    let rt_after = build_test_runtime(llm, &ledger, Some(Arc::new(StubMailSource)));
+    session.refresh_system_prompt(build_progressive_system_prompt_with_caps(
+        &[],
+        &[],
+        PromptCapabilities {
+            has_feishu_mail: true,
+            has_feishu_approval: false,
+        },
+    ));
+
+    let done = rt_after
+        .resume_with_card_action(
+            &mut session,
+            CardAction {
+                card_id: card.card_id,
+                action: "feishu_authorized".to_string(),
+                payload: json!({ "authorized": true }),
+            },
+            &sink,
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        done,
+        RunStatus::Completed {
+            final_message: "已完成邮箱检索。".to_string()
+        }
+    );
+}

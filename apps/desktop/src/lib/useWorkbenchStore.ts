@@ -27,8 +27,11 @@ import {
   selectBackendSession,
   sendCardAction,
   steerActiveTurn,
+  subscribeSessionStream,
   updateInvoiceDetails,
 } from "./agentBridge";
+
+let subscribedThreadId: string | null = null;
 import { INITIAL_DEMO_INVOICES } from "./demoStream";
 import {
   applyCardMutation,
@@ -61,6 +64,7 @@ interface WorkbenchStore {
   previewMode: PreviewMode;
   sheetTab: SheetTab;
   printModalOpen: boolean;
+  previewOriginalInvoiceId: string | null;
   running: boolean;
   setActiveNav: (nav: NavSection) => void;
   setDesktopStatus: (status: DesktopStatus) => void;
@@ -70,6 +74,8 @@ interface WorkbenchStore {
   setSheetTab: (tab: SheetTab) => void;
   setPrintModalOpen: (open: boolean) => void;
   openPrintPreview: () => void;
+  openOriginalPreview: (invoiceId: string) => void;
+  closeOriginalPreview: () => void;
   openInvoiceSheet: (category: InvoiceCategory) => void;
   hydrateFromBackend: () => Promise<void>;
   createNewSession: (title?: string) => Promise<void>;
@@ -78,6 +84,8 @@ interface WorkbenchStore {
   renameSession: (threadId: string, title: string) => Promise<boolean>;
   deleteSession: (threadId: string) => Promise<boolean>;
   openProfileCard: () => void;
+  saveMemoryRule: (key: string, content: string) => Promise<boolean>;
+  deleteMemoryRule: (key: string) => Promise<boolean>;
   updateInvoiceStatus: (ids: string[], status: "submitted" | "confirmed") => Promise<void>;
   updateInvoice: (patch: InvoiceUpdatePatch) => Promise<boolean>;
   startPrompt: (
@@ -113,6 +121,7 @@ export const useWorkbenchStore = create<WorkbenchStore>((set, get) => ({
   previewMode: "invoice",
   sheetTab: "daily",
   printModalOpen: false,
+  previewOriginalInvoiceId: null,
   running: false,
 
   setActiveNav: (activeNav) => set({ activeNav }),
@@ -124,6 +133,8 @@ export const useWorkbenchStore = create<WorkbenchStore>((set, get) => ({
   setPrintModalOpen: (printModalOpen) => set({ printModalOpen }),
   openPrintPreview: () =>
     set({ activeNav: "workbench", previewMode: "sheet", printModalOpen: true }),
+  openOriginalPreview: (invoiceId) => set({ previewOriginalInvoiceId: invoiceId }),
+  closeOriginalPreview: () => set({ previewOriginalInvoiceId: null }),
   openInvoiceSheet: (category) =>
     set({
       previewMode: "sheet",
@@ -148,6 +159,19 @@ export const useWorkbenchStore = create<WorkbenchStore>((set, get) => ({
         sessions: data.sessions ?? state.sessions,
         selectedInvoiceId: pickSelectedInvoiceId(state.selectedInvoiceId, data.invoices),
       }));
+      const activeSession = data.activeSession;
+      if (
+        activeSession?.isRunning &&
+        !get().running &&
+        subscribedThreadId !== activeSession.threadId
+      ) {
+        const tid = activeSession.threadId;
+        subscribedThreadId = tid;
+        set({ running: true });
+        void subscribeSessionStream(tid, (ev) => get().applyEvent(ev)).finally(() => {
+          if (subscribedThreadId === tid) subscribedThreadId = null;
+        });
+      }
     } catch {
       // 非本地服务环境时静默保持演示模式
     }
@@ -232,6 +256,42 @@ export const useWorkbenchStore = create<WorkbenchStore>((set, get) => ({
   },
 
   applyEvent: (event) => set((state) => reduceAgUiEvent(state, event) as Partial<WorkbenchStore>),
+
+  saveMemoryRule: async (key, content) => {
+    const trimmedKey = key.trim();
+    const trimmedContent = content.trim();
+    if (!trimmedKey || !trimmedContent) return false;
+    if (!isLiveBackend()) {
+      set((s) => ({
+        memories: [
+          ...s.memories.filter((m) => m.key !== trimmedKey),
+          { key: trimmedKey, content: trimmedContent, updated_at: new Date().toISOString() },
+        ],
+      }));
+      return true;
+    }
+    const resp = await fetch("/api/memories", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ key: trimmedKey, content: trimmedContent }),
+    });
+    if (!resp.ok) return false;
+    const data = (await resp.json()) as { memories?: MemoryEntry[] };
+    if (Array.isArray(data.memories)) set({ memories: data.memories });
+    return true;
+  },
+
+  deleteMemoryRule: async (key) => {
+    if (!isLiveBackend()) {
+      set((s) => ({ memories: s.memories.filter((m) => m.key !== key) }));
+      return true;
+    }
+    const resp = await fetch(`/api/memories/${encodeURIComponent(key)}`, { method: "DELETE" });
+    if (!resp.ok) return false;
+    const data = (await resp.json()) as { memories?: MemoryEntry[] };
+    if (Array.isArray(data.memories)) set({ memories: data.memories });
+    return true;
+  },
 
   updateInvoiceStatus: async (ids, status) => {
     if (ids.length === 0) return;

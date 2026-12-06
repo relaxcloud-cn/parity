@@ -11,6 +11,7 @@ import type {
   TimelineItem,
   TokenUsage,
 } from "../types/agui";
+import { summarizeToolArgs } from "./toolDisplay";
 
 export function applyCardMutation(invoices: InvoiceRow[], action: CardAction): InvoiceRow[] {
   const targetId = typeof action.payload.invoiceId === "string" ? action.payload.invoiceId : null;
@@ -215,19 +216,47 @@ export function reduceAgUiEvent(
         sessionUsage: event.session_usage,
         liveTurnTokens: event.step_usage.total_tokens,
       };
-    case "TOOL_CALL_START":
+    case "TOOL_CALL_START": {
+      const exists = state.timeline.some(
+        (item) => item.kind === "tool" && item.id === event.tool_call_id,
+      );
+      if (exists) return {};
       return {
         timeline: [
           ...state.timeline,
-          { kind: "tool", id: event.tool_call_id, toolName: event.tool_name, done: false },
+          {
+            kind: "tool",
+            id: event.tool_call_id,
+            toolName: event.tool_name,
+            done: false,
+            startedAt: Date.now(),
+          },
         ],
       };
-    case "TOOL_CALL_END":
+    }
+    case "TOOL_CALL_ARGS":
       return {
+        timeline: state.timeline.map((item) => {
+          if (item.kind !== "tool" || item.id !== event.tool_call_id) return item;
+          const detail = summarizeToolArgs(item.toolName, event.args);
+          return detail ? { ...item, detail } : item;
+        }),
+      };
+    case "TOOL_CALL_END": {
+      const finishedTool = state.timeline.find(
+        (item) => item.kind === "tool" && item.id === event.tool_call_id,
+      );
+      const openSheet =
+        finishedTool?.kind === "tool" && finishedTool.toolName === "render_print_packet";
+      return {
+        ...(openSheet ? { previewMode: "sheet" as const } : {}),
         timeline: state.timeline.map((item) =>
-          item.kind === "tool" && item.id === event.tool_call_id ? { ...item, done: true } : item,
+          item.kind === "tool" && item.id === event.tool_call_id
+            ? { ...item, done: true, finishedAt: Date.now() }
+            : item,
         ),
       };
+    }
     case "STATE_SNAPSHOT":
       return applySnapshotPatch(state.selectedInvoiceId, event.snapshot);
     case "INTERACTIVE_CARD":
