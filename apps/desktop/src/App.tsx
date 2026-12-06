@@ -13,11 +13,23 @@ import { UsageMonitorView } from "./components/views/UsageMonitorView";
 import { useWorkbenchStore } from "./lib/useWorkbenchStore";
 
 export function App() {
-  const { activeNav, hydrateFromBackend } = useWorkbenchStore();
+  const { activeNav, running, hydrateFromBackend, refreshPendingSuggestions } = useWorkbenchStore();
 
   useEffect(() => {
     void hydrateFromBackend();
-  }, [hydrateFromBackend]);
+    void refreshPendingSuggestions();
+  }, [hydrateFromBackend, refreshPendingSuggestions]);
+
+  // 工作台每轮核验完成后，延迟刷新一次待确认习惯建议角标（后台习惯提炼异步产出）
+  useEffect(() => {
+    if (running) return;
+    const t1 = window.setTimeout(() => void refreshPendingSuggestions(), 1500);
+    const t2 = window.setTimeout(() => void refreshPendingSuggestions(), 6000);
+    return () => {
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
+    };
+  }, [running, refreshPendingSuggestions]);
 
   return (
     <div className="print-reset flex h-screen flex-col overflow-hidden bg-[#f5f5f7] text-[#1d1d1f]">

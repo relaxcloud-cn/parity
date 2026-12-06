@@ -2,12 +2,14 @@ import { Trash2 } from "lucide-react";
 import { useState } from "react";
 import { labelForHabitKey } from "../../lib/ruleTemplates";
 import type { MemoryEntry } from "../../types/agui";
+import { AutoGrowTextarea } from "../sheets/AutoGrowTextarea";
 import type { ProposedHabitChange } from "./HabitChangeProposalCard";
 
 interface MemoryListItemProps {
   item: MemoryEntry;
   pendingUpdate?: ProposedHabitChange;
   pendingDelete: boolean;
+  onEditPending?: (key: string, content: string) => void;
   onSave: (key: string, content: string) => Promise<boolean>;
   onDelete: (key: string) => Promise<boolean>;
 }
@@ -16,6 +18,7 @@ export function MemoryListItem({
   item,
   pendingUpdate,
   pendingDelete,
+  onEditPending,
   onSave,
   onDelete,
 }: MemoryListItemProps) {
@@ -87,10 +90,15 @@ export function MemoryListItem({
               >
                 {item.content}
               </p>
-              {pendingUpdate?.content && (
-                <p className="mt-1.5 rounded-lg bg-white/90 px-2.5 py-1.5 text-[13px] leading-relaxed text-[#1d1d1f] ring-1 ring-[#0071e3]/20">
-                  {pendingUpdate.content}
-                </p>
+              {pendingUpdate && (
+                <div className="mt-1.5 rounded-lg bg-white px-2 py-1 ring-1 ring-[#0071e3]/25 focus-within:ring-2 focus-within:ring-[#0071e3]">
+                  <AutoGrowTextarea
+                    value={pendingUpdate.content ?? ""}
+                    onChange={(val) => onEditPending?.(item.key, val)}
+                    placeholder="可直接编辑待确认的新习惯内容…"
+                    className="text-[13px] leading-relaxed text-[#1d1d1f]"
+                  />
+                </div>
               )}
             </>
           )}

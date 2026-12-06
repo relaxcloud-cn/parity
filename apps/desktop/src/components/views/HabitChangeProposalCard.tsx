@@ -13,7 +13,9 @@ export interface ProposedHabitChange {
 
 interface HabitChangeProposalCardProps {
   card: AgUiCard;
-  resolvedLabel?: string;
+  resolvedLabel?: string | undefined;
+  draftOverrides?: Record<string, string> | undefined;
+  onDraftChange?: ((key: string, content: string) => void) | undefined;
   onApply: (cardId: string, selected: ProposedHabitChange[]) => Promise<void>;
   onCancel: (cardId: string) => void;
   onSelectionChange?: (selected: ProposedHabitChange[]) => void;
@@ -42,6 +44,8 @@ function opBadge(op: ProposedHabitChange["op"]) {
 export function HabitChangeProposalCard({
   card,
   resolvedLabel,
+  draftOverrides,
+  onDraftChange,
   onApply,
   onCancel,
   onSelectionChange,
@@ -62,13 +66,13 @@ export function HabitChangeProposalCard({
     () =>
       changes
         .map((item, idx) => {
-          const edited = drafts[idx];
-          return item.op === "upsert" && typeof edited === "string"
-            ? { ...item, content: edited }
-            : item;
+          if (item.op !== "upsert") return item;
+          const external = draftOverrides?.[item.key];
+          const edited = typeof external === "string" ? external : drafts[idx];
+          return typeof edited === "string" ? { ...item, content: edited } : item;
         })
         .filter((_, idx) => selectedIdx.has(idx)),
-    [changes, drafts, selectedIdx],
+    [changes, draftOverrides, drafts, selectedIdx],
   );
 
   useEffect(() => {
@@ -121,7 +125,9 @@ export function HabitChangeProposalCard({
           const checked = selectedIdx.has(idx);
           const badge = opBadge(item.op);
           const title = item.label?.trim() || labelForHabitKey(item.key);
-          const currentText = drafts[idx] ?? item.content ?? "";
+          const externalText = draftOverrides?.[item.key];
+          const currentText =
+            typeof externalText === "string" ? externalText : (drafts[idx] ?? item.content ?? "");
           const isEditing = editingIdx === idx;
           return (
             <div
@@ -164,12 +170,14 @@ export function HabitChangeProposalCard({
                   <textarea
                     rows={3}
                     value={currentText}
-                    onChange={(e) =>
+                    onChange={(e) => {
+                      const val = e.target.value;
                       setDrafts((prev) => ({
                         ...prev,
-                        [idx]: e.target.value,
-                      }))
-                    }
+                        [idx]: val,
+                      }));
+                      onDraftChange?.(item.key, val);
+                    }}
                     className="mt-1.5 w-full resize-y rounded-lg border border-[#0071e3]/50 bg-[#fbfdff] px-2.5 py-1.5 text-[12px] leading-relaxed text-[#1d1d1f] outline-none focus:border-[#0071e3]"
                   />
                 ) : (

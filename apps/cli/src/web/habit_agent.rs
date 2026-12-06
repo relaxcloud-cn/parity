@@ -34,9 +34,10 @@ const HABIT_DISTILLER_SYSTEM_PROMPT: &str = "\
    - 当行程单中的写字楼、产业园、大厦或商户不确定在哪个城市或属于哪家企业时，调用 `web_search` 查询其公开地址与所属企业。\n\
    - 严禁在搜索词中传入金额、人名、发票号、税号或任何私人信息，只传公开地标或企业简称。\n\
    - 最多调用 3 次 `web_search`，查完即输出结论。\n\
-4. **不重复、不编造**：\n\
-   - 已有习惯（existing_memories）或用户已忽略的 key（dismissed_keys）不要重复提炼。\n\
-   - 只基于台账里真实存在的城市、路线、商户与消费类型提炼 1~4 条最有价值的习惯。\n\
+5. **严格增量去重、绝不重复提炼**：\n\
+   - 仔细阅读 `existing_memories` 的 key 和全部内容：凡是已被已有习惯覆盖的主题（例如常驻城市、公司办公地、加班打车时段/路线、客户拜访路线、某出差地规则等），**严禁换个 key 或换种表述重复提炼**。\n\
+   - 用户已忽略的 key（`dismissed_keys`）也不要再提。\n\
+   - 只基于台账里真实存在的增量信息提炼 0~4 条真正有价值的新习惯；**若没有新的增量习惯，直接输出空数组 `[]`**。\n\
 \n\
 ## 输出格式（严格 JSON 数组，不要输出任何额外解释文字）\n\
 ```json\n\
@@ -246,6 +247,61 @@ pub fn trigger_background_habit_distillation(state: ServerState, force: bool) ->
     true
 }
 
+fn canonical_habit_topic(key: &str) -> Option<&'static str> {
+    let k = key.trim().to_ascii_lowercase();
+    if matches!(k.as_str(), "home_city" | "base_city" | "resident_city") {
+        return Some("home_city");
+    }
+    if k.contains("office") || k.contains("workplace") || k.contains("company_address") {
+        return Some("office_location");
+    }
+    if k.contains("overtime") || k.contains("late_taxi") {
+        return Some("overtime_taxi");
+    }
+    if k.contains("client_visit") || k.contains("customer_visit") {
+        return Some("client_visit");
+    }
+    if k.contains("dining") || k.contains("entertainment") {
+        return Some("dining_policy");
+    }
+    None
+}
+
+fn content_bigrams(text: &str) -> HashSet<(char, char)> {
+    let chars: Vec<char> = text
+        .chars()
+        .filter(|c| c.is_alphanumeric())
+        .map(|c| c.to_ascii_lowercase())
+        .collect();
+    chars.windows(2).map(|w| (w[0], w[1])).collect()
+}
+
+/// 判断候选建议是否已被用户已有报销习惯覆盖（精确 key + 同类主题 key + 高重合内容去重）
+pub fn is_habit_already_covered(key: &str, content: &str, memories: &[MemoryEntry]) -> bool {
+    let key_trimmed = key.trim();
+    let cand_topic = canonical_habit_topic(key_trimmed);
+    let cand_grams = content_bigrams(content);
+
+    for mem in memories {
+        if mem.key.trim() == key_trimmed {
+            return true;
+        }
+        if let (Some(t1), Some(t2)) = (cand_topic, canonical_habit_topic(&mem.key))
+            && t1 == t2
+        {
+            return true;
+        }
+        if cand_grams.len() >= 6 {
+            let mem_grams = content_bigrams(&mem.content);
+            let overlap = cand_grams.intersection(&mem_grams).count();
+            if overlap * 100 >= cand_grams.len() * 55 {
+                return true;
+            }
+        }
+    }
+    false
+}
+
 async fn run_side_channel_distillation(
     state: &ServerState,
     invoices: &[Invoice],
@@ -253,11 +309,7 @@ async fn run_side_channel_distillation(
     dismissed: &[String],
     fingerprint: &str,
 ) {
-    let existing_keys: HashSet<String> = memories
-        .iter()
-        .map(|m| m.key.clone())
-        .chain(dismissed.iter().cloned())
-        .collect();
+    let dismissed_set: HashSet<String> = dismissed.iter().cloned().collect();
 
     let maybe_llm = state
         .runtime
@@ -286,9 +338,12 @@ async fn run_side_channel_distillation(
                 let cleaned: Vec<HabitSuggestionRecord> = parsed
                     .into_iter()
                     .filter(|item| {
-                        !item.key.trim().is_empty()
-                            && !item.suggested_content.trim().is_empty()
-                            && !existing_keys.contains(item.key.trim())
+                        let k = item.key.trim();
+                        let c = item.suggested_content.trim();
+                        !k.is_empty()
+                            && !c.is_empty()
+                            && !dismissed_set.contains(k)
+                            && !is_habit_already_covered(k, c, memories)
                     })
                     .take(4)
                     .map(|item| HabitSuggestionRecord {
@@ -309,20 +364,70 @@ async fn run_side_channel_distillation(
                         updated_at: now,
                     })
                     .collect();
-                if !cleaned.is_empty() {
-                    records = Some(cleaned);
-                }
+                // 即使模型返回空数组 []，也表示无增量新习惯，不再回退塞入兜底重复建议
+                records = Some(cleaned);
             }
         }
     }
 
-    let final_records =
-        records.unwrap_or_else(|| build_fallback_suggestions(invoices, memories, dismissed));
+    let final_records: Vec<HabitSuggestionRecord> = records
+        .unwrap_or_else(|| build_fallback_suggestions(invoices, memories, dismissed))
+        .into_iter()
+        .filter(|r| !is_habit_already_covered(&r.key, &r.suggested_content, memories))
+        .collect();
 
     if let Ok(guard) = state.ledger.lock() {
         let _ = guard.replace_pending_habit_suggestions(&final_records);
     }
     if let Ok(mut last) = state.habit_distiller.last_fingerprint.lock() {
         *last = Some(fingerprint.to_string());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use chrono::Utc;
+    use invoice_core::model::MemoryEntry;
+
+    use super::is_habit_already_covered;
+
+    fn mem(key: &str, content: &str) -> MemoryEntry {
+        MemoryEntry {
+            key: key.to_string(),
+            content: content.to_string(),
+            updated_at: Utc::now(),
+        }
+    }
+
+    #[test]
+    fn dedup_catches_exact_key_synonym_topic_and_content_overlap() {
+        let saved = vec![
+            mem("company_office_keywords", "办公地为示例大厦A座"),
+            mem(
+                "habit_custom_1",
+                "工作日21点后从示例大厦打车回家属于加班返程可报销",
+            ),
+        ];
+
+        assert!(is_habit_already_covered(
+            "company_office_keywords",
+            "任意",
+            &saved
+        ));
+        assert!(is_habit_already_covered(
+            "office_location",
+            "办公地变更",
+            &saved
+        ));
+        assert!(is_habit_already_covered(
+            "late_night_rule",
+            "工作日21点后从示例大厦打车回家属于加班返程可报销",
+            &saved
+        ));
+        assert!(!is_habit_already_covered(
+            "travel_dest_city_b",
+            "前往示例城市B的高铁与当地接驳打车归差旅费用",
+            &saved
+        ));
     }
 }

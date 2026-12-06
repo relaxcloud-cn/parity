@@ -2,6 +2,7 @@ import { CheckCircle2, FileCheck2, Plus } from "lucide-react";
 import { useState } from "react";
 import { useWorkbenchStore } from "../../lib/useWorkbenchStore";
 import { BatchCard } from "./BatchCard";
+import { OnboardingChecklistCard } from "./OnboardingChecklistCard";
 
 export function BatchesHomeView() {
   const {
@@ -53,6 +54,8 @@ export function BatchesHomeView() {
           </span>
         </button>
       </div>
+
+      <OnboardingChecklistCard />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <div className="apple-ease flex min-h-[168px] flex-col justify-between rounded-[20px] border border-dashed border-[#0071e3]/35 bg-[#f5f9ff]/75 p-5">

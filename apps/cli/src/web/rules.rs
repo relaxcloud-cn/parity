@@ -8,7 +8,7 @@ use invoice_core::db::HabitSuggestionRecord;
 use invoice_core::model::{Invoice, InvoiceCategory, MemoryEntry};
 use serde_json::{Value, json};
 
-use crate::web::habit_agent::trigger_background_habit_distillation;
+use crate::web::habit_agent::{is_habit_already_covered, trigger_background_habit_distillation};
 use crate::web::server::ServerState;
 
 fn normalize_station_city(raw: &str) -> String {
@@ -217,24 +217,19 @@ pub fn build_fallback_suggestions(
 
 /// `GET /api/memories/suggestions`：直接读取旁路智能体沉淀在 `SQLite` 的待确认习惯建议（秒开不阻塞）
 pub async fn get_memory_suggestions(State(state): State<ServerState>) -> Json<Value> {
-    let (suggestions, existing_keys, has_invoices) = {
+    let (suggestions, memories, has_invoices) = {
         let Ok(guard) = state.ledger.lock() else {
             return Json(json!({ "suggestions": [], "discovering": false }));
         };
         let list = guard.list_pending_habit_suggestions().unwrap_or_default();
-        let mems: HashSet<String> = guard
-            .list_memories()
-            .unwrap_or_default()
-            .into_iter()
-            .map(|m| m.key)
-            .collect();
+        let mems = guard.list_memories().unwrap_or_default();
         let invs = guard.list_invoices(None).unwrap_or_default();
         (list, mems, !invs.is_empty())
     };
 
     let filtered: Vec<HabitSuggestionRecord> = suggestions
         .into_iter()
-        .filter(|s| !existing_keys.contains(&s.key))
+        .filter(|s| !is_habit_already_covered(&s.key, &s.suggested_content, &memories))
         .collect();
 
     let mut discovering = state.habit_distiller.is_running();

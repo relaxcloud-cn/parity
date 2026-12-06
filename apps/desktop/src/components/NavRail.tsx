@@ -25,17 +25,18 @@ const PRIMARY_ITEMS: NavItem[] = [
 ];
 
 export function NavRail() {
-  const { activeNav, setActiveNav } = useWorkbenchStore();
+  const { activeNav, setActiveNav, pendingSuggestionCount } = useWorkbenchStore();
 
   const renderBtn = (item: NavItem) => {
     const Icon = item.icon;
     const active = activeNav === item.key;
+    const badge = item.key === "memory" && pendingSuggestionCount > 0 ? pendingSuggestionCount : 0;
     return (
       <button
         key={item.key}
         type="button"
         onClick={() => setActiveNav(item.key)}
-        className={`apple-ease flex w-[60px] flex-col items-center gap-1 rounded-[14px] py-2.5 text-[11px] font-medium active:scale-[0.96] ${
+        className={`apple-ease relative flex w-[60px] flex-col items-center gap-1 rounded-[14px] py-2.5 text-[11px] font-medium active:scale-[0.96] ${
           active
             ? "bg-white text-[#0071e3] shadow-[0_1px_3px_rgba(0,0,0,0.06),0_4px_12px_rgba(0,0,0,0.04)]"
             : "text-[#6e6e73] hover:bg-black/[0.04] hover:text-[#1d1d1f]"
@@ -43,6 +44,11 @@ export function NavRail() {
       >
         <Icon className="h-[17px] w-[17px]" />
         <span className="tracking-[-0.01em]">{item.label}</span>
+        {badge > 0 && (
+          <span className="apple-num absolute top-1.5 right-2 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#ff3b30] px-1 text-[10px] font-semibold leading-none text-white shadow-xs">
+            {badge > 9 ? "9+" : badge}
+          </span>
+        )}
       </button>
     );
   };

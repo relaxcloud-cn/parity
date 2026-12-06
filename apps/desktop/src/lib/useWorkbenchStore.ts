@@ -45,10 +45,13 @@ export interface WorkbenchStore {
   sheetTab: SheetTab;
   printModalOpen: boolean;
   previewOriginalInvoiceIds: string[];
+  pendingSuggestionCount: number;
   running: boolean;
   setActiveNav: (nav: NavSection) => void;
   setDesktopStatus: (status: DesktopStatus) => void;
   setMemories: (memories: MemoryEntry[]) => void;
+  setPendingSuggestionCount: (count: number) => void;
+  refreshPendingSuggestions: () => Promise<void>;
   setFilter: (filter: LedgerFilter) => void;
   selectInvoice: (id: string) => void;
   setPreviewMode: (mode: PreviewMode) => void;
@@ -99,11 +102,25 @@ export const useWorkbenchStore = create<WorkbenchStore>((set, get) => ({
   sheetTab: "daily",
   printModalOpen: false,
   previewOriginalInvoiceIds: [],
+  pendingSuggestionCount: 0,
   running: false,
 
   setActiveNav: (activeNav) => set({ activeNav }),
   setDesktopStatus: (desktopStatus) => set({ desktopStatus }),
   setMemories: (memories) => set({ memories }),
+  setPendingSuggestionCount: (pendingSuggestionCount) => set({ pendingSuggestionCount }),
+  refreshPendingSuggestions: async () => {
+    try {
+      const resp = await fetch("/api/memories/suggestions");
+      if (!resp.ok) return;
+      const data = (await resp.json()) as { suggestions?: unknown[] };
+      if (Array.isArray(data.suggestions)) {
+        set({ pendingSuggestionCount: data.suggestions.length });
+      }
+    } catch {
+      // Ignore offline
+    }
+  },
   setFilter: (filter) => set({ filter }),
   selectInvoice: (id) => set({ selectedInvoiceId: id, previewMode: "invoice" }),
   setPreviewMode: (previewMode) => set({ previewMode }),
