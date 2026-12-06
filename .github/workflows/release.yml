@@ -126,6 +126,8 @@ jobs:
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           projectPath: apps/desktop
           tagName: ${{ steps.meta.outputs.tag }}
@@ -134,7 +136,8 @@ jobs:
             ## Parity ${{ steps.meta.outputs.tag }}
 
             跨平台桌面端安装包（macOS Apple Silicon / macOS Intel / Linux / Windows）。
-            下载对应平台安装包后直接安装即可使用。
+            下载对应平台安装包后直接安装即可使用，已安装旧版本将在启动时自动检测更新。
           releaseDraft: true
           prerelease: false
+          includeUpdaterJson: true
           args: ${{ matrix.args }}

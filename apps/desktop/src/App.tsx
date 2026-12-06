@@ -6,6 +6,7 @@ import { NavRail } from "./components/NavRail";
 import { SourcesPane } from "./components/SourcesPane";
 import { StudioPane } from "./components/StudioPane";
 import { TopBar } from "./components/TopBar";
+import { UpdateBanner } from "./components/UpdateBanner";
 import { OriginalFilePreviewModal } from "./components/sheets/OriginalFilePreviewModal";
 import { AnimatedContent } from "./components/ui/AnimatedContent";
 import { P5RStageBackdrop } from "./components/ui/P5RStageBackdrop";
@@ -90,6 +91,7 @@ export function App() {
         </div>
       </div>
       <OriginalFilePreviewModal />
+      <UpdateBanner />
     </div>
   );
 }

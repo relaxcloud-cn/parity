@@ -2,9 +2,9 @@ use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use chrono::Utc;
-use invoice_core::db::Ledger;
+use invoice_core::db::{HabitSuggestionRecord, Ledger};
 use invoice_core::dedup::reconcile_invoices;
-use invoice_core::model::{HistoricalApproval, InvoiceStatus, MemoryEntry};
+use invoice_core::model::{HistoricalApproval, InvoiceStatus};
 use serde_json::{Value, json};
 
 use crate::error::AgentError;
@@ -210,22 +210,37 @@ impl MemorySaveTool {
     }
 }
 
+fn default_memory_label(key: &str) -> String {
+    match key {
+        "home_city" => "常驻城市".to_string(),
+        "office_location" => "办公地点".to_string(),
+        "overtime_taxi_policy" => "加班打车规则".to_string(),
+        "dining_invoice_policy" => "餐饮招待规则".to_string(),
+        "fx_policy" => "外币折算规则".to_string(),
+        other if other.starts_with("client_") => format!("客户映射 · {}", &other[7..]),
+        other if other.starts_with("travel_") => format!("出差项目 · {}", &other[7..]),
+        other => other.to_string(),
+    }
+}
+
 #[async_trait]
 impl AgentTool for MemorySaveTool {
     fn spec(&self) -> ToolSpec {
         ToolSpec {
             name: "memory_save".to_string(),
-            description: "保存用户的报销习惯、项目归属或常用事由到持久化 Memory。\
-                通用规则请复用固定标准 key 避免重复：home_city（常驻城市）、office_location（办公地）、\
-                overtime_taxi_policy（加班与晚间返程打车）、dining_invoice_policy（餐饮招待）、fx_policy（外币汇率）；\
-                特定出差地或客户项目请用 travel_<slug> 或 client_<slug>。"
+            description: "将值得长期复用的报销规律提交为「待审批的报销记忆建议」（不会直接写入正式记忆，需用户在「报销记忆」页审批采纳后才生效）。\
+                严格区分单次事实与长期规则：单次偶发事由（如某笔团建打车、某次临时垫付）只更新该票据摘要，严禁调用本工具；\
+                仅当用户表达明确可复用的长期偏好（常驻城市 home_city、办公地 office_location、加班打车规则 overtime_taxi_policy、\
+                餐饮招待 dining_invoice_policy、外币规则 fx_policy、固定客户/项目 client_<slug>/travel_<slug>）时再调用。"
                 .to_string(),
             parameters_schema: json!({
                 "type": "object",
                 "required": ["key", "content"],
                 "properties": {
                     "key": { "type": "string" },
-                    "content": { "type": "string" }
+                    "label": { "type": "string", "description": "展示给用户审批的简短中文标题（可选）" },
+                    "content": { "type": "string", "description": "拟写入正式报销记忆的规则内容" },
+                    "evidence": { "type": "string", "description": "提议依据简述（可选）" }
                 }
             }),
             permission: ToolPermission::LocalWrite,
@@ -238,23 +253,45 @@ impl AgentTool for MemorySaveTool {
         args: Value,
         _ctx: &ToolContext,
     ) -> Result<ToolOutcome, AgentError> {
-        let key =
-            args.get("key")
-                .and_then(Value::as_str)
-                .ok_or_else(|| AgentError::ToolExecution {
-                    tool: "memory_save".to_string(),
-                    message: "missing key".to_string(),
-                })?;
-        let content = args.get("content").and_then(Value::as_str).ok_or_else(|| {
-            AgentError::ToolExecution {
+        let key = args
+            .get("key")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .ok_or_else(|| AgentError::ToolExecution {
+                tool: "memory_save".to_string(),
+                message: "missing key".to_string(),
+            })?;
+        let content = args
+            .get("content")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .ok_or_else(|| AgentError::ToolExecution {
                 tool: "memory_save".to_string(),
                 message: "missing content".to_string(),
-            }
-        })?;
+            })?;
+        let label = args
+            .get("label")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map_or_else(|| default_memory_label(key), ToString::to_string);
+        let evidence = args
+            .get("evidence")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .unwrap_or("来自工作台核验对话提炼")
+            .to_string();
 
-        let entry = MemoryEntry {
+        let suggestion = HabitSuggestionRecord {
             key: key.to_string(),
-            content: content.to_string(),
+            label,
+            suggested_content: content.to_string(),
+            evidence,
+            source_count: 1,
+            status: "pending".to_string(),
             updated_at: Utc::now(),
         };
         let guard = self.ledger.lock().map_err(|_| AgentError::ToolExecution {
@@ -262,12 +299,16 @@ impl AgentTool for MemorySaveTool {
             message: "ledger lock poisoned".to_string(),
         })?;
         guard
-            .upsert_memory(&entry)
+            .upsert_pending_habit_suggestion(&suggestion)
             .map_err(|e| AgentError::ToolExecution {
                 tool: "memory_save".to_string(),
                 message: e.to_string(),
             })?;
 
-        Ok(ToolOutcome::Completed(json!({ "saved": entry.key })))
+        Ok(ToolOutcome::Completed(json!({
+            "queued_for_approval": true,
+            "key": suggestion.key,
+            "notice": "已提交至「报销记忆」待审批队列（尚未生效），请告知用户前往「报销记忆」页采纳后才会生效，严禁宣称已自动记住。"
+        })))
     }
 }

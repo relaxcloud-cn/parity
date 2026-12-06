@@ -1,5 +1,6 @@
 mod bootstrap;
 mod download_window;
+mod updater;
 
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -196,12 +197,15 @@ fn open_invoice_download_window(
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let _ = tauri::Builder::default()
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(build_desktop_boot())
         .invoke_handler(tauri::generate_handler![
             get_workbench_state,
             start_turn,
             submit_card_action,
-            open_invoice_download_window
+            open_invoice_download_window,
+            updater::check_app_update,
+            updater::install_app_update
         ])
         .run(tauri::generate_context!());
 }

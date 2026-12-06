@@ -210,6 +210,35 @@ impl Ledger {
         Ok(())
     }
 
+    /// 写入或更新单条待审批（pending）报销记忆建议（不清除其他已有待审批建议）
+    pub fn upsert_pending_habit_suggestion(
+        &self,
+        item: &HabitSuggestionRecord,
+    ) -> Result<(), CoreError> {
+        let count_i64 = i64::try_from(item.source_count.max(1)).unwrap_or(1);
+        self.conn.execute(
+            "INSERT INTO habit_suggestions
+             (key, label, suggested_content, evidence, source_count, status, updated_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, 'pending', ?6)
+             ON CONFLICT(key) DO UPDATE SET
+                label = excluded.label,
+                suggested_content = excluded.suggested_content,
+                evidence = excluded.evidence,
+                source_count = excluded.source_count,
+                status = 'pending',
+                updated_at = excluded.updated_at",
+            params![
+                item.key,
+                item.label,
+                item.suggested_content,
+                item.evidence,
+                count_i64,
+                item.updated_at.to_rfc3339()
+            ],
+        )?;
+        Ok(())
+    }
+
     pub fn list_pending_habit_suggestions(&self) -> Result<Vec<HabitSuggestionRecord>, CoreError> {
         let mut stmt = self.conn.prepare(
             "SELECT key, label, suggested_content, evidence, source_count, status, updated_at
