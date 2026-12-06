@@ -1,4 +1,4 @@
-import { AlertTriangle, CheckCircle2, ShieldCheck } from "lucide-react";
+import { CheckCircle2, ShieldCheck } from "lucide-react";
 import { useMemo, useState } from "react";
 import { type ApprovalPreviewField, submitFeishuApproval } from "../lib/approvalApi";
 import { type AgUiApprovalPacket, parseApprovalPackets } from "../lib/approvalPacketParser";
@@ -6,6 +6,7 @@ import { useWorkbenchStore } from "../lib/useWorkbenchStore";
 import type { AgUiCard, CardAction } from "../types/agui";
 import { ApprovalFieldPreview } from "./ApprovalFieldPreview";
 import { PacketAttachmentsBar, PacketSubmitBar } from "./ApprovalPacketAttachments";
+import { FeishuErrorActionCard } from "./FeishuErrorActionCard";
 import { GlareHover } from "./ui/GlareHover";
 import { Stack } from "./ui/Stack";
 
@@ -27,6 +28,7 @@ interface Props {
 export function ApprovalPacketsDeck({ card, packets, onAction }: Props) {
   const hydrateFromBackend = useWorkbenchStore((s) => s.hydrateFromBackend);
   const invoices = useWorkbenchStore((s) => s.invoices);
+  const setActiveNav = useWorkbenchStore((s) => s.setActiveNav);
   const [activeIdx, setActiveIdx] = useState(0);
   const [fieldEdits, setFieldEdits] = useState<Record<string, ApprovalPreviewField[]>>({});
   const [submittedMap, setSubmittedMap] = useState<Record<string, string>>({});
@@ -283,10 +285,12 @@ export function ApprovalPacketsDeck({ card, packets, onAction }: Props) {
 
         <div className="min-w-0 space-y-3.5 p-4">
           {error && (
-            <div className="flex items-start gap-2 rounded-lg border border-[var(--color-border-red)] bg-[var(--color-error-muted)] px-3 py-2 text-[11.5px] text-[var(--color-on-error-muted)]">
-              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-              <span>{error}</span>
-            </div>
+            <FeishuErrorActionCard
+              error={error}
+              retrying={submittingKey !== null}
+              {...(active && !activeCode ? { onRetry: () => void handleSubmitPacket(active) } : {})}
+              onOpenSettings={() => setActiveNav("settings")}
+            />
           )}
 
           {active && activeCode ? (

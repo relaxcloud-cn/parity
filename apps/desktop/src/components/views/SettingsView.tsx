@@ -1,133 +1,25 @@
-import {
-  AlertCircle,
-  ArrowRight,
-  Building2,
-  CheckCircle2,
-  Cpu,
-  Mail,
-  Palette,
-  SlidersHorizontal,
-  Sparkles,
-} from "lucide-react";
+import { AlertCircle, ArrowRight, CheckCircle2, Sparkles } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { SettingsApiError, fetchSettings } from "../../lib/settingsApi";
 import { getThemePreset, useThemeStore } from "../../lib/theme";
 import { useWorkbenchStore } from "../../lib/useWorkbenchStore";
-import {
-  type AppConfigSummary,
-  DEFAULT_WORKFLOW_PREFERENCES,
-  type DesktopStatus,
-} from "../../types/agui";
+import { DEFAULT_WORKFLOW_PREFERENCES, type DesktopStatus } from "../../types/agui";
 import type { SettingsPayload } from "../../types/settings";
+import { AppUpdateSettingsCard } from "../settings/AppUpdateSettingsCard";
 import { FeishuSettingsCard } from "../settings/FeishuSettingsCard";
 import { LlmSettingsCard } from "../settings/LlmSettingsCard";
 import { MailAccountsSettingsCard } from "../settings/MailAccountsSettingsCard";
 import { ProfileSettingsCard } from "../settings/ProfileSettingsCard";
 import { ThemeSettingsCard } from "../settings/ThemeSettingsCard";
 import { WorkflowPreferencesCard } from "../settings/WorkflowPreferencesCard";
-
-const EMPTY_SETTINGS: SettingsPayload = {
-  status: {
-    hasLlm: false,
-    hasFeishuMail: false,
-    hasFeishuApproval: false,
-    dbPath: "",
-  },
-  feishu: {
-    appId: "",
-    hasAppSecret: false,
-    appSecretMasked: "",
-    approvalCode: "",
-    userOpenId: "",
-    tokenExpiresAt: null,
-  },
-  mailAccounts: [],
-  llm: {
-    apiBase: "",
-    model: "",
-    hasApiKey: false,
-    apiKeyMasked: "",
-  },
-  profile: { name: "", department: "", title: "" },
-  company: { buyerName: "", buyerTaxId: "" },
-  allowedDownloadDomains: [],
-  defaultAllowedDownloadDomains: [],
-  workflow: DEFAULT_WORKFLOW_PREFERENCES,
-};
-
-type ConnectionIssue = "none" | "outdated" | "offline";
-type SettingsTab = "connections" | "workflow" | "engine" | "profile" | "appearance";
-
-function buildSettingsNavItems(
-  activeStatus: DesktopStatus | null,
-  settings: SettingsPayload,
-  themeName: string,
-): { key: SettingsTab; label: string; sub: string; ready: boolean; icon: typeof Mail }[] {
-  const profileReady = Boolean(
-    settings.profile.name.trim() && settings.profile.name.trim() !== "张三",
-  );
-  const connSub = !activeStatus?.hasFeishuMail
-    ? "未连接"
-    : activeStatus.hasFeishuApproval
-      ? "飞书邮箱与审批已就绪"
-      : "飞书邮箱已连接";
-  return [
-    {
-      key: "connections",
-      label: "飞书与收票邮箱",
-      sub: connSub,
-      ready: Boolean(activeStatus?.hasFeishuMail),
-      icon: Mail,
-    },
-    {
-      key: "workflow",
-      label: "报销流程偏好",
-      sub: (settings.workflow?.useFeishuApproval ?? true) ? "飞书审批" : "本地归档",
-      ready: true,
-      icon: SlidersHorizontal,
-    },
-    {
-      key: "engine",
-      label: "大模型配置",
-      sub: activeStatus?.hasLlm ? settings.llm.model || "已连接" : "待配置模型",
-      ready: Boolean(activeStatus?.hasLlm),
-      icon: Cpu,
-    },
-    {
-      key: "profile",
-      label: "个人与开票抬头",
-      sub: profileReady ? settings.profile.name : "待完善档案",
-      ready: profileReady,
-      icon: Building2,
-    },
-    {
-      key: "appearance",
-      label: "外观主题",
-      sub: themeName,
-      ready: true,
-      icon: Palette,
-    },
-  ];
-}
-
-function normalizeSettings(payload: SettingsPayload): SettingsPayload {
-  return {
-    ...payload,
-    workflow: { ...DEFAULT_WORKFLOW_PREFERENCES, ...payload.workflow },
-  };
-}
-
-function toAppConfigSummary(payload: SettingsPayload): AppConfigSummary {
-  return {
-    profile: { ...payload.profile },
-    company: {
-      buyer_name: payload.company.buyerName,
-      buyer_tax_id: payload.company.buyerTaxId,
-    },
-    allowed_download_domains: [...payload.allowedDownloadDomains],
-    workflow: { ...DEFAULT_WORKFLOW_PREFERENCES, ...payload.workflow },
-  };
-}
+import {
+  type ConnectionIssue,
+  EMPTY_SETTINGS,
+  type SettingsTab,
+  buildSettingsNavItems,
+  normalizeSettings,
+  toAppConfigSummary,
+} from "../settings/settingsViewConfig";
 
 let cachedSettings: SettingsPayload | null = null;
 
@@ -385,6 +277,8 @@ export function SettingsView() {
         {activeTab === "appearance" && (
           <ThemeSettingsCard onChanged={(msg) => showNotice("success", msg)} />
         )}
+
+        {activeTab === "updates" && <AppUpdateSettingsCard onNotice={showNotice} />}
       </div>
     </div>
   );

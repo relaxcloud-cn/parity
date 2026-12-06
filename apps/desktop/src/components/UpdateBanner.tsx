@@ -10,6 +10,7 @@ import {
   type AppUpdateInfo,
   type UpdateProgress,
   checkForAppUpdate,
+  getAutoCheckUpdateEnabled,
   installAppUpdate,
 } from "../lib/updaterApi";
 
@@ -21,6 +22,7 @@ export function UpdateBanner() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!getAutoCheckUpdateEnabled()) return;
     let cancelled = false;
     const timer = window.setTimeout(() => {
       void checkForAppUpdate()

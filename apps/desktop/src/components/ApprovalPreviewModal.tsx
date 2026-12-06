@@ -1,4 +1,4 @@
-import { AlertTriangle, CheckCircle2, Loader2, Settings, ShieldCheck, X } from "lucide-react";
+import { CheckCircle2, Loader2, Settings, ShieldCheck, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import {
@@ -14,6 +14,7 @@ import {
   buildApprovalPackets,
 } from "./ApprovalBatchSelector";
 import { ApprovalFieldPreview } from "./ApprovalFieldPreview";
+import { FeishuErrorActionCard } from "./FeishuErrorActionCard";
 
 interface Props {
   open: boolean;
@@ -275,9 +276,8 @@ function ApprovalPreviewBody({
       )}
 
       {error && (
-        <div className="mb-3 flex items-start gap-2 rounded-xl border border-error bg-error-muted px-3.5 py-2.5 text-[12px] text-error">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-          <span>{error}</span>
+        <div className="mb-3">
+          <FeishuErrorActionCard error={error} onOpenSettings={onOpenSettings} />
         </div>
       )}
 

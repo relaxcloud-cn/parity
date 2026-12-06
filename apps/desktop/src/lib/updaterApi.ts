@@ -3,7 +3,27 @@ import { isTauriRuntime } from "./agentBridge";
 
 const GITHUB_RELEASES_API = "https://api.github.com/repos/relaxcloud-cn/parity/releases/latest";
 const GITHUB_RELEASES_URL = "https://github.com/relaxcloud-cn/parity/releases/latest";
-const CURRENT_WEB_VERSION = "0.1.0";
+export const APP_VERSION = "0.1.0";
+const AUTO_UPDATE_STORAGE_KEY = "parity_auto_check_update";
+
+export function getAutoCheckUpdateEnabled(): boolean {
+  try {
+    const raw = window.localStorage.getItem(AUTO_UPDATE_STORAGE_KEY);
+    if (raw === "false") return false;
+    if (raw === "true") return true;
+  } catch {
+    // ignore storage errors
+  }
+  return true;
+}
+
+export function setAutoCheckUpdateEnabled(enabled: boolean): void {
+  try {
+    window.localStorage.setItem(AUTO_UPDATE_STORAGE_KEY, enabled ? "true" : "false");
+  } catch {
+    // ignore storage errors
+  }
+}
 
 export interface AppUpdateInfo {
   currentVersion: string;
@@ -64,7 +84,7 @@ export async function checkForAppUpdate(): Promise<AppUpdateInfo> {
     headers: { Accept: "application/vnd.github+json" },
   });
   if (!resp.ok) {
-    return { currentVersion: CURRENT_WEB_VERSION, available: false, canAutoInstall: false };
+    return { currentVersion: APP_VERSION, available: false, canAutoInstall: false };
   }
   const data = (await resp.json()) as {
     tag_name?: string;
@@ -73,9 +93,9 @@ export async function checkForAppUpdate(): Promise<AppUpdateInfo> {
     html_url?: string;
   };
   const remoteVer = (data.tag_name ?? "").replace(/^v/i, "");
-  const available = Boolean(remoteVer) && compareSemver(remoteVer, CURRENT_WEB_VERSION) > 0;
+  const available = Boolean(remoteVer) && compareSemver(remoteVer, APP_VERSION) > 0;
   return {
-    currentVersion: CURRENT_WEB_VERSION,
+    currentVersion: APP_VERSION,
     available,
     ...(remoteVer ? { version: remoteVer } : {}),
     ...(data.body ? { notes: data.body } : {}),
