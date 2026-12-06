@@ -100,3 +100,15 @@ export const RULE_CATEGORIES: RuleCategory[] = [
 export const ALL_RULE_LABELS: Record<string, string> = Object.fromEntries(
   RULE_CATEGORIES.flatMap((c) => c.items.map((item) => [item.key, item.label])),
 );
+
+export function labelForHabitKey(key: string): string {
+  const exact = ALL_RULE_LABELS[key];
+  if (exact) return exact;
+  const k = key.toLowerCase();
+  if (k.startsWith("travel_") || k.includes("trip")) return "出差与项目习惯";
+  if (k.startsWith("client_") || k.includes("visit")) return "客户拜访习惯";
+  if (k.includes("overtime") || k.includes("taxi")) return "加班打车习惯";
+  if (k.includes("dining") || k.includes("entertain")) return "餐饮与招待习惯";
+  if (k.includes("commute") || k.includes("metro")) return "市内交通习惯";
+  return "个人报销习惯";
+}

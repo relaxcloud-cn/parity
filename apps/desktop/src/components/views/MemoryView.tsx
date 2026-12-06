@@ -1,6 +1,6 @@
 import { Check, Pencil, Plus, RefreshCw, Sparkles, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { ALL_RULE_LABELS } from "../../lib/ruleTemplates";
+import { labelForHabitKey } from "../../lib/ruleTemplates";
 import { useWorkbenchStore } from "../../lib/useWorkbenchStore";
 import { HabitCoachChat, type HabitSuggestionItem } from "./HabitCoachChat";
 
@@ -238,7 +238,7 @@ export function MemoryView() {
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2 text-[11.5px] text-[#86868b]">
                         <span className="font-medium text-[#424245]">
-                          {ALL_RULE_LABELS[item.key] ?? "个人习惯"}
+                          {labelForHabitKey(item.key)}
                         </span>
                         <span>·</span>
                         <span className="apple-num">{item.updated_at.slice(0, 10)}</span>

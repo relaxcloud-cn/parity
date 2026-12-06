@@ -4,11 +4,11 @@ import type { AgUiCard, CardAction } from "../../types/agui";
 import { type DatePreset, KickoffDateSection, KickoffSourceSection } from "./BatchKickoffFields";
 
 const FOCUS_OPTIONS = [
-  { id: "all", label: "全部混合" },
-  { id: "travel", label: "差旅报销" },
-  { id: "daily", label: "日常打车" },
-  { id: "entertainment", label: "业务招待" },
-  { id: "foreign", label: "海外收据" },
+  { id: "all", label: "全部自动分单" },
+  { id: "travel", label: "出差差旅" },
+  { id: "daily", label: "加班打车 / 市内交通" },
+  { id: "entertainment", label: "客户招待" },
+  { id: "foreign", label: "海外订阅 / 境外收据" },
 ] as const;
 
 const str = (p: Record<string, unknown>, k: string, fb = "") =>
@@ -118,7 +118,7 @@ export function BatchKickoffCard({
             <input
               value={projectName}
               onChange={(e) => setProjectName(e.target.value)}
-              placeholder="如：华东交付项目（留空按规则自动归类）"
+              placeholder="如：华东交付项目（留空按报销习惯自动归类）"
               className="w-full rounded-xl border border-black/[0.09] bg-white px-2.5 py-1.5 text-[11.5px] text-[#1d1d1f] outline-none focus:border-[#0071e3]"
             />
             {projectHints.length > 0 && (

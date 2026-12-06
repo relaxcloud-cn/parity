@@ -376,11 +376,11 @@ pub fn build_kickoff_action_prompt(action: &CardAction) -> Option<(String, Optio
         .trim();
 
     let focus_label = match focus {
-        "travel" => "仅差旅报销",
-        "daily" => "仅日常打车/费用",
-        "entertainment" => "仅业务招待",
-        "foreign" => "含海外收据",
-        _ => "全部费用类型",
+        "travel" => "出差差旅（高铁/机票/酒店/异地交通）",
+        "daily" => "加班打车 / 市内公务交通",
+        "entertainment" => "客户招待（商务餐费/招待）",
+        "foreign" => "海外订阅 / 境外收据（自动折算汇率）",
+        _ => "全部费用类型（按报销习惯自动分单）",
     };
 
     if source == "local" {
