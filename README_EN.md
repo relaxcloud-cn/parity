@@ -71,7 +71,7 @@ flowchart LR
 ### 1. Clone and Configure Local Templates
 
 ```bash
-git clone https://github.com/<your-org>/parity.git
+git clone https://github.com/relaxcloud-cn/parity.git
 cd parity
 
 cp .env.example .env

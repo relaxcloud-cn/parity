@@ -71,7 +71,7 @@ flowchart LR
 ### 1. 克隆并准备本地脱敏配置
 
 ```bash
-git clone https://github.com/<your-org>/parity.git
+git clone https://github.com/relaxcloud-cn/parity.git
 cd parity
 
 cp .env.example .env
