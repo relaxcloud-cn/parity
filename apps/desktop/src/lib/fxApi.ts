@@ -1,6 +1,7 @@
 import type { CardAction } from "../types/agui";
 
 export interface FxApiResp {
+  currency?: string;
   rate: string;
   rateDate: string;
   source: string;

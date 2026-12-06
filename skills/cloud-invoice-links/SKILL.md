@@ -1,6 +1,6 @@
 ---
 name: cloud-invoice-links
-description: "处理无附件的云端发票短链邮件（诺诺网/百望云等）：白名单安全抓取与 SPA 着陆页降级指引。"
+description: "Use when an email contains no PDF/OFD attachment and instead provides a whitelisted cloud invoice link (Nuonuo, Baiwang, etc.) requiring fetch_url and SPA fallback guidance. Do not use when local files or direct attachments are already available."
 ---
 
 # Cloud Invoice Links Handling

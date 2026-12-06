@@ -20,6 +20,7 @@ export const TOOL_LABELS: Record<string, string> = {
   config_get: "读取报销档案配置",
   config_update: "保存报销档案配置",
   load_skill: "按需加载专业核验剧本",
+  run_skill_script: "运行确定性核验脚本",
   show_card: "生成核验确认项",
 };
 
@@ -66,7 +67,17 @@ function summarizeFetchUrl(args: Record<string, unknown>): string | undefined {
 const ARG_SUMMARIZERS: Record<string, (args: Record<string, unknown>) => string | undefined> = {
   load_skill: (args) => {
     const name = strArg(args, "name");
-    return name ? (SKILL_LABELS[name] ?? name) : undefined;
+    const refDoc = strArg(args, "reference");
+    const label = name ? (SKILL_LABELS[name] ?? name) : "";
+    if (label && refDoc) return `${label} · ${fileBasename(refDoc)}`;
+    return label || undefined;
+  },
+  run_skill_script: (args) => {
+    const skill = strArg(args, "skill");
+    const script = strArg(args, "script");
+    const label = skill ? (SKILL_LABELS[skill] ?? skill) : "";
+    const parts = [label, script ? fileBasename(script) : ""].filter(Boolean);
+    return parts.length > 0 ? parts.join(" · ") : undefined;
   },
   mail_search: summarizeMailSearch,
   inspect_file: (args) => {

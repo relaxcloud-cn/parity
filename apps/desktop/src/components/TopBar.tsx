@@ -4,6 +4,7 @@ import { isTauriRuntime } from "../lib/agentBridge";
 import { UPLOAD_ACCEPT, uploadLocalFiles } from "../lib/uploadApi";
 import { useWorkbenchStore } from "../lib/useWorkbenchStore";
 import type { NavSection } from "../types/agui";
+import { FxRatePopover } from "./FxRatePopover";
 
 const SECTION_TITLE: Record<NavSection, string> = {
   workbench: "报销工作台",
@@ -79,6 +80,7 @@ export function TopBar() {
       </div>
 
       <div className="flex items-center gap-2">
+        <FxRatePopover />
         <button
           type="button"
           onClick={() => setActiveNav("settings")}

@@ -1,24 +1,12 @@
 ---
 name: ride-hailing-pairing
-description: "处理滴滴/高德等网约车发票：发票与行程单双证配对、结合公司/居住地锚点与加班时段识别加班打车与差旅打车、筛查疑似普通通勤或私人行程并反哺归类规则。"
+description: "Use when handling ride-hailing invoices and itineraries (Didi, Amap/Gaode, T3, Caocao) that require invoice-to-itinerary pairing or route extraction. Do not use for rail tickets, hotel bills, or foreign receipts."
 ---
 
-# 网约车发票与加班/差旅行程核验剧本（Ride-Hailing Pairing）
+# Ride-Hailing Pairing
 
-## 1. 双证强制配对
-- 同一封邮件或同日同金额的「电子发票 PDF」与「行程单 PDF」必须绑定为同一笔费用（写入 `taxi_meta.itinerary_pdf_path`），贴票单计 2 张附件。
-- 若仅有发票缺行程单，明确标出待补行程单，不要强行按完整可报销入账。
-
-## 2. 结合 `<memory>` 地点锚点与加班时段精准归类
-解析行程单中的每条行程（时间、城市、起点、终点）时，优先对照 `<memory>` 中已保存的个人规则：
-- **`home_city`（常驻办公城市）**：
-  - 行程城市 ≠ 常驻城市，或起终点包含 `机场 / 高铁站 / 火车站` → 优先归为 **差旅报销（travel）**，并按 `project_city_map` 自动关联对应项目。
-- **`office_location`（公司办公地关键词）+ `home_location`（居住地周边关键词）+ `overtime_taxi_window`（加班打车时段）**：
-  - `公司办公地 → 居住地周边` 且上车时间命中加班时段（如工作日 20:00 后、或周末/节假日全天）→ 高置信度判为 **加班打车（日常报销 `daily`）**。
-  - `居住地周边 → 公司办公地` 且为工作日早高峰，或起终点均与办公地/客户地/交通枢纽无关 → 标记为 **疑似普通通勤或私人行程**，提醒用户核对确认，绝不盲目混入报销单。
-
-## 3. 用途明细规范
-- 报销摘要必须从行程单提炼清晰的「起终点 + 行程笔数 + 日期区间」（例如 `加班打车 5 笔（办公园区 → 居住地，10-19 至 11-04）`），不可只写笼统的「打车费」。
-
-## 4. 反向沉淀归类规则（主动学习）
-- 若 `<memory>` 尚未配置 `office_location` 或 `home_location`，而你在行程单中观察到高频晚间往返起终点，核验汇报时顺口询问用户是否将其记为公司办公地与居住地；一旦用户确认，立即调用 `memory_save` 沉淀规则。
+## 执行步骤
+1. **强制配对**：同一封邮件或同日同金额的「电子发票 PDF」与「行程单 PDF」必须绑定为同一笔费用，`taxi_meta.itinerary_pdf_path` 写入对应行程单路径。
+2. **写明详细行程**：日常/差旅报销明细必须从行程单提取「起点 → 终点」（合并多笔时写明笔数、日期区间与代表起终点），不可只写「打车费」。
+3. **缺行程单处理**：若仅有发票无行程单，主动提醒用户补传或按需检索对应行程单。
+4. **多平台与合并开票细则**：遇到高德聚合拆票、T3/曹操行程单或多笔合并开票时，调用 `load_skill(name="ride-hailing-pairing", reference="platforms.md")` 读取 `references/platforms.md`。

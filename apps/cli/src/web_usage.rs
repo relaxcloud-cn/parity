@@ -83,6 +83,8 @@ fn phase_for_tool(tool_name: &str) -> String {
         "render_print_packet" => "生成报销贴票单",
         "approval_submit" => "组装报销审批单",
         "memory_save" | "config_update" => "更新报销配置与规则",
+        "load_skill" => "加载专业核验剧本",
+        "run_skill_script" => "运行确定性核验脚本",
         "show_card" => "等待人工确认卡片",
         _ => "执行核验步骤",
     }

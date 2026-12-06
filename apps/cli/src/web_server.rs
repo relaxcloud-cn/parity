@@ -34,6 +34,7 @@ use crate::web_hub::{RunHub, get_session_stream};
 use crate::web_invoices::{delete_memory_entry, post_invoice_update, post_memory_upsert};
 use crate::web_kickoff::build_batch_kickoff;
 use crate::web_print::post_invoice_print_pages;
+use crate::web_rules::get_memory_suggestions;
 use crate::web_session::{
     ArtifactFileDto, InvoiceRowDto, default_batch_title, list_print_artifacts, persist_session,
     resolve_artifact_path, seed_onboarding_timeline, snapshot_memories,
@@ -471,6 +472,7 @@ pub async fn run_web_server(
         .route("/api/fx/convert", post(post_fx_convert))
         .route("/api/invoices/print-pages", post(post_invoice_print_pages))
         .route("/api/memories", post(post_memory_upsert))
+        .route("/api/memories/suggestions", get(get_memory_suggestions))
         .route("/api/memories/{key}", delete(delete_memory_entry))
         .route(
             "/api/uploads",

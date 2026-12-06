@@ -24,7 +24,7 @@ use fx_tools::FxConvertTool;
 use ingest_tools::{FetchUrlTool, LedgerUpsertTool};
 use ledger_tools::{DedupCheckTool, LedgerQueryTool, MemorySaveTool};
 use mail_tools::{MailReadTool, MailSearchTool};
-use skill_tools::LoadSkillTool;
+use skill_tools::{LoadSkillTool, RunSkillScriptTool};
 
 /// 注册全套内置 Agent-Native 原子工具（按已启用的外部连接器按需挂载）
 pub fn register_builtin_tools(
@@ -56,6 +56,7 @@ pub fn register_builtin_tools(
     )));
     registry.register(Arc::new(ShowCardTool));
     registry.register(Arc::new(LoadSkillTool::new(PathBuf::from("skills"))));
+    registry.register(Arc::new(RunSkillScriptTool::new(PathBuf::from("skills"))));
     registry.register(Arc::new(ReadArtifactTool::new(Arc::new(
         ArtifactStore::new("data/artifacts"),
     ))));

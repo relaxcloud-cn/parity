@@ -1,6 +1,6 @@
 ---
 name: reconcile-and-pack
-description: "端到端整理指定时间段的发票：自由检索邮箱、解析校验、历史审批查重、卡片确认、生成贴票单与打印包。"
+description: "Use only when the user explicitly requests end-to-end period reconciliation, email syncing, batch deduplication, and print packet generation. Do not use for single-file inspection, local Q&A, or isolated edits."
 ---
 
 # Reconcile and Pack

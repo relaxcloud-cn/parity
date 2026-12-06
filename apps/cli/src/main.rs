@@ -6,6 +6,7 @@ mod web_hub;
 mod web_invoices;
 mod web_kickoff;
 mod web_print;
+mod web_rules;
 mod web_server;
 mod web_session;
 mod web_stream;

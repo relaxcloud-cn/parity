@@ -1,6 +1,6 @@
 ---
 name: railway-12306
-description: "处理铁路 12306 电子客票：OFD 优先解析、180 天补开票防重与往返出差时间推理。"
+description: "Use when parsing or deduplicating 12306 railway e-tickets (OFD/PDF), checking 180-day reissued tickets, or inferring business trip windows from round-trip train dates. Do not use for flights or ride-hailing."
 ---
 
 # Railway 12306 Handling
