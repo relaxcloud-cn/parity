@@ -293,7 +293,7 @@ pub async fn get_feishu_approval_templates(State(state): State<ServerState>) -> 
     let user_token = std::fs::read_to_string(&state.feishu_token_path)
         .ok()
         .and_then(|raw| serde_json::from_str(&raw).ok());
-    let auth = FeishuAuth::new(creds, user_token);
+    let auth = FeishuAuth::new(creds, user_token).with_token_path(&state.feishu_token_path);
 
     let open_id = match existing_open_id {
         Some(id) if !id.trim().is_empty() => id,

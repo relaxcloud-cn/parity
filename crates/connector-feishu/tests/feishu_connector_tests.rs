@@ -241,3 +241,52 @@ fn build_auto_form_json_maps_feishu_widgets_with_exact_cents_and_attachments() {
     assert_eq!(arr[2]["id"], "widget_file");
     assert_eq!(arr[2]["value"][0], "FILE_CODE_001");
 }
+
+#[tokio::test]
+async fn feishu_auth_persists_rotated_token_and_serializes_concurrent_refreshes() {
+    let hits = Arc::new(AtomicUsize::new(0));
+    let base_url = spawn_mock_feishu_server(Arc::clone(&hits)).await;
+    let tok_path = std::env::temp_dir().join(format!("feishu_tok_{}.json", uuid::Uuid::new_v4()));
+
+    let mut creds = FeishuCredentials::new("demo_app_id", "demo_secret");
+    creds.base_url = base_url;
+
+    let expired = OAuthToken {
+        access_token: "old_tok".to_string(),
+        refresh_token: "old_ref".to_string(),
+        expires_at: fixed_ts() - Duration::hours(1),
+    };
+    let auth = Arc::new(FeishuAuth::new(creds.clone(), Some(expired)).with_token_path(&tok_path));
+
+    // 4 路并发同时触发过期刷新：refresh_lock 保证只打一次 OAuth 接口，不消耗掉单次 refresh_token
+    let (r1, r2, r3, r4) = tokio::join!(
+        auth.valid_access_token(fixed_ts()),
+        auth.valid_access_token(fixed_ts()),
+        auth.valid_access_token(fixed_ts()),
+        auth.valid_access_token(fixed_ts()),
+    );
+    assert_eq!(r1.unwrap(), "fresh_tok_123");
+    assert_eq!(r2.unwrap(), "fresh_tok_123");
+    assert_eq!(r3.unwrap(), "fresh_tok_123");
+    assert_eq!(r4.unwrap(), "fresh_tok_123");
+    assert_eq!(
+        hits.load(Ordering::SeqCst),
+        1,
+        "concurrent refresh must only invoke OAuth endpoint once"
+    );
+
+    // 模拟进程重启：从磁盘重新加载 token，验证新 access_token 与轮换后的 refresh_token 已落盘
+    let disk_raw = std::fs::read_to_string(&tok_path).unwrap();
+    let disk_tok: OAuthToken = serde_json::from_str(&disk_raw).unwrap();
+    assert_eq!(disk_tok.access_token, "fresh_tok_123");
+    assert_eq!(disk_tok.refresh_token, "fresh_ref_456");
+
+    let restarted = FeishuAuth::new(creds, Some(disk_tok)).with_token_path(&tok_path);
+    assert_eq!(
+        restarted.valid_access_token(fixed_ts()).await.unwrap(),
+        "fresh_tok_123"
+    );
+    assert_eq!(hits.load(Ordering::SeqCst), 1);
+
+    let _ = std::fs::remove_file(&tok_path);
+}

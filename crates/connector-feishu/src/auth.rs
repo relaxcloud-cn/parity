@@ -1,3 +1,4 @@
+use std::path::PathBuf;
 use std::sync::Mutex;
 
 use chrono::{DateTime, Duration, Utc};
@@ -58,6 +59,7 @@ struct OAuthTokenResponse {
     #[serde(default)]
     msg: String,
     error: Option<String>,
+    error_description: Option<String>,
     access_token: Option<String>,
     refresh_token: Option<String>,
     expires_in: Option<i64>,
@@ -90,6 +92,8 @@ pub struct FeishuAuth {
     creds: FeishuCredentials,
     http: Client,
     token: Mutex<Option<OAuthToken>>,
+    token_path: Option<PathBuf>,
+    refresh_lock: tokio::sync::Mutex<()>,
 }
 
 impl FeishuAuth {
@@ -98,7 +102,43 @@ impl FeishuAuth {
             creds,
             http: Client::new(),
             token: Mutex::new(initial_token),
+            token_path: None,
+            refresh_lock: tokio::sync::Mutex::new(()),
         }
+    }
+
+    /// 绑定本地 token 持久化路径：刷新轮换 `refresh_token` 后自动原子落盘，避免重启后旧 token 失效
+    #[must_use]
+    pub fn with_token_path(mut self, path: impl Into<PathBuf>) -> Self {
+        self.token_path = Some(path.into());
+        self
+    }
+
+    fn store_token(&self, tok: &OAuthToken) {
+        if let Ok(mut guard) = self.token.lock() {
+            *guard = Some(tok.clone());
+        }
+        if let Some(ref path) = self.token_path {
+            if let Some(parent) = path.parent()
+                && !parent.as_os_str().is_empty()
+            {
+                let _ = std::fs::create_dir_all(parent);
+            }
+            if let Ok(json) = serde_json::to_string_pretty(tok) {
+                let tmp = path.with_extension("json.tmp");
+                if std::fs::write(&tmp, &json).is_ok() {
+                    let _ = std::fs::rename(&tmp, path);
+                } else {
+                    let _ = std::fs::write(path, json);
+                }
+            }
+        }
+    }
+
+    fn read_disk_token(&self) -> Option<OAuthToken> {
+        let path = self.token_path.as_ref()?;
+        let raw = std::fs::read_to_string(path).ok()?;
+        serde_json::from_str(&raw).ok()
     }
 
     pub fn base_url(&self) -> &str {
@@ -146,10 +186,8 @@ impl FeishuAuth {
             .json()
             .await?;
 
-        let tok = parse_oauth_response(resp, now)?;
-        if let Ok(mut guard) = self.token.lock() {
-            *guard = Some(tok.clone());
-        }
+        let tok = parse_oauth_response(resp, now, None)?;
+        self.store_token(&tok);
         Ok(tok)
     }
 
@@ -216,26 +254,47 @@ impl FeishuAuth {
                 "oauth error: {other}"
             ))),
             None => {
-                let tok = parse_oauth_response(resp, now)?;
-                if let Ok(mut guard) = self.token.lock() {
-                    *guard = Some(tok.clone());
-                }
+                let tok = parse_oauth_response(resp, now, None)?;
+                self.store_token(&tok);
                 Ok(DevicePollOutcome::Authorized(tok))
             }
         }
     }
 
-    /// 获取可用 `user_access_token`；若距过期不足 60 秒则自动用 `refresh_token` 续期
+    /// 获取可用 `user_access_token`；若距过期不足 60 秒则串行加锁用 `refresh_token` 续期并自动落盘
     pub async fn valid_access_token(&self, now: DateTime<Utc>) -> Result<String, FeishuError> {
-        let current = self
+        let margin = now + Duration::seconds(60);
+        if let Some(current) = self.token.lock().ok().and_then(|g| g.clone())
+            && current.expires_at > margin
+        {
+            return Ok(current.access_token);
+        }
+
+        let _refresh_guard = self.refresh_lock.lock().await;
+        let mut current = self
             .token
             .lock()
             .ok()
             .and_then(|g| g.clone())
+            .or_else(|| self.read_disk_token())
             .ok_or(FeishuError::AuthRequired)?;
 
-        if current.expires_at > now + Duration::seconds(60) {
+        if current.expires_at > margin {
             return Ok(current.access_token);
+        }
+        if let Some(disk_tok) = self.read_disk_token()
+            && disk_tok.expires_at > current.expires_at
+        {
+            if let Ok(mut guard) = self.token.lock() {
+                *guard = Some(disk_tok.clone());
+            }
+            if disk_tok.expires_at > margin {
+                return Ok(disk_tok.access_token);
+            }
+            current = disk_tok;
+        }
+        if current.refresh_token.trim().is_empty() {
+            return Err(FeishuError::AuthRequired);
         }
 
         let url = format!("{}/open-apis/authen/v2/oauth/token", self.base_url());
@@ -253,11 +312,9 @@ impl FeishuAuth {
             .json()
             .await?;
 
-        let refreshed = parse_oauth_response(resp, now)?;
+        let refreshed = parse_oauth_response(resp, now, Some(&current.refresh_token))?;
         let access = refreshed.access_token.clone();
-        if let Ok(mut guard) = self.token.lock() {
-            *guard = Some(refreshed);
-        }
+        self.store_token(&refreshed);
         Ok(access)
     }
 
@@ -334,6 +391,7 @@ impl FeishuAuth {
 fn parse_oauth_response(
     resp: OAuthTokenResponse,
     now: DateTime<Utc>,
+    fallback_refresh: Option<&str>,
 ) -> Result<OAuthToken, FeishuError> {
     if resp.code != 0 {
         return Err(FeishuError::Api {
@@ -341,10 +399,20 @@ fn parse_oauth_response(
             msg: resp.msg,
         });
     }
+    if let Some(err) = resp.error.filter(|s| !s.trim().is_empty()) {
+        let detail = resp.error_description.unwrap_or_default();
+        return Err(FeishuError::InvalidResponse(format!(
+            "oauth error {err}: {detail}"
+        )));
+    }
     let access_token = resp
         .access_token
         .ok_or_else(|| FeishuError::InvalidResponse("missing access_token".to_string()))?;
-    let refresh_token = resp.refresh_token.unwrap_or_default();
+    let refresh_token = resp
+        .refresh_token
+        .filter(|s| !s.trim().is_empty())
+        .or_else(|| fallback_refresh.map(str::to_string))
+        .unwrap_or_default();
     let expires_in = resp.expires_in.unwrap_or(7200);
     Ok(OAuthToken {
         access_token,

@@ -194,7 +194,7 @@ pub fn build_feishu_connectors(
         return (None, None);
     }
 
-    let auth = Arc::new(FeishuAuth::new(creds, token));
+    let auth = Arc::new(FeishuAuth::new(creds, token).with_token_path(token_path));
     let mail: Arc<dyn InvoiceSource> = Arc::new(
         FeishuMailSource::new(Arc::clone(&auth), cfg.allowed_download_domains.clone())
             .with_download_dir(std::path::PathBuf::from("data/attachments")),
