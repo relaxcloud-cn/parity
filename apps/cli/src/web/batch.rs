@@ -7,7 +7,7 @@ use axum::extract::State;
 use axum::http::StatusCode;
 use chrono::{DateTime, Utc};
 use invoice_agent::runtime::AgentSession;
-use invoice_agent::skills::{PromptCapabilities, build_progressive_system_prompt_with_caps};
+use invoice_agent::skills::PromptCapabilities;
 use invoice_core::db::Ledger;
 use invoice_core::dedup::reconcile_invoices;
 use invoice_core::model::{HistoricalApproval, Invoice, InvoiceCategory, InvoiceStatus};
@@ -341,14 +341,21 @@ pub async fn post_delete_session(
             let now = Utc::now();
             let title = default_batch_title();
             let memories = snapshot_memories(&state.ledger);
+            let cfg = state.current_cfg();
             let status = state.current_status();
             let caps = PromptCapabilities {
                 has_feishu_mail: status.has_mail_source,
                 has_feishu_approval: status.has_feishu_approval,
+                enable_substitute_invoices: cfg.workflow.enable_substitute_invoices,
+                need_paper_sheet: cfg.workflow.need_paper_sheet,
             };
             let session = AgentSession::new(
-                build_progressive_system_prompt_with_caps(&memories, &state.skill_catalog, caps),
-                60,
+                crate::agents::build_reimbursement_agent_prompt(
+                    &memories,
+                    &state.skill_catalog,
+                    caps,
+                ),
+                crate::agents::MAIN_AGENT_MAX_STEPS,
             );
             persist_session(&state.ledger, &title, now, &session, &[]);
             active.title = title;

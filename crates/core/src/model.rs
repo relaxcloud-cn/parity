@@ -1,5 +1,7 @@
 use chrono::{DateTime, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
+
+pub use crate::workflow_prefs::WorkflowPreferences;
 use uuid::Uuid;
 
 /// 报销大类，严格对应《报销贴票单据模板.xls》的三张表
@@ -278,6 +280,8 @@ pub struct AppConfig {
     pub company: CompanyConfig,
     #[serde(default = "default_allowed_download_domains")]
     pub allowed_download_domains: Vec<String>,
+    #[serde(default)]
+    pub workflow: WorkflowPreferences,
 }
 
 /// Agent 持久化记忆条目（从用户对话和卡片点击中学习报销习惯、项目映射与常用事由）

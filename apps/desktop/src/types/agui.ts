@@ -99,10 +99,29 @@ export interface DesktopStatus {
   visionSupport?: "supported" | "unsupported" | "auto";
 }
 
+export interface WorkflowPreferences {
+  useFeishuApproval: boolean;
+  needPaperSheet: boolean;
+  defaultPrintLayout: "2-up" | "1-up";
+  defaultPrintInterleaved: boolean;
+  defaultFxMode: "rate" | "actual";
+  enableSubstituteInvoices: boolean;
+}
+
+export const DEFAULT_WORKFLOW_PREFERENCES: WorkflowPreferences = {
+  useFeishuApproval: true,
+  needPaperSheet: true,
+  defaultPrintLayout: "2-up",
+  defaultPrintInterleaved: true,
+  defaultFxMode: "rate",
+  enableSubstituteInvoices: true,
+};
+
 export interface AppConfigSummary {
   profile: { name: string; department: string; title: string };
   company: { buyer_name: string; buyer_tax_id: string };
   allowed_download_domains?: string[];
+  workflow?: WorkflowPreferences;
 }
 
 export interface MemoryEntry {

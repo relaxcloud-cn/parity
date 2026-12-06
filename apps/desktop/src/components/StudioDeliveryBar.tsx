@@ -80,45 +80,53 @@ export function StudioDeliveryBar({
             ¥{fmtCents(totalCents)}
           </Text>
         </HStack>
-        <HStack gap={2}>
+        <HStack gap={2} vAlign="center">
           {hasFeishuApproval ? (
             <>
-              <Button
-                variant="primary"
-                size="sm"
-                width="100%"
-                icon={<Send size={14} />}
-                label="预览并提交飞书审批"
-                onClick={onOpenApprovalPreview}
-              />
-              <Button
-                variant="secondary"
-                size="sm"
-                isLoading={marking}
-                icon={<Check size={14} />}
-                label="标记已报"
-                tooltip="若已在外部系统提单，直接标记本批次已报销并写入全局防重台账"
-                onClick={() => void handleMarkSubmitted()}
-              />
+              <div className="min-w-0 flex-1">
+                <Button
+                  variant="primary"
+                  size="sm"
+                  width="100%"
+                  icon={<Send size={14} />}
+                  label="预览并提交飞书审批"
+                  onClick={onOpenApprovalPreview}
+                />
+              </div>
+              <div className="shrink-0">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  isLoading={marking}
+                  icon={<Check size={14} />}
+                  label="标记已报"
+                  tooltip="若已在外部系统提单，直接标记本批次已报销并写入全局防重台账"
+                  onClick={() => void handleMarkSubmitted()}
+                />
+              </div>
             </>
           ) : (
             <>
-              <Button
-                variant="primary"
-                size="sm"
-                width="100%"
-                isLoading={marking}
-                icon={<Check size={14} />}
-                label="标记本批次已报销"
-                onClick={() => void handleMarkSubmitted()}
-              />
-              <Button
-                variant="secondary"
-                size="sm"
-                icon={<Settings size={14} />}
-                label="配置飞书审批"
-                onClick={() => setActiveNav("settings")}
-              />
+              <div className="min-w-0 flex-1">
+                <Button
+                  variant="primary"
+                  size="sm"
+                  width="100%"
+                  isLoading={marking}
+                  icon={<Check size={14} />}
+                  label="标记本批次已报销"
+                  onClick={() => void handleMarkSubmitted()}
+                />
+              </div>
+              <div className="shrink-0">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  icon={<Settings size={14} />}
+                  label="配置飞书审批"
+                  onClick={() => setActiveNav("settings")}
+                />
+              </div>
             </>
           )}
         </HStack>

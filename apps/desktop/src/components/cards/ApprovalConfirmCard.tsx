@@ -5,6 +5,9 @@ import { Text } from "@astryxdesign/core/Text";
 import { ShieldCheck } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { AgUiCard, CardAction } from "../../types/agui";
+import { ApprovalPacketsDeck, parseApprovalPackets } from "../ApprovalPacketsDeck";
+import { ClickSpark } from "../ui/ClickSpark";
+import { CountUp } from "../ui/CountUp";
 
 interface NormalizedApprovalItem {
   id: string;
@@ -78,10 +81,15 @@ function resolveTotalYuan(payload: Record<string, unknown>): string {
 }
 
 export function ApprovalConfirmCard({ card, onAction }: Props) {
+  const packets = useMemo(() => parseApprovalPackets(card.payload), [card.payload]);
   const items = useMemo(() => normalizeItems(card.payload), [card.payload]);
   const totalYuan = useMemo(() => resolveTotalYuan(card.payload), [card.payload]);
   const [selectedIds, setSelectedIds] = useState<string[]>(() => items.map((i) => i.id));
   const [armed, setArmed] = useState(false);
+
+  if (packets.length > 0) {
+    return <ApprovalPacketsDeck card={card} packets={packets} onAction={onAction} />;
+  }
 
   const toggle = (id: string) => {
     setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
@@ -89,7 +97,7 @@ export function ApprovalConfirmCard({ card, onAction }: Props) {
   };
 
   return (
-    <Card padding={4}>
+    <Card padding={4} elevation="low">
       <VStack gap={3}>
         <HStack justify="between" align="center">
           <HStack align="center" gap={1.5}>
@@ -99,7 +107,7 @@ export function ApprovalConfirmCard({ card, onAction }: Props) {
             </Text>
           </HStack>
           <Text size="sm" weight="semibold" hasTabularNumbers>
-            ¥{totalYuan}
+            <CountUp value={totalYuan} decimals={2} prefix="¥" />
           </Text>
         </HStack>
 
@@ -115,7 +123,7 @@ export function ApprovalConfirmCard({ card, onAction }: Props) {
                     type="checkbox"
                     checked={selectedIds.includes(item.id)}
                     onChange={() => toggle(item.id)}
-                    className="shrink-0"
+                    className="shrink-0 accent-[var(--color-accent)]"
                   />
                   <span className="truncate">{item.title}</span>
                 </span>
@@ -137,17 +145,19 @@ export function ApprovalConfirmCard({ card, onAction }: Props) {
               onClick={() => setArmed(true)}
             />
           ) : (
-            <Button
-              variant="destructive"
-              size="sm"
-              label="再次点击确认提交（提交后不可撤销）"
-              onClick={() =>
-                onAction(
-                  { card_id: card.card_id, action: "approve_submit", payload: { selectedIds } },
-                  `已确认提交 ${selectedIds.length} 笔审批`,
-                )
-              }
-            />
+            <ClickSpark>
+              <Button
+                variant="destructive"
+                size="sm"
+                label="再次点击确认提交（提交后不可撤销）"
+                onClick={() =>
+                  onAction(
+                    { card_id: card.card_id, action: "approve_submit", payload: { selectedIds } },
+                    `已确认提交 ${selectedIds.length} 笔审批`,
+                  )
+                }
+              />
+            </ClickSpark>
           )}
         </HStack>
       </VStack>

@@ -6,6 +6,8 @@ export interface ApprovalPreviewField {
   widgetType: string;
   value: unknown;
   editable: boolean;
+  options?: string[];
+  childOptions?: Record<string, string[]>;
 }
 
 export interface ApprovalPreviewAttachment {

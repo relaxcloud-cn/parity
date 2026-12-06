@@ -1,6 +1,5 @@
 import { Badge } from "@astryxdesign/core/Badge";
 import { Button } from "@astryxdesign/core/Button";
-import { Card } from "@astryxdesign/core/Card";
 import { HStack, VStack } from "@astryxdesign/core/Stack";
 import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
@@ -65,15 +64,15 @@ export function BatchesHomeView() {
       <OnboardingChecklistCard />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <Card padding={4} variant="blue" minHeight={168}>
+        <div className="group flex min-h-[168px] flex-col rounded-lg border border-dashed border-[var(--color-border-emphasized)] bg-card/65 p-4 transition-colors hover:border-accent hover:bg-card">
           {!creating ? (
             <button
               type="button"
               onClick={() => setCreating(true)}
               className="flex h-full min-h-[136px] w-full flex-col items-center justify-center gap-2.5 text-center"
             >
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent-bg text-on-accent">
-                <Plus className="h-5 w-5" />
+              <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-accent-muted text-accent transition-colors group-hover:bg-accent-bg group-hover:text-on-accent">
+                <Plus className="h-4 w-4" />
               </span>
               <VStack align="center" gap={0.5}>
                 <Text size="base" weight="semibold">
@@ -121,7 +120,7 @@ export function BatchesHomeView() {
               </HStack>
             </VStack>
           )}
-        </Card>
+        </div>
 
         {sessions.map((s) => (
           <BatchCard

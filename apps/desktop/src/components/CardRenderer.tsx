@@ -4,6 +4,7 @@ import { Card } from "@astryxdesign/core/Card";
 import { HStack, VStack } from "@astryxdesign/core/Stack";
 import { Text } from "@astryxdesign/core/Text";
 import { CheckCircle2, ChevronDown, ChevronRight, Eye } from "lucide-react";
+import { AnimatePresence } from "motion/react";
 import { useState } from "react";
 import { extractDuplicateItems } from "../lib/cardParsers";
 import type { AgUiCard, CardAction, CardState } from "../types/agui";
@@ -16,6 +17,7 @@ import { FxConfirmCard } from "./cards/FxConfirmCard";
 import { PrintPacketCard } from "./cards/PrintPacketCard";
 import { ProfileSetupCard } from "./cards/ProfileSetupCard";
 import { SubstituteMatchCard } from "./cards/SubstituteMatchCard";
+import { AnimatedContent } from "./ui/AnimatedContent";
 
 interface Props {
   card: AgUiCard;
@@ -105,17 +107,11 @@ function ResolvedCardBar({
   );
 }
 
-export function CardRenderer({ card, state, resolutionLabel, onAction, onInspectInvoice }: Props) {
-  if (state === "resolved" || state === "dismissed") {
-    return (
-      <ResolvedCardBar
-        card={card}
-        resolutionLabel={resolutionLabel}
-        onInspectInvoice={onInspectInvoice}
-      />
-    );
-  }
-
+function renderPendingCard(
+  card: AgUiCard,
+  onAction: (action: CardAction, label: string) => void,
+  onInspectInvoice: (id: string) => void,
+) {
   switch (card.card_type) {
     case "profile_setup":
       return <ProfileSetupCard card={card} onAction={onAction} />;
@@ -142,4 +138,28 @@ export function CardRenderer({ card, state, resolutionLabel, onAction, onInspect
     case "habit_change_proposal":
       return null;
   }
+}
+
+export function CardRenderer({ card, state, resolutionLabel, onAction, onInspectInvoice }: Props) {
+  const isResolved = state === "resolved" || state === "dismissed";
+  const pendingContent = isResolved ? null : renderPendingCard(card, onAction, onInspectInvoice);
+  if (!isResolved && !pendingContent) return null;
+
+  return (
+    <AnimatePresence mode="wait">
+      {isResolved ? (
+        <AnimatedContent key="resolved" distance={4} duration={0.18} scale={0.995}>
+          <ResolvedCardBar
+            card={card}
+            resolutionLabel={resolutionLabel}
+            onInspectInvoice={onInspectInvoice}
+          />
+        </AnimatedContent>
+      ) : (
+        <AnimatedContent key="pending" distance={10} duration={0.24} scale={0.985}>
+          {pendingContent}
+        </AnimatedContent>
+      )}
+    </AnimatePresence>
+  );
 }

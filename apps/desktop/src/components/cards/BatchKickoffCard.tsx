@@ -1,6 +1,7 @@
 import { Badge } from "@astryxdesign/core/Badge";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
+import { Divider } from "@astryxdesign/core/Divider";
 import { HStack, VStack } from "@astryxdesign/core/Stack";
 import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
@@ -69,7 +70,7 @@ export function BatchKickoffCard({
   };
 
   return (
-    <Card padding={4}>
+    <Card padding={4} elevation="low">
       <VStack gap={3}>
         <HStack justify="between" align="center" gap={2}>
           <HStack align="center" gap={1.5}>
@@ -140,13 +141,9 @@ export function BatchKickoffCard({
           </VStack>
         </div>
 
-        <HStack
-          justify="between"
-          align="center"
-          gap={2}
-          wrap="wrap"
-          className="border-t border-border pt-3"
-        >
+        <Divider />
+
+        <HStack justify="between" align="center" gap={2} wrap="wrap">
           <Button
             variant="ghost"
             size="sm"

@@ -81,3 +81,12 @@
 - **根因**: 缺乏硬性静态门禁。
 - **正确做法**: 库层统一返回 `Result` 与 `thiserror` 领域错误；超过软上限主动拆模块。
 - **自动化防线**: [L2] `Cargo.toml` 开启 `unwrap_used/expect_used/panic/too_many_lines = "deny"`（测试代码除外，见 `clippy.toml`）+ `scripts/check-size.sh` 硬上限门禁。
+
+### L-005: 严禁对数字错误码做裸子串匹配，且飞书 Mail v1 查询必须显式带 `folder_id`
+
+- **日期 / 领域**: 2026-12-07 | agent / connector-feishu
+- **关联 Commit**: `before: ad90f6b`
+- **症状**: 飞书邮箱检索反复弹出「飞书授权已失效（错误码 4039）」要求重复扫码，扫码成功后立刻再次弹出，陷入死循环。
+- **根因**: 一方面 `FeishuMailSource::search_messages` 在未传 `folder` 时未传 `folder_id`（飞书 Mail v1 强制要求 `folder_id` 或 `label_id`，否则报 `code 4039`）；另一方面 `is_feishu_auth_error` 对 `"403"` 做了裸 `.contains()` 匹配，导致 `4039` 被误判为 HTTP 403 授权失效。
+- **正确做法**: 数值错误码一律按数字边界精确匹配（前后不可紧跟 ASCII 数字）；飞书 Mail v1 未指定目录时默认传 `folder_id=INBOX`。
+- **自动化防线**: [L3] `crates/agent/src/tools/feishu_auth.rs::tests::numeric_error_codes_require_digit_boundaries` + `crates/connector-feishu/tests/feishu_connector_tests.rs`（mock 服务端对缺失 `folder_id`/`label_id` 返回 `code 4039`）。

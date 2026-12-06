@@ -32,7 +32,7 @@ export function SourcesActionBar() {
   };
 
   return (
-    <HStack gap={2} paddingInline={3} paddingBlock={2} vAlign="center">
+    <HStack gap={2} vAlign="center">
       <input
         ref={fileInputRef}
         type="file"

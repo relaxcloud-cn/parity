@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::path::Path;
 
 use invoice_connector_feishu::auth::OAuthToken;
-use invoice_core::model::{AppConfig, default_allowed_download_domains};
+use invoice_core::model::{AppConfig, WorkflowPreferences, default_allowed_download_domains};
 use serde::{Deserialize, Serialize};
 
 use crate::feishu_cli::{env_or_dotenv, upsert_dotenv};
@@ -70,6 +70,7 @@ pub struct SettingsPayload {
     pub company: CompanySettingsDto,
     pub allowed_download_domains: Vec<String>,
     pub default_allowed_download_domains: Vec<String>,
+    pub workflow: WorkflowPreferences,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -106,6 +107,17 @@ pub struct CompanySettingsUpdate {
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct WorkflowPreferencesUpdate {
+    pub use_feishu_approval: Option<bool>,
+    pub need_paper_sheet: Option<bool>,
+    pub default_print_layout: Option<String>,
+    pub default_print_interleaved: Option<bool>,
+    pub default_fx_mode: Option<String>,
+    pub enable_substitute_invoices: Option<bool>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct UpdateSettingsRequest {
     pub feishu: Option<FeishuSettingsUpdate>,
     pub mail_accounts: Option<Vec<MailAccountUpdate>>,
@@ -113,6 +125,7 @@ pub struct UpdateSettingsRequest {
     pub profile: Option<ProfileSettingsUpdate>,
     pub company: Option<CompanySettingsUpdate>,
     pub allowed_download_domains: Option<Vec<String>>,
+    pub workflow: Option<WorkflowPreferencesUpdate>,
 }
 
 /// 敏感凭证脱敏展示（前端永不回传明文密钥）
@@ -181,6 +194,7 @@ pub fn build_settings_payload(
             cfg.allowed_download_domains.clone()
         },
         default_allowed_download_domains: default_allowed_download_domains(),
+        workflow: cfg.workflow.clone(),
     }
 }
 
@@ -278,10 +292,39 @@ pub fn apply_settings_update(
             .collect();
         cfg_dirty = true;
     }
+    if let Some(wf) = &req.workflow {
+        apply_workflow_update(&mut cfg.workflow, wf);
+        cfg_dirty = true;
+    }
     if cfg_dirty {
         save_app_config(config_path, cfg)?;
     }
     Ok(())
+}
+
+fn apply_workflow_update(target: &mut WorkflowPreferences, update: &WorkflowPreferencesUpdate) {
+    if let Some(v) = update.use_feishu_approval {
+        target.use_feishu_approval = v;
+    }
+    if let Some(v) = update.need_paper_sheet {
+        target.need_paper_sheet = v;
+    }
+    if let Some(v) = update.default_print_layout.as_deref()
+        && matches!(v, "2-up" | "1-up")
+    {
+        target.default_print_layout = v.to_string();
+    }
+    if let Some(v) = update.default_print_interleaved {
+        target.default_print_interleaved = v;
+    }
+    if let Some(v) = update.default_fx_mode.as_deref()
+        && matches!(v, "rate" | "actual")
+    {
+        target.default_fx_mode = v.to_string();
+    }
+    if let Some(v) = update.enable_substitute_invoices {
+        target.enable_substitute_invoices = v;
+    }
 }
 
 #[cfg(test)]
@@ -344,6 +387,7 @@ mod tests {
                 buyer_tax_id: "91110000XXXXXXXXXX".to_string(),
             },
             allowed_download_domains: vec!["jss.com.cn".to_string()],
+            workflow: WorkflowPreferences::default(),
         };
 
         let req = UpdateSettingsRequest {

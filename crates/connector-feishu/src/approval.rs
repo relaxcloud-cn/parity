@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 
 pub use crate::approval_form::{
     ApprovalPreviewField, build_approval_preview_fields, build_auto_form_json,
-    parse_feishu_form_summary,
+    merge_historical_schema_options, parse_feishu_form_summary,
 };
 use crate::auth::FeishuAuth;
 use crate::error::FeishuError;
@@ -297,52 +297,60 @@ impl ApprovalProvider for FeishuApprovalProvider {
     }
 
     async fn fetch_approval_schema(&self) -> anyhow::Result<Option<ApprovalFormSchema>> {
-        // 优先走用户身份 `tasks/uat_query` + `instances/uat_get` 提取真实历史表单控件快照（免应用态审批权限）
-        if let Ok(tasks) = query_uat_initiated_tasks(&self.auth).await
-            && let Some(sample) = tasks
-                .into_iter()
-                .find(|t| t.definition_code == self.approval_code && !t.instance_code.is_empty())
-            && let Ok(Some(detail)) =
-                fetch_uat_instance_detail(&self.auth, &sample.instance_code).await
-            && !detail.form.trim().is_empty()
-        {
-            return Ok(Some(ApprovalFormSchema {
-                approval_code: self.approval_code.clone(),
-                approval_name: detail
-                    .approval_name
-                    .filter(|s| !s.is_empty())
-                    .unwrap_or(sample.definition_name),
-                form_json: detail.form,
-            }));
+        // 1. 优先拉取飞书审批官方模板定义（含真实 radioV2/fieldList 枚举 option）
+        if let Ok(token) = self.auth.tenant_access_token().await {
+            let url = format!(
+                "{}/open-apis/approval/v4/approvals/{}",
+                self.auth.base_url(),
+                self.approval_code
+            );
+            if let Ok(resp) = self.auth.http().get(url).bearer_auth(&token).send().await
+                && let Ok(env) = resp.json::<ApiEnvelope<ApprovalDefinitionData>>().await
+                && env.code == 0
+                && let Some(d) = env.data
+                && !d.form.trim().is_empty()
+            {
+                return Ok(Some(ApprovalFormSchema {
+                    approval_code: self.approval_code.clone(),
+                    approval_name: d.approval_name,
+                    form_json: d.form,
+                }));
+            }
         }
 
-        let token = self.auth.tenant_access_token().await?;
-        let url = format!(
-            "{}/open-apis/approval/v4/approvals/{}",
-            self.auth.base_url(),
-            self.approval_code
-        );
-        let env: ApiEnvelope<ApprovalDefinitionData> = self
-            .auth
-            .http()
-            .get(url)
-            .bearer_auth(&token)
-            .send()
-            .await?
-            .json()
-            .await?;
-        if env.code != 0 {
-            return Err(FeishuError::Api {
-                code: env.code,
-                msg: env.msg,
+        // 2. 降级：聚合最近最多 10 条历史实例的表单值，自动还原各控件候选选项
+        if let Ok(tasks) = query_uat_initiated_tasks(&self.auth).await {
+            let matched: Vec<_> = tasks
+                .into_iter()
+                .filter(|t| t.definition_code == self.approval_code && !t.instance_code.is_empty())
+                .take(10)
+                .collect();
+            let mut forms = Vec::new();
+            let mut approval_name = String::new();
+            for item in matched {
+                if let Ok(Some(detail)) =
+                    fetch_uat_instance_detail(&self.auth, &item.instance_code).await
+                    && !detail.form.trim().is_empty()
+                {
+                    if approval_name.is_empty() {
+                        approval_name = detail
+                            .approval_name
+                            .filter(|s| !s.is_empty())
+                            .unwrap_or(item.definition_name);
+                    }
+                    forms.push(detail.form);
+                }
             }
-            .into());
+            if let Some(merged) = merge_historical_schema_options(&forms) {
+                return Ok(Some(ApprovalFormSchema {
+                    approval_code: self.approval_code.clone(),
+                    approval_name,
+                    form_json: merged,
+                }));
+            }
         }
-        Ok(env.data.map(|d| ApprovalFormSchema {
-            approval_code: self.approval_code.clone(),
-            approval_name: d.approval_name,
-            form_json: d.form,
-        }))
+
+        Ok(None)
     }
 
     async fn fetch_historical_approvals(&self) -> anyhow::Result<Vec<HistoricalApproval>> {

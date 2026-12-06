@@ -3,6 +3,7 @@ import { HStack, VStack } from "@astryxdesign/core/Stack";
 import { StatusDot } from "@astryxdesign/core/StatusDot";
 import { Text } from "@astryxdesign/core/Text";
 import { ArrowUp, FileText, Loader2, Plus, Slash, Square, X } from "lucide-react";
+import { useWorkbenchStore } from "../lib/useWorkbenchStore";
 import type { UploadedAttachment } from "../types/agui";
 
 export function PendingAttachmentsBar({
@@ -20,6 +21,9 @@ export function PendingAttachmentsBar({
   onToggleSubstitute: (v: boolean) => void;
   onRemove: (path: string) => void;
 }) {
+  const enableSubstitute = useWorkbenchStore(
+    (s) => s.config?.workflow?.enableSubstituteInvoices ?? true,
+  );
   if (attachments.length === 0) return null;
   const hasImage = attachments.some((a) => a.isImage);
   return (
@@ -57,15 +61,17 @@ export function PendingAttachmentsBar({
             </div>
           ))}
         </div>
-        <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-secondary hover:text-primary">
-          <input
-            type="checkbox"
-            checked={markAsSubstitute}
-            onChange={(e) => onToggleSubstitute(e.target.checked)}
-            className="h-3.5 w-3.5"
-          />
-          <span>作为替票导入（仅用于冲抵无票支出，不混入正常报销票）</span>
-        </label>
+        {enableSubstitute && (
+          <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-secondary hover:text-primary">
+            <input
+              type="checkbox"
+              checked={markAsSubstitute}
+              onChange={(e) => onToggleSubstitute(e.target.checked)}
+              className="h-3.5 w-3.5"
+            />
+            <span>作为替票导入（仅用于冲抵无票支出，不混入正常报销票）</span>
+          </label>
+        )}
       </VStack>
     </div>
   );

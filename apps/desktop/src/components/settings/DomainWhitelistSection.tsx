@@ -209,7 +209,7 @@ export function DomainWhitelistSection({
                 type="button"
                 disabled={disabled || !draft.trim()}
                 onClick={addDraft}
-                className="transition-colors inline-flex shrink-0 items-center gap-1 rounded-full bg-inverted px-3 py-1 text-[11px] font-medium text-white hover:bg-inverted disabled:bg-muted disabled:text-secondary"
+                className="transition-opacity inline-flex shrink-0 items-center gap-1 rounded-full bg-accent-bg px-3 py-1 text-[11px] font-medium text-on-accent hover:opacity-90 disabled:bg-muted disabled:text-secondary"
               >
                 <Plus className="h-3 w-3" />
                 添加

@@ -5,3 +5,4 @@ pub mod fingerprint;
 pub mod fx;
 pub mod model;
 pub mod verifier;
+pub mod workflow_prefs;

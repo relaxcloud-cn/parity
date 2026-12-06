@@ -4,9 +4,7 @@ use std::sync::{Arc, Mutex, RwLock};
 
 use chrono::{DateTime, Utc};
 use invoice_agent::runtime::{AgentRuntime, AgentSession};
-use invoice_agent::skills::{
-    PromptCapabilities, SkillSummary, build_progressive_system_prompt_with_caps,
-};
+use invoice_agent::skills::{PromptCapabilities, SkillSummary};
 use invoice_agent::steering::SteeringHandle;
 use invoice_core::db::Ledger;
 use invoice_core::model::{AppConfig, CompanyConfig, UserProfile};
@@ -75,6 +73,7 @@ fn empty_app_config() -> AppConfig {
             buyer_tax_id: String::new(),
         },
         allowed_download_domains: Vec::new(),
+        workflow: invoice_core::model::WorkflowPreferences::default(),
     }
 }
 
@@ -123,12 +122,15 @@ impl ServerState {
 
     pub fn build_current_system_prompt(&self) -> String {
         let memories = snapshot_memories(&self.ledger);
+        let cfg = self.current_cfg();
         let status = self.current_status();
         let caps = PromptCapabilities {
             has_feishu_mail: status.has_mail_source,
             has_feishu_approval: status.has_feishu_approval,
+            enable_substitute_invoices: cfg.workflow.enable_substitute_invoices,
+            need_paper_sheet: cfg.workflow.need_paper_sheet,
         };
-        build_progressive_system_prompt_with_caps(&memories, &self.skill_catalog, caps)
+        crate::agents::build_reimbursement_agent_prompt(&memories, &self.skill_catalog, caps)
     }
 
     pub fn reload(&self) {

@@ -109,7 +109,7 @@ export function LocalGatewayBanner({
   const displayedModel = isConnectedToGw ? currentModel : "";
 
   return (
-    <div className="mt-3.5 rounded-2xl border border-accent bg-accent-muted p-3.5 text-[12px]">
+    <div className="mt-3.5 rounded-xl border border-[var(--color-border-blue)] bg-accent-muted/70 p-3.5 text-[12px]">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <Sparkles className="h-3.5 w-3.5 text-accent" />

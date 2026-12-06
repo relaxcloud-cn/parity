@@ -59,7 +59,7 @@ export function OriginalAttachmentsPrintSection({
   if (loading) {
     return (
       <div className="no-print mx-auto mt-4 flex max-w-[794px] items-center justify-center gap-2 rounded-xl border border-dashed border-black/[0.1] bg-white/80 py-8 text-[12px] text-[#6e6e73]">
-        <Loader2 className="h-4 w-4 animate-spin text-[#0071e3]" />
+        <Loader2 className="h-4 w-4 animate-spin text-[#3b5bdb]" />
         正在渲染原始发票与配套行程单…
       </div>
     );
@@ -71,8 +71,8 @@ export function OriginalAttachmentsPrintSection({
 
   return (
     <div className={compact ? "mt-3 space-y-3" : "mt-5 space-y-5"}>
-      <div className="no-print mx-auto flex max-w-[794px] items-center justify-between px-1 text-[11.5px] text-[#6e6e73]">
-        <span className="font-medium text-[#1d1d1f]">
+      <div className="no-print mx-auto flex max-w-[794px] flex-wrap items-center justify-between gap-1 px-1 text-[11.5px] text-secondary">
+        <span className="font-medium text-primary">
           随单装订原始附件（共 {pages.length} 联 ·{" "}
           {layout === "2up"
             ? `A4 每页两张，共 ${sheets.length} 页`
@@ -107,7 +107,7 @@ export function OriginalAttachmentsPrintSection({
                     <button
                       type="button"
                       onClick={() => openOriginalPreview(page.invoiceId)}
-                      className="no-print inline-flex shrink-0 items-center gap-1 text-[#0071e3] hover:underline"
+                      className="no-print inline-flex shrink-0 items-center gap-1 text-[#3b5bdb] hover:underline"
                     >
                       <Eye className="h-3 w-3" />
                       大图查看
@@ -127,7 +127,7 @@ export function OriginalAttachmentsPrintSection({
                       />
                     </div>
                   ) : (
-                    <div className="flex items-center justify-between rounded-lg border border-black/[0.15] bg-[#fbfbfd] p-4 text-[12px]">
+                    <div className="flex items-center justify-between rounded-lg border border-black/[0.15] bg-[#f8fafc] p-4 text-[12px]">
                       <div className="flex items-center gap-3">
                         <FileText className="h-5 w-5 text-[#6e6e73]" />
                         <div>
@@ -142,7 +142,7 @@ export function OriginalAttachmentsPrintSection({
                       <a
                         href={page.originalUrl}
                         download={page.filename}
-                        className="no-print rounded-full border border-black/[0.1] bg-white px-3 py-1 text-[11px] font-medium text-[#0071e3] hover:bg-[#f5f5f7]"
+                        className="no-print rounded-full border border-black/[0.1] bg-white px-3 py-1 text-[11px] font-medium text-[#3b5bdb] hover:bg-[#f1f4f8]"
                       >
                         下载原件
                       </a>

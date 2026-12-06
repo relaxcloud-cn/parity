@@ -24,7 +24,7 @@ export function ProfileSetupCard({ card, onAction }: Props) {
   );
 
   return (
-    <Card padding={4}>
+    <Card padding={4} elevation="low">
       <VStack gap={3}>
         <HStack align="center" gap={1.5}>
           <UserCheck className="h-4 w-4 text-accent" />

@@ -212,7 +212,7 @@ export function MemoryView() {
             <button
               type="button"
               onClick={() => setAddingNew((v) => !v)}
-              className="transition-colors inline-flex items-center gap-1 rounded-full bg-inverted px-3.5 py-1.5 text-[11.5px] font-medium text-white hover:bg-accent-bg active:scale-[0.98]"
+              className="transition-opacity inline-flex items-center gap-1 rounded-full bg-accent-bg px-3.5 py-1.5 text-[11.5px] font-medium text-on-accent hover:opacity-90 active:scale-[0.98]"
             >
               {addingNew ? <X className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
               {addingNew ? "收起" : "新增习惯"}

@@ -59,7 +59,7 @@ export function MarkdownContent({ content, streaming }: Props) {
             );
           },
           table: ({ children }) => (
-            <div className="my-3 overflow-x-auto rounded-xl border border-border bg-card">
+            <div className="my-3 overflow-x-auto rounded-lg border border-border bg-card">
               <table className="w-full border-collapse text-left text-[12px]">{children}</table>
             </div>
           ),
@@ -69,9 +69,13 @@ export function MarkdownContent({ content, streaming }: Props) {
             </thead>
           ),
           tbody: ({ children }) => <tbody className="divide-y divide-border">{children}</tbody>,
-          th: ({ children }) => <th className="px-3 py-2 font-semibold">{children}</th>,
+          th: ({ children }) => (
+            <th className="whitespace-nowrap px-3 py-2 font-semibold">{children}</th>
+          ),
           td: ({ children }) => (
-            <td className="px-3 py-2 align-top tabular-nums text-primary">{children}</td>
+            <td className="px-3 py-2 align-top tabular-nums text-primary first:whitespace-nowrap">
+              {children}
+            </td>
           ),
           hr: () => <hr className="my-3 border-border" />,
           a: ({ href, children }) => (

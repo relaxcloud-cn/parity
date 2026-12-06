@@ -12,6 +12,88 @@ import {
 } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { useWorkbenchStore } from "../lib/useWorkbenchStore";
+import type { ArtifactFile } from "../types/agui";
+
+interface ConfirmedActionsProps {
+  hasFeishuApproval: boolean;
+  needPaperSheet: boolean;
+  allVerified: boolean;
+  latestZip: ArtifactFile | undefined;
+  onStartPrompt: (prompt: string) => void;
+  onOpenPrintPreview: () => void;
+  onSetPreviewSheet: () => void;
+  onMarkSubmitted: () => void;
+}
+
+function ConfirmedDeliveryActions({
+  hasFeishuApproval,
+  needPaperSheet,
+  allVerified,
+  latestZip,
+  onStartPrompt,
+  onOpenPrintPreview,
+  onSetPreviewSheet,
+  onMarkSubmitted,
+}: ConfirmedActionsProps) {
+  return (
+    <>
+      {hasFeishuApproval && allVerified && (
+        <Button
+          variant="primary"
+          size="sm"
+          label="准备并提交飞书审批"
+          icon={<Send className="h-3 w-3" />}
+          onClick={() =>
+            onStartPrompt(
+              "请结合公司飞书审批模板，为当前所有已确认可报销票据拆单填报并弹出提交前预览卡片",
+            )
+          }
+        />
+      )}
+
+      {needPaperSheet && (
+        <Button
+          variant={!hasFeishuApproval && allVerified ? "primary" : "secondary"}
+          size="sm"
+          label="预览与打印贴票单"
+          icon={<Printer className="h-3 w-3" />}
+          onClick={onOpenPrintPreview}
+        />
+      )}
+
+      {latestZip ? (
+        <Button
+          variant="secondary"
+          size="sm"
+          label="下载归档包（ZIP）"
+          icon={<Download className="h-3 w-3" />}
+          href={latestZip.url}
+        />
+      ) : (
+        <Button
+          variant="secondary"
+          size="sm"
+          label="生成贴票单与归档包"
+          icon={<FileSpreadsheet className="h-3 w-3" />}
+          onClick={() => {
+            onSetPreviewSheet();
+            onStartPrompt("为当前所有已确认可报销票据生成贴票单、汇总表与归档包");
+          }}
+        />
+      )}
+
+      {!hasFeishuApproval && allVerified && (
+        <Button
+          variant="ghost"
+          size="sm"
+          label="全部标记已报销（入防重台账）"
+          icon={<Send className="h-3 w-3" />}
+          onClick={onMarkSubmitted}
+        />
+      )}
+    </>
+  );
+}
 
 export function NextStepBar() {
   const {
@@ -20,6 +102,7 @@ export function NextStepBar() {
     running,
     timeline,
     desktopStatus,
+    config,
     startPrompt,
     updateInvoiceStatus,
     openPrintPreview,
@@ -31,6 +114,7 @@ export function NextStepBar() {
       running: s.running,
       timeline: s.timeline,
       desktopStatus: s.desktopStatus,
+      config: s.config,
       startPrompt: s.startPrompt,
       updateInvoiceStatus: s.updateInvoiceStatus,
       openPrintPreview: s.openPrintPreview,
@@ -46,12 +130,15 @@ export function NextStepBar() {
   const pendingRows = invoices.filter((i) => i.status === "pending" || i.status === "needs_input");
   const confirmedRows = invoices.filter((i) => i.status === "confirmed");
   const latestZip = artifacts.find((a) => a.kind === "zip");
+  const hasFeishuApproval = Boolean(desktopStatus?.hasFeishuApproval);
+  const hasMailSource = Boolean(desktopStatus?.hasMailSource ?? desktopStatus?.hasFeishuMail);
+  const needPaperSheet = config?.workflow?.needPaperSheet ?? true;
 
   const hasActions =
     duplicateRows.length > 0 ||
     pendingRows.length > 0 ||
     confirmedRows.length > 0 ||
-    (invoices.length === 0 && Boolean(desktopStatus?.hasFeishuMail));
+    (invoices.length === 0 && hasMailSource);
 
   if (!hasActions) return null;
 
@@ -95,54 +182,24 @@ export function NextStepBar() {
         )}
 
         {confirmedRows.length > 0 && (
-          <>
-            <Button
-              variant="secondary"
-              size="sm"
-              label="预览与打印贴票单"
-              icon={<Printer className="h-3 w-3" />}
-              onClick={openPrintPreview}
-            />
-
-            {latestZip ? (
-              <Button
-                variant="secondary"
-                size="sm"
-                label="下载归档包（ZIP）"
-                icon={<Download className="h-3 w-3" />}
-                href={latestZip.url}
-              />
-            ) : (
-              <Button
-                variant="secondary"
-                size="sm"
-                label="生成贴票单与归档包"
-                icon={<FileSpreadsheet className="h-3 w-3" />}
-                onClick={() => {
-                  setPreviewMode("sheet");
-                  void startPrompt("为当前所有已确认可报销票据生成贴票单、汇总表与归档包");
-                }}
-              />
-            )}
-
-            {pendingRows.length === 0 && (
-              <Button
-                variant="ghost"
-                size="sm"
-                label="全部标记已报销（入防重台账）"
-                icon={<Send className="h-3 w-3" />}
-                onClick={() =>
-                  void updateInvoiceStatus(
-                    confirmedRows.map((r) => r.id),
-                    "submitted",
-                  )
-                }
-              />
-            )}
-          </>
+          <ConfirmedDeliveryActions
+            hasFeishuApproval={hasFeishuApproval}
+            needPaperSheet={needPaperSheet}
+            allVerified={pendingRows.length === 0}
+            latestZip={latestZip}
+            onStartPrompt={(p) => void startPrompt(p)}
+            onOpenPrintPreview={openPrintPreview}
+            onSetPreviewSheet={() => setPreviewMode("sheet")}
+            onMarkSubmitted={() =>
+              void updateInvoiceStatus(
+                confirmedRows.map((r) => r.id),
+                "submitted",
+              )
+            }
+          />
         )}
 
-        {invoices.length === 0 && desktopStatus?.hasFeishuMail && (
+        {invoices.length === 0 && hasMailSource && (
           <Button
             variant="secondary"
             size="sm"

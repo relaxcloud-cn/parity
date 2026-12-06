@@ -1,3 +1,8 @@
+import { Badge } from "@astryxdesign/core/Badge";
+import { Button } from "@astryxdesign/core/Button";
+import { Card } from "@astryxdesign/core/Card";
+import { HStack, VStack } from "@astryxdesign/core/Stack";
+import { Text } from "@astryxdesign/core/Text";
 import { Check, CheckCircle2, Pencil, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { labelForHabitKey } from "../../lib/ruleTemplates";
@@ -31,14 +36,87 @@ function parseChanges(card: AgUiCard): ProposedHabitChange[] {
   });
 }
 
-function opBadge(op: ProposedHabitChange["op"]) {
-  if (op === "delete") {
-    return { text: "删除", cls: "bg-error-muted text-error" };
-  }
-  if (op === "dismiss_suggestion") {
-    return { text: "忽略建议", cls: "bg-muted text-secondary" };
-  }
-  return { text: "新增 / 更新", cls: "bg-accent-muted text-accent" };
+function opBadge(op: ProposedHabitChange["op"]): {
+  text: string;
+  variant: "error" | "neutral" | "info";
+} {
+  if (op === "delete") return { text: "删除", variant: "error" };
+  if (op === "dismiss_suggestion") return { text: "忽略建议", variant: "neutral" };
+  return { text: "新增 / 更新", variant: "info" };
+}
+
+function HabitChangeRow({
+  item,
+  checked,
+  currentText,
+  isEditing,
+  onToggle,
+  onToggleEdit,
+  onChangeText,
+}: {
+  item: ProposedHabitChange;
+  checked: boolean;
+  currentText: string;
+  isEditing: boolean;
+  onToggle: () => void;
+  onToggleEdit: () => void;
+  onChangeText: (val: string) => void;
+}) {
+  const badge = opBadge(item.op);
+  const title = item.label?.trim() || labelForHabitKey(item.key);
+  const isUpsert = item.op === "upsert";
+
+  return (
+    <Card
+      padding={3}
+      variant={checked ? "muted" : "default"}
+      style={{
+        opacity: checked ? 1 : 0.6,
+        boxShadow: checked ? "inset 0 0 0 1px var(--color-accent)" : undefined,
+      }}
+    >
+      <div className="flex items-start gap-2.5 text-xs">
+        <input
+          type="checkbox"
+          checked={checked}
+          onChange={onToggle}
+          className="mt-0.5 h-3.5 w-3.5 shrink-0 cursor-pointer accent-[var(--color-accent)]"
+        />
+        <div className="min-w-0 flex-1">
+          <HStack justify="between" align="center" gap={1.5} wrap="wrap">
+            <HStack align="center" gap={1.5} wrap="wrap">
+              <Badge variant={badge.variant} label={badge.text} />
+              <Text size="xsm" weight="medium">
+                {title}
+              </Text>
+            </HStack>
+            {isUpsert && (
+              <Button
+                variant="ghost"
+                size="sm"
+                label={isEditing ? "完成" : "编辑"}
+                icon={<Pencil className="h-3 w-3" />}
+                onClick={onToggleEdit}
+              />
+            )}
+          </HStack>
+
+          {isUpsert && isEditing ? (
+            <textarea
+              rows={3}
+              value={currentText}
+              onChange={(e) => onChangeText(e.target.value)}
+              className="mt-1.5 w-full resize-y rounded-lg border border-accent bg-card px-2.5 py-1.5 text-xs leading-relaxed text-primary outline-none focus:border-accent"
+            />
+          ) : (
+            currentText && <p className="mt-1 leading-relaxed text-secondary">{currentText}</p>
+          )}
+
+          {item.reason && <p className="mt-0.5 text-[11px] text-secondary">原因：{item.reason}</p>}
+        </div>
+      </div>
+    </Card>
+  );
 }
 
 export function HabitChangeProposalCard({
@@ -86,10 +164,14 @@ export function HabitChangeProposalCard({
 
   if (resolvedLabel) {
     return (
-      <div className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-muted px-3 py-2 text-[11.5px] text-secondary">
-        <CheckCircle2 className="h-3.5 w-3.5 text-success" />
-        <span>{resolvedLabel}</span>
-      </div>
+      <Card padding={2} variant="muted">
+        <HStack align="center" gap={1.5}>
+          <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-success" />
+          <Text size="xsm" color="secondary">
+            {resolvedLabel}
+          </Text>
+        </HStack>
+      </Card>
     );
   }
 
@@ -116,103 +198,64 @@ export function HabitChangeProposalCard({
   };
 
   return (
-    <div className="rounded-2xl border border-accent/22 bg-[#f7faff] p-3.5 shadow-[0_1px_6px_rgba(59,91,219,0.06)]">
-      <div className="text-[12.5px] font-semibold text-primary">{card.title}</div>
-      <div className="mt-0.5 text-[11.5px] text-secondary">{summary}</div>
+    <Card
+      padding={4}
+      variant="default"
+      elevation="low"
+      style={{ borderLeft: "3px solid var(--color-accent)" }}
+    >
+      <VStack gap={3}>
+        <VStack gap={0.5}>
+          <Text size="sm" weight="semibold">
+            {card.title}
+          </Text>
+          <Text size="xsm" color="secondary">
+            {summary}
+          </Text>
+        </VStack>
 
-      <div className="mt-3 space-y-2">
-        {changes.map((item, idx) => {
-          const checked = selectedIdx.has(idx);
-          const badge = opBadge(item.op);
-          const title = item.label?.trim() || labelForHabitKey(item.key);
-          const externalText = draftOverrides?.[item.key];
-          const currentText =
-            typeof externalText === "string" ? externalText : (drafts[idx] ?? item.content ?? "");
-          const isEditing = editingIdx === idx;
-          return (
-            <div
-              key={`${item.op}_${item.key}_${idx}`}
-              className={`flex items-start gap-2.5 rounded-xl border px-3 py-2.5 text-[12px] transition ${
-                checked ? "border-accent bg-card" : "border-border bg-card/50 opacity-60"
-              }`}
-            >
-              <input
-                type="checkbox"
-                checked={checked}
-                onChange={() => toggle(idx)}
-                className="mt-0.5 h-3.5 w-3.5 shrink-0 cursor-pointer accent-[#3b5bdb]"
+        <VStack gap={2}>
+          {changes.map((item, idx) => {
+            const externalText = draftOverrides?.[item.key];
+            const currentText =
+              typeof externalText === "string" ? externalText : (drafts[idx] ?? item.content ?? "");
+            return (
+              <HabitChangeRow
+                key={`${item.op}_${item.key}_${idx}`}
+                item={item}
+                checked={selectedIdx.has(idx)}
+                currentText={currentText}
+                isEditing={editingIdx === idx}
+                onToggle={() => toggle(idx)}
+                onToggleEdit={() => setEditingIdx(editingIdx === idx ? null : idx)}
+                onChangeText={(val) => {
+                  setDrafts((prev) => ({ ...prev, [idx]: val }));
+                  onDraftChange?.(item.key, val);
+                }}
               />
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center justify-between gap-1.5">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${badge.cls}`}
-                    >
-                      {badge.text}
-                    </span>
-                    <span className="font-medium text-primary">{title}</span>
-                  </div>
-                  {item.op === "upsert" && (
-                    <button
-                      type="button"
-                      onClick={() => setEditingIdx(isEditing ? null : idx)}
-                      className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] text-secondary hover:bg-muted hover:text-accent"
-                    >
-                      <Pencil className="h-3 w-3" />
-                      {isEditing ? "完成" : "编辑"}
-                    </button>
-                  )}
-                </div>
+            );
+          })}
+        </VStack>
 
-                {item.op === "upsert" && isEditing ? (
-                  <textarea
-                    rows={3}
-                    value={currentText}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setDrafts((prev) => ({
-                        ...prev,
-                        [idx]: val,
-                      }));
-                      onDraftChange?.(item.key, val);
-                    }}
-                    className="mt-1.5 w-full resize-y rounded-lg border border-accent bg-[#fbfdff] px-2.5 py-1.5 text-[12px] leading-relaxed text-primary outline-none focus:border-accent"
-                  />
-                ) : (
-                  currentText && (
-                    <p className="mt-1 leading-relaxed text-secondary">{currentText}</p>
-                  )
-                )}
-
-                {item.reason && (
-                  <p className="mt-0.5 text-[11px] text-secondary">原因：{item.reason}</p>
-                )}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-
-      <div className="mt-3 flex items-center justify-end gap-2">
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => onCancel(card.card_id)}
-          className="transition-colors inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[11.5px] font-medium text-secondary hover:bg-muted hover:text-primary"
-        >
-          <X className="h-3.5 w-3.5" />
-          暂不应用
-        </button>
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => void handleConfirm()}
-          className="transition-colors inline-flex items-center gap-1 rounded-full bg-accent-bg px-3.5 py-1.5 text-[11.5px] font-medium text-white hover:bg-accent-bg active:scale-[0.98] disabled:opacity-45"
-        >
-          <Check className="h-3.5 w-3.5" />
-          {chosen.length > 0 ? `确认应用（${chosen.length} 项）` : "取消"}
-        </button>
-      </div>
-    </div>
+        <HStack justify="end" align="center" gap={2}>
+          <Button
+            variant="ghost"
+            size="sm"
+            isDisabled={busy}
+            label="暂不应用"
+            icon={<X className="h-3.5 w-3.5" />}
+            onClick={() => onCancel(card.card_id)}
+          />
+          <Button
+            variant="primary"
+            size="sm"
+            isDisabled={busy}
+            label={chosen.length > 0 ? `确认应用（${chosen.length} 项）` : "取消"}
+            icon={<Check className="h-3.5 w-3.5" />}
+            onClick={() => void handleConfirm()}
+          />
+        </HStack>
+      </VStack>
+    </Card>
   );
 }

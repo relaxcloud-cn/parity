@@ -105,6 +105,7 @@ fn load_app_config(path: &Path) -> AppConfig {
             buyer_tax_id: "91110000XXXXXXXXXX".to_string(),
         },
         allowed_download_domains: default_allowed_download_domains(),
+        workflow: invoice_core::model::WorkflowPreferences::default(),
     }
 }
 

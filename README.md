@@ -1,6 +1,6 @@
-# Invoice Agent
+# Parity（对数）
 
-基于 **Rust + Tauri v2 + AG-UI** 构建的跨平台（Linux / macOS / Windows）智能发票整理与报销工作台。
+> 原 `invoice-agent` — 基于 **Rust + Tauri v2 + AG-UI** 构建的跨平台（Linux / macOS / Windows）智能发票整理与报销工作台。
 
 项目以 **Agent 为核心驱动**，通过 **AG-UI 交互式卡片** 完成人机协同（点卡片确认，而非堆砌长篇文字），将分散在邮箱或本地文件夹中的各类电子发票自动完成：**采集 → 解析校验 → 历史审批防重对账 → 规则分类 → 贴票单据与拼版打印 PDF 生成 → 外部审批单提交**。
 

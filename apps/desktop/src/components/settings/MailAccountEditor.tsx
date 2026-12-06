@@ -194,8 +194,8 @@ export function MailAccountEditor({
                 onClick={() => selectPreset(p)}
                 className={`transition-colors rounded-full px-2.5 py-1 text-[11px] font-medium ${
                   active
-                    ? "bg-inverted text-white"
-                    : "border border-border bg-muted text-secondary hover:bg-[#eaeaee]"
+                    ? "bg-accent-bg text-on-accent"
+                    : "border border-border bg-muted text-secondary hover:text-primary"
                 }`}
               >
                 {p.name}
@@ -207,7 +207,7 @@ export function MailAccountEditor({
             onClick={selectCustom}
             className={`transition-colors rounded-full px-2.5 py-1 text-[11px] font-medium ${
               !activePreset && showAdvanced
-                ? "bg-inverted text-white"
+                ? "bg-accent-bg text-on-accent"
                 : "border border-border bg-card text-secondary hover:bg-muted"
             }`}
           >

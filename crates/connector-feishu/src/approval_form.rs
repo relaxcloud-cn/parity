@@ -1,7 +1,9 @@
+use std::collections::HashMap;
+
 use chrono::Utc;
 use invoice_core::fingerprint::format_yuan_cents;
 use invoice_core::fx::parse_decimal_scaled;
-use invoice_core::model::Invoice;
+use invoice_core::model::{Invoice, InvoiceCategory};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -22,6 +24,10 @@ pub struct ApprovalPreviewField {
     pub widget_type: String,
     pub value: Value,
     pub editable: bool,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub options: Vec<String>,
+    #[serde(default, skip_serializing_if = "HashMap::is_empty")]
+    pub child_options: HashMap<String, Vec<String>>,
 }
 
 fn value_to_cents(val: &Value) -> Option<i64> {
@@ -125,14 +131,161 @@ pub fn parse_feishu_form_summary(form_json: &str) -> ParsedFeishuFormSummary {
     }
 }
 
-fn fill_field_list_rows(template_widget: &Value, invoices: &[Invoice]) -> Value {
+fn push_unique(list: &mut Vec<String>, val: &str) {
+    let trimmed = val.trim();
+    if !trimmed.is_empty() && !list.iter().any(|s| s == trimmed) {
+        list.push(trimmed.to_string());
+    }
+}
+
+/// 当应用态审批模板定义接口无权限时，聚合最近多条历史实例中出现过的真实枚举值注入 `option`
+pub fn merge_historical_schema_options(forms: &[String]) -> Option<String> {
+    let mut base: Vec<Value> = serde_json::from_str(forms.first()?).ok()?;
+    let (mut top_opts, mut child_opts): (
+        HashMap<String, Vec<String>>,
+        HashMap<String, Vec<String>>,
+    ) = (HashMap::new(), HashMap::new());
+    for widgets in forms
+        .iter()
+        .filter_map(|r| serde_json::from_str::<Vec<Value>>(r).ok())
+    {
+        for w in &widgets {
+            let id = w["id"].as_str().unwrap_or_default();
+            match w["type"].as_str().unwrap_or_default() {
+                "radioV2" => {
+                    if let Some(v) = w["value"].as_str() {
+                        push_unique(top_opts.entry(id.to_string()).or_default(), v);
+                    }
+                }
+                "fieldList" => {
+                    for cell in w["value"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .filter_map(Value::as_array)
+                        .flatten()
+                    {
+                        if matches!(cell["type"].as_str(), Some("radioV2" | "input"))
+                            && let Some(v) =
+                                cell["value"].as_str().filter(|s| s.chars().count() <= 24)
+                        {
+                            let cid = cell["id"].as_str().unwrap_or_default().to_string();
+                            push_unique(child_opts.entry(cid).or_default(), v);
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    for w in &mut base {
+        let id = w["id"].as_str().unwrap_or_default().to_string();
+        if w["type"] == "radioV2"
+            && let Some(opts) = top_opts.get(&id)
+        {
+            w["option"] = json!(opts);
+        } else if w["type"] == "fieldList"
+            && let Some(row) = w["value"]
+                .as_array_mut()
+                .and_then(|r| r.first_mut())
+                .and_then(Value::as_array_mut)
+        {
+            for cell in row {
+                let cid = cell["id"].as_str().unwrap_or_default().to_string();
+                if let Some(opts) = child_opts.get(&cid) {
+                    cell["option"] = json!(opts);
+                }
+            }
+        }
+    }
+    serde_json::to_string(&base).ok()
+}
+
+fn match_option_by_keywords(options: &[String], keywords: &[&str], fallback: &str) -> String {
+    for kw in keywords {
+        if let Some(hit) = options.iter().find(|opt| opt.contains(kw)) {
+            return hit.clone();
+        }
+    }
+    if options.is_empty() {
+        fallback.to_string()
+    } else {
+        options
+            .iter()
+            .find(|opt| opt.contains("其他"))
+            .cloned()
+            .unwrap_or_else(|| fallback.to_string())
+    }
+}
+
+fn infer_expense_subject(inv: &Invoice, options: &[String]) -> String {
+    let text = format!("{} {}", inv.seller_name, inv.description).to_lowercase();
+    let is_transport = [
+        "滴滴",
+        "打车",
+        "网约车",
+        "出租",
+        "铁路",
+        "高铁",
+        "火车",
+        "客票",
+        "航空",
+        "机票",
+        "地铁",
+        "高速",
+        "停车",
+        "通行费",
+        "uber",
+        "grab",
+        "taxi",
+    ]
+    .iter()
+    .any(|k| text.contains(k));
+    if is_transport {
+        return match_option_by_keywords(options, &["交通", "出行", "差旅"], "交通费");
+    }
+    let is_dining = ["餐", "饭", "美食", "咖啡", "茶饮", "外卖", "酒楼", "招待"]
+        .iter()
+        .any(|k| text.contains(k))
+        || inv.category == InvoiceCategory::Entertainment;
+    if is_dining {
+        return match_option_by_keywords(options, &["餐", "招待"], "餐费");
+    }
+    let is_lodging = ["酒店", "宾馆", "旅馆", "民宿", "住宿", "hotel"]
+        .iter()
+        .any(|k| text.contains(k));
+    if is_lodging {
+        return match_option_by_keywords(options, &["宿", "酒店", "差旅"], "住宿费");
+    }
+    match_option_by_keywords(options, &["其他", "办公", "软件"], "其他")
+}
+
+fn fill_field_list_rows(
+    template_widget: &Value,
+    invoices: &[Invoice],
+) -> (Value, HashMap<String, Vec<String>>) {
     let sample_cells = template_widget
-        .get("value")
+        .get("children")
         .and_then(Value::as_array)
-        .and_then(|rows| rows.first())
-        .and_then(Value::as_array)
+        .or_else(|| {
+            template_widget
+                .get("value")
+                .and_then(Value::as_array)
+                .and_then(|rows| rows.first())
+                .and_then(Value::as_array)
+        })
         .cloned()
         .unwrap_or_default();
+
+    let mut child_options: HashMap<String, Vec<String>> = HashMap::new();
+    for cell in &sample_cells {
+        if let Some(id) = cell.get("id").and_then(Value::as_str) {
+            let opts = extract_widget_options(cell);
+            if !opts.is_empty() {
+                child_options.insert(id.to_string(), opts);
+            }
+        }
+    }
 
     let rows: Vec<Value> = invoices
         .iter()
@@ -148,13 +301,15 @@ fn fill_field_list_rows(template_widget: &Value, invoices: &[Invoice]) -> Value 
                     let id = cell.get("id").and_then(Value::as_str)?;
                     let name = cell.get("name").and_then(Value::as_str).unwrap_or("");
                     let ctype = cell.get("type").and_then(Value::as_str).unwrap_or("input");
+                    let opts: &[String] = child_options.get(id).map_or(&[], Vec::as_slice);
                     let value = match ctype {
                         "amount" | "number" => json!(amount_yuan),
                         "date" => json!(date),
                         _ if name.contains("客户") || name.contains("项目") => {
-                            json!(inv.project_name.as_deref().unwrap_or("内部日常"))
+                            let proj = inv.project_name.as_deref().map_or("", str::trim);
+                            json!(if proj.is_empty() { "无" } else { proj })
                         }
-                        _ if name.contains("类型") => json!(inv.category.display_zh()),
+                        _ if name.contains("类型") => json!(infer_expense_subject(inv, opts)),
                         _ => json!(inv.description),
                     };
                     Some(json!({ "id": id, "name": name, "type": ctype, "value": value }))
@@ -164,7 +319,56 @@ fn fill_field_list_rows(template_widget: &Value, invoices: &[Invoice]) -> Value 
         })
         .collect();
 
-    Value::Array(rows)
+    (Value::Array(rows), child_options)
+}
+
+fn extract_widget_options(w: &Value) -> Vec<String> {
+    let mut out = Vec::new();
+    let Some(arr) = w
+        .get("option")
+        .or_else(|| w.get("options"))
+        .and_then(Value::as_array)
+    else {
+        return out;
+    };
+    for item in arr {
+        let text = item
+            .as_str()
+            .or_else(|| item.get("text").and_then(Value::as_str))
+            .or_else(|| item.get("label").and_then(Value::as_str))
+            .or_else(|| item.get("value").and_then(Value::as_str))
+            .map(str::trim)
+            .filter(|s| !s.is_empty());
+        if let Some(t) = text
+            && !out.iter().any(|existing| existing == t)
+        {
+            out.push(t.to_string());
+        }
+    }
+    out
+}
+
+fn infer_radio_value(
+    name: &str,
+    default_val: &str,
+    options: &[String],
+    invoices: &[Invoice],
+) -> String {
+    if name.contains("报销类型") && !invoices.is_empty() {
+        let subjects: Vec<String> = invoices
+            .iter()
+            .map(|inv| infer_expense_subject(inv, options))
+            .collect();
+        if let Some(first) = subjects.first()
+            && subjects.iter().all(|s| s == first)
+        {
+            return first.clone();
+        }
+    }
+    if !default_val.is_empty() {
+        return default_val.to_string();
+    }
+    options.first().cloned().unwrap_or_default()
 }
 
 /// 生成结合真实飞书审批模板的预览字段列表（供前端审批预览弹窗展示与微调）
@@ -189,12 +393,22 @@ pub fn build_approval_preview_fields(
             if id.is_empty() || wtype.is_empty() {
                 continue;
             }
+            let mut options = Vec::new();
+            let mut child_options = HashMap::new();
             let (value, editable) = match wtype {
                 "formula" => (json!(total_yuan), false),
                 "amount" | "number" => (json!(total_yuan), true),
                 "radioV2" => {
-                    let default_val = w.get("value").cloned().unwrap_or_else(|| json!(""));
-                    (default_val, true)
+                    options = extract_widget_options(w);
+                    let default_str = w.get("value").and_then(Value::as_str).unwrap_or("");
+                    let chosen = infer_radio_value(name, default_str, &options, invoices);
+                    if !chosen.is_empty()
+                        && !options.is_empty()
+                        && !options.iter().any(|o| o == &chosen)
+                    {
+                        options.insert(0, chosen.clone());
+                    }
+                    (json!(chosen), true)
                 }
                 "textarea" => (json!(summary), true),
                 "input" => (
@@ -205,7 +419,11 @@ pub fn build_approval_preview_fields(
                     true,
                 ),
                 "date" => (json!(today), true),
-                "fieldList" => (fill_field_list_rows(w, invoices), false),
+                "fieldList" => {
+                    let (rows, c_opts) = fill_field_list_rows(w, invoices);
+                    child_options = c_opts;
+                    (rows, true)
+                }
                 "attachmentV2" => (json!(file_codes), false),
                 _ => continue,
             };
@@ -215,6 +433,8 @@ pub fn build_approval_preview_fields(
                 widget_type: wtype.to_string(),
                 value,
                 editable,
+                options,
+                child_options,
             });
         }
         if !fields.is_empty() {
@@ -228,6 +448,8 @@ pub fn build_approval_preview_fields(
         widget_type: "textarea".to_string(),
         value: json!(summary),
         editable: true,
+        options: Vec::new(),
+        child_options: HashMap::new(),
     }]
 }
 

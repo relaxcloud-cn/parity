@@ -1,4 +1,4 @@
-import type { DesktopStatus } from "./agui";
+import type { DesktopStatus, WorkflowPreferences } from "./agui";
 
 export type MailProtocol = "imap" | "pop3";
 
@@ -65,6 +65,7 @@ export interface SettingsPayload {
   company: CompanySettings;
   allowedDownloadDomains: string[];
   defaultAllowedDownloadDomains: string[];
+  workflow: WorkflowPreferences;
 }
 
 export interface UpdateSettingsRequest {
@@ -83,6 +84,7 @@ export interface UpdateSettingsRequest {
   profile?: Partial<ProfileSettings>;
   company?: Partial<CompanySettings>;
   allowedDownloadDomains?: string[];
+  workflow?: Partial<WorkflowPreferences>;
 }
 
 export interface FeishuAuthStartResponse {

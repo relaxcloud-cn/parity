@@ -1,5 +1,4 @@
 import {
-  Activity,
   BookOpenCheck,
   ChevronDown,
   ChevronUp,
@@ -8,7 +7,6 @@ import {
   Mail,
   RefreshCw,
   ScanText,
-  ShieldCheck,
   Sparkles,
 } from "lucide-react";
 import type {
@@ -16,6 +14,9 @@ import type {
   LiveRunSnapshot,
   ServiceChannelTelemetry,
 } from "../../types/agui";
+import { BrandLogo } from "../BrandLogo";
+import { CountUp } from "../ui/CountUp";
+import { ShinyText } from "../ui/ShinyText";
 import { FlowConnectorSvg, resolveActiveChannelIndices } from "./TopologyConnectors";
 
 interface Props {
@@ -250,20 +251,12 @@ export function AgentTopologyPanel({
             {isBusy && (
               <span className="absolute inline-flex h-full w-full animate-ping rounded-xl bg-accent-bg/25" />
             )}
-            <span
-              className={`relative flex h-9 w-9 items-center justify-center rounded-xl ${
-                isBusy ? "bg-accent-bg text-white" : "bg-inverted text-white"
-              }`}
-            >
-              {isBusy ? (
-                <Activity className="h-4 w-4 animate-pulse" />
-              ) : (
-                <ShieldCheck className="h-4 w-4" />
-              )}
-            </span>
+            <BrandLogo className={`relative h-9 w-9 ${isBusy ? "animate-pulse" : ""}`} />
           </span>
           <div className="mt-2 text-[12.5px] font-semibold text-primary">智能调度中枢</div>
-          <div className="mt-0.5 max-w-[144px] truncate text-[11px] text-secondary">{hubPhase}</div>
+          <div className="mt-0.5 max-w-[144px] truncate text-[11px] text-secondary">
+            <ShinyText text={hubPhase} active={isBusy} />
+          </div>
         </div>
 
         <FlowConnectorSvg
@@ -286,19 +279,28 @@ export function AgentTopologyPanel({
               isBusy ? "animate-pulse bg-accent-bg" : "bg-[#16a34a]"
             }`}
           />
-          {isBusy
-            ? `正在执行 · ${hubPhase}${liveRun?.promptPreview ? ` · ${liveRun.promptPreview}` : ""}`
-            : "全部链路就绪"}
+          {isBusy ? (
+            <ShinyText
+              text={`正在执行 · ${hubPhase}${liveRun?.promptPreview ? ` · ${liveRun.promptPreview}` : ""}`}
+            />
+          ) : (
+            "全部链路就绪"
+          )}
         </span>
 
         <div className="tabular-nums flex items-center gap-6">
           <div className="text-right">
-            <div className="text-[17px] font-semibold text-primary">{summary.totalRuns}</div>
+            <div className="text-[17px] font-semibold text-primary">
+              <CountUp value={summary.totalRuns} />
+            </div>
             <div className="text-[10.5px] text-secondary">近期调用</div>
           </div>
           <div className="text-right">
             <div className="text-[17px] font-semibold text-primary">
-              {formatCompact(summary.todayTokens)}
+              <CountUp
+                value={summary.todayTokens}
+                formatter={(n) => formatCompact(Math.round(n))}
+              />
             </div>
             <div className="text-[10.5px] text-secondary">今日 Token</div>
           </div>
@@ -314,7 +316,7 @@ export function AgentTopologyPanel({
                 summary.errorRuns > 0 ? "text-error" : "text-primary"
               }`}
             >
-              {summary.errorRuns}
+              <CountUp value={summary.errorRuns} />
             </div>
             <div className="text-[10.5px] text-secondary">运行异常</div>
           </div>

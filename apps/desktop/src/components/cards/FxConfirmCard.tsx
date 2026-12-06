@@ -1,4 +1,3 @@
-import { Badge } from "@astryxdesign/core/Badge";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
@@ -8,7 +7,9 @@ import { TextInput } from "@astryxdesign/core/TextInput";
 import { Check, Globe, Loader2, RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { buildFxConfirmAction, requestFxConvert } from "../../lib/fxApi";
+import { useWorkbenchStore } from "../../lib/useWorkbenchStore";
 import type { AgUiCard, CardAction } from "../../types/agui";
+import { CountUp } from "../ui/CountUp";
 
 interface Props {
   card: AgUiCard;
@@ -26,7 +27,8 @@ export function FxConfirmCard({ card, onAction }: Props) {
   const currency = readStr(p, "currency", "USD");
   const foreignAmount = readStr(p, "foreignAmount", String(p.foreignAmount ?? "0.00"));
 
-  const [mode, setMode] = useState<"rate" | "actual">("rate");
+  const defaultFxMode = useWorkbenchStore((s) => s.config?.workflow?.defaultFxMode ?? "rate");
+  const [mode, setMode] = useState<"rate" | "actual">(defaultFxMode);
   const [rate, setRate] = useState(readStr(p, "rate", ""));
   const [rateDate, setRateDate] = useState(readStr(p, "rateDate", serviceDate));
   const [source, setSource] = useState(readStr(p, "source", "参考汇率"));
@@ -79,7 +81,7 @@ export function FxConfirmCard({ card, onAction }: Props) {
   };
 
   return (
-    <Card padding={4}>
+    <Card padding={4} elevation="low">
       <VStack gap={3}>
         <HStack justify="between" align="start" gap={2}>
           <HStack align="start" gap={2}>
@@ -94,7 +96,13 @@ export function FxConfirmCard({ card, onAction }: Props) {
               </Text>
             </VStack>
           </HStack>
-          <Badge variant="info" label={`¥${mode === "actual" ? actualYuan || "0.00" : cnyYuan}`} />
+          <span className="inline-flex shrink-0 items-center rounded-full bg-accent-muted px-2.5 py-0.5 text-xs font-semibold text-accent">
+            <CountUp
+              value={mode === "actual" ? actualYuan || "0.00" : cnyYuan}
+              decimals={2}
+              prefix="¥"
+            />
+          </span>
         </HStack>
 
         <SegmentedControl
@@ -167,13 +175,11 @@ export function FxConfirmCard({ card, onAction }: Props) {
         )}
 
         {error && (
-          <Card padding={2} variant="red">
-            <span className="text-error">
-              <Text size="xsm" color="inherit">
-                {error}
-              </Text>
-            </span>
-          </Card>
+          <div className="rounded-lg border border-error bg-error-muted px-2.5 py-1.5 text-error">
+            <Text size="xsm" color="inherit">
+              {error}
+            </Text>
+          </div>
         )}
 
         <HStack justify="end">

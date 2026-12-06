@@ -6,15 +6,16 @@ import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/Segme
 import { HStack, VStack } from "@astryxdesign/core/Stack";
 import { Text } from "@astryxdesign/core/Text";
 import { ReceiptText } from "lucide-react";
-import { useCallback, useMemo, useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { useCallback, useMemo } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { type LedgerFilter, useWorkbenchStore } from "../lib/useWorkbenchStore";
-import type { InvoiceRow } from "../types/agui";
+import type { InvoiceRole, InvoiceRow, InvoiceStatus } from "../types/agui";
 import { ExcludedInvoicesDrawer } from "./ExcludedInvoicesDrawer";
-import { SourceContextMenu, type SourceContextMenuState } from "./SourceContextMenu";
 import { SourceInvoiceRow } from "./SourceInvoiceRow";
 import { SourcesActionBar } from "./SourcesActionBar";
 import { fmtCents, parseCents } from "./sheets/sheetFormat";
+import { CountUp } from "./ui/CountUp";
 
 function matchesFilter(row: InvoiceRow, filter: LedgerFilter): boolean {
   if (filter === "all") return true;
@@ -45,11 +46,14 @@ export function SourcesPane() {
       updateInvoice: s.updateInvoice,
     })),
   );
-  const [ctxMenu, setCtxMenu] = useState<SourceContextMenuState | null>(null);
+  const reduced = useReducedMotion();
+
   const {
     activeInvoices,
     excludedInvoices,
     visible,
+    pendingCount,
+    duplicateCount,
     billableCount,
     readyCount,
     confirmedCents,
@@ -59,6 +63,8 @@ export function SourcesPane() {
     const active = invoices.filter((r) => r.status !== "skipped_duplicate");
     const excluded = invoices.filter((r) => r.status === "skipped_duplicate");
     const vis = active.filter((r) => matchesFilter(r, filter));
+    const pending = active.filter((r) => r.status === "pending" || r.status === "needs_input");
+    const duplicate = active.filter((r) => r.status === "duplicate_suspected");
     const billable = active.filter((r) => r.role !== "uninvoiced_expense");
     const confirmed = billable.filter((r) => r.status === "confirmed");
     const submitted = billable.filter((r) => r.status === "submitted");
@@ -68,6 +74,8 @@ export function SourcesPane() {
       activeInvoices: active,
       excludedInvoices: excluded,
       visible: vis,
+      pendingCount: pending.length,
+      duplicateCount: duplicate.length,
       billableCount: billable.length,
       readyCount: confirmed.length + submitted.length,
       confirmedCents: cCents,
@@ -76,16 +84,28 @@ export function SourcesPane() {
     };
   }, [invoices, filter]);
 
-  const handleContextMenu = useCallback(
-    (e: React.MouseEvent, row: InvoiceRow) => {
-      e.preventDefault();
-      selectInvoice(row.id);
-      setCtxMenu({ row, x: e.clientX, y: e.clientY });
+  const handleChangeStatus = useCallback(
+    (id: string, status: InvoiceStatus) => {
+      void updateInvoice({ id, status });
     },
-    [selectInvoice],
+    [updateInvoice],
   );
 
-  const handleQuickConfirm = useCallback(
+  const handleChangeRole = useCallback(
+    (id: string, role: InvoiceRole) => {
+      void updateInvoice({ id, role });
+    },
+    [updateInvoice],
+  );
+
+  const handlePreviewOriginal = useCallback(
+    (id: string) => {
+      openOriginalPreview(id);
+    },
+    [openOriginalPreview],
+  );
+
+  const handleRestore = useCallback(
     (id: string) => {
       selectInvoice(id);
       void updateInvoice({ id, status: "confirmed" });
@@ -95,7 +115,7 @@ export function SourcesPane() {
 
   return (
     <Card padding={0} height="100%" elevation="low">
-      <VStack height="100%" style={{ contain: "layout style paint" }}>
+      <VStack height="100%" style={{ overflow: "hidden" }}>
         <HStack hAlign="between" vAlign="center" paddingInline={4} paddingBlock={3}>
           <HStack vAlign="center" gap={2}>
             <ReceiptText size={16} />
@@ -107,10 +127,9 @@ export function SourcesPane() {
         </HStack>
 
         <Divider />
-        <SourcesActionBar />
-        <Divider />
 
-        <VStack paddingInline={3} paddingBlock={2}>
+        <VStack gap={2} paddingInline={3} paddingBlock={2}>
+          <SourcesActionBar />
           <SegmentedControl
             label="票据筛选"
             size="sm"
@@ -119,8 +138,14 @@ export function SourcesPane() {
             onChange={(val) => setFilter(val as LedgerFilter)}
           >
             <SegmentedControlItem value="all" label="全部" />
-            <SegmentedControlItem value="pending" label="待核验" />
-            <SegmentedControlItem value="duplicate" label="疑似重复" />
+            <SegmentedControlItem
+              value="pending"
+              label={pendingCount > 0 ? `待核验 ${pendingCount}` : "待核验"}
+            />
+            <SegmentedControlItem
+              value="duplicate"
+              label={duplicateCount > 0 ? `疑似重复 ${duplicateCount}` : "疑似重复"}
+            />
             <SegmentedControlItem value="confirmed" label="可报销" />
           </SegmentedControl>
         </VStack>
@@ -139,21 +164,32 @@ export function SourcesPane() {
               }
             />
           )}
-          {visible.map((row) => (
-            <SourceInvoiceRow
-              key={row.id}
-              row={row}
-              onSelect={selectInvoice}
-              onContextMenu={handleContextMenu}
-              onMention={requestMentionInvoice}
-              onOpenSheet={openInvoiceSheet}
-              onQuickConfirm={handleQuickConfirm}
-            />
-          ))}
+          <AnimatePresence initial={false}>
+            {visible.map((row) => (
+              <motion.div
+                key={row.id}
+                layout={!reduced}
+                initial={reduced ? false : { opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={reduced ? { opacity: 0 } : { opacity: 0, height: 0, overflow: "hidden" }}
+                transition={{ duration: reduced ? 0 : 0.18, ease: [0.22, 1, 0.36, 1] }}
+              >
+                <SourceInvoiceRow
+                  row={row}
+                  onSelect={selectInvoice}
+                  onMention={requestMentionInvoice}
+                  onPreviewOriginal={handlePreviewOriginal}
+                  onOpenSheet={openInvoiceSheet}
+                  onChangeStatus={handleChangeStatus}
+                  onChangeRole={handleChangeRole}
+                />
+              </motion.div>
+            ))}
+          </AnimatePresence>
           <ExcludedInvoicesDrawer
             items={excludedInvoices}
             onSelect={selectInvoice}
-            onRestore={handleQuickConfirm}
+            onRestore={handleRestore}
           />
         </VStack>
 
@@ -165,7 +201,7 @@ export function SourcesPane() {
               当前可报销总额
             </Text>
             <Text type="large" weight="semibold" hasTabularNumbers>
-              ¥{fmtCents(reimbursableCents)}
+              <CountUp value={reimbursableCents / 100} decimals={2} prefix="¥" />
             </Text>
           </HStack>
           <HStack hAlign="between" vAlign="center">
@@ -178,19 +214,6 @@ export function SourcesPane() {
             </Text>
           </HStack>
         </VStack>
-
-        {ctxMenu && (
-          <SourceContextMenu
-            menu={ctxMenu}
-            onClose={() => setCtxMenu(null)}
-            onMention={requestMentionInvoice}
-            onEdit={selectInvoice}
-            onPreviewOriginal={(id) => openOriginalPreview(id)}
-            onOpenSheet={(row) => openInvoiceSheet(row.category)}
-            onChangeStatus={(id, status) => void updateInvoice({ id, status })}
-            onChangeRole={(id, role) => void updateInvoice({ id, role })}
-          />
-        )}
       </VStack>
     </Card>
   );

@@ -1,3 +1,4 @@
+import { AnimatePresence } from "motion/react";
 import { useEffect } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { AgentStreamPane } from "./components/AgentStreamPane";
@@ -6,6 +7,7 @@ import { SourcesPane } from "./components/SourcesPane";
 import { StudioPane } from "./components/StudioPane";
 import { TopBar } from "./components/TopBar";
 import { OriginalFilePreviewModal } from "./components/sheets/OriginalFilePreviewModal";
+import { AnimatedContent } from "./components/ui/AnimatedContent";
 import { ApprovalHistoryView } from "./components/views/ApprovalHistoryView";
 import { BatchesHomeView } from "./components/views/BatchesHomeView";
 import { MemoryView } from "./components/views/MemoryView";
@@ -46,18 +48,28 @@ export function App() {
         <NavRail />
 
         <main className="print-reset min-w-0 flex-1 overflow-hidden p-3 pl-1">
-          {activeNav === "batches" && <BatchesHomeView />}
-          {activeNav === "workbench" && (
-            <div className="print-reset grid h-full grid-cols-[29fr_43fr_28fr] gap-3 overflow-hidden">
-              <SourcesPane />
-              <AgentStreamPane />
-              <StudioPane />
-            </div>
-          )}
-          {activeNav === "approvals" && <ApprovalHistoryView />}
-          {activeNav === "memory" && <MemoryView />}
-          {activeNav === "usage" && <UsageMonitorView />}
-          {activeNav === "settings" && <SettingsView />}
+          <AnimatePresence mode="wait" initial={false}>
+            <AnimatedContent
+              key={activeNav}
+              distance={6}
+              duration={0.18}
+              scale={0.996}
+              className="print-reset h-full"
+            >
+              {activeNav === "batches" && <BatchesHomeView />}
+              {activeNav === "workbench" && (
+                <div className="print-reset grid h-full grid-cols-[29fr_43fr_28fr] gap-3 overflow-hidden">
+                  <SourcesPane />
+                  <AgentStreamPane />
+                  <StudioPane />
+                </div>
+              )}
+              {activeNav === "approvals" && <ApprovalHistoryView />}
+              {activeNav === "memory" && <MemoryView />}
+              {activeNav === "usage" && <UsageMonitorView />}
+              {activeNav === "settings" && <SettingsView />}
+            </AnimatedContent>
+          </AnimatePresence>
         </main>
       </div>
       <OriginalFilePreviewModal />

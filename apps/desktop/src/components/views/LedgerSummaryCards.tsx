@@ -5,6 +5,7 @@ import type {
   LedgerStatsPayload,
   PeriodSummaryDto,
 } from "../../types/ledgerStats";
+import { CountUp } from "../ui/CountUp";
 
 interface Props {
   stats: LedgerStatsPayload | null;
@@ -39,8 +40,8 @@ function ApprovedSummaryCard({
             </span>
           )}
         </div>
-        <div className="tabular-nums mt-1 text-[22px] font-semibold tracking-[-0.02em] text-success">
-          ¥{summary?.approvedYuan ?? "0.00"}
+        <div className="tabular-nums mt-1 text-[22px] font-semibold tracking-[-0.02em] text-primary">
+          <CountUp value={summary?.approvedYuan ?? "0.00"} decimals={2} prefix="¥" />
         </div>
       </div>
       <div className="tabular-nums mt-1.5 flex flex-wrap items-center justify-between gap-1 border-t border-border pt-2 text-[11px] text-secondary">
@@ -79,8 +80,12 @@ function AdvanceExposureCard({
             </span>
           )}
         </div>
-        <div className="tabular-nums mt-1 text-[22px] font-semibold tracking-[-0.02em] text-accent">
-          ¥{advance?.totalYuan ?? "0.00"}
+        <div
+          className={`tabular-nums mt-1 text-[22px] font-semibold tracking-[-0.02em] ${
+            totalCount > 0 ? "text-primary" : "text-secondary"
+          }`}
+        >
+          <CountUp value={advance?.totalYuan ?? "0.00"} decimals={2} prefix="¥" />
         </div>
       </div>
       <div className="mt-1.5 border-t border-border pt-2 text-[11px] text-secondary">
@@ -138,7 +143,7 @@ function ProtectionSummaryCard({
           </span>
         </div>
         <div className="tabular-nums mt-1 text-[22px] font-semibold tracking-[-0.02em] text-primary">
-          {totalCount} 条记录
+          <CountUp value={totalCount} suffix=" 条记录" />
         </div>
       </div>
       <div className="mt-1.5 flex items-center justify-between gap-2 border-t border-border pt-2 text-[11px] text-secondary">
@@ -186,8 +191,12 @@ export function LedgerSummaryCards({
               待回款
             </span>
           </div>
-          <div className="tabular-nums mt-1 text-[22px] font-semibold tracking-[-0.02em] text-warning">
-            ¥{summary?.inFlightYuan ?? "0.00"}
+          <div
+            className={`tabular-nums mt-1 text-[22px] font-semibold tracking-[-0.02em] ${
+              (summary?.inFlightCount ?? 0) > 0 ? "text-warning" : "text-secondary"
+            }`}
+          >
+            <CountUp value={summary?.inFlightYuan ?? "0.00"} decimals={2} prefix="¥" />
           </div>
         </div>
         <div className="tabular-nums mt-1.5 border-t border-border pt-2 text-[11px] text-secondary">

@@ -1,13 +1,17 @@
 import { Badge } from "@astryxdesign/core/Badge";
-import { Button } from "@astryxdesign/core/Button";
-import { Card } from "@astryxdesign/core/Card";
+import { ClickableCard } from "@astryxdesign/core/ClickableCard";
+import { ContextMenu } from "@astryxdesign/core/ContextMenu";
+import { IconButton } from "@astryxdesign/core/IconButton";
+import { MoreMenu } from "@astryxdesign/core/MoreMenu";
 import { HStack, VStack } from "@astryxdesign/core/Stack";
 import { StatusDot } from "@astryxdesign/core/StatusDot";
 import { Text } from "@astryxdesign/core/Text";
-import { AtSign, Check, FileSpreadsheet, SlidersHorizontal } from "lucide-react";
-import { memo } from "react";
+import { Tooltip } from "@astryxdesign/core/Tooltip";
+import { AtSign } from "lucide-react";
+import { memo, useMemo } from "react";
 import { useWorkbenchStore } from "../lib/useWorkbenchStore";
-import type { InvoiceCategory, InvoiceRow, InvoiceStatus } from "../types/agui";
+import type { InvoiceCategory, InvoiceRole, InvoiceRow, InvoiceStatus } from "../types/agui";
+import { buildInvoiceMenuItems } from "./SourceContextMenu";
 
 const CATEGORY_LABEL: Record<InvoiceCategory, string> = {
   daily: "日常费用",
@@ -19,15 +23,22 @@ const CATEGORY_LABEL: Record<InvoiceCategory, string> = {
 type DotVariant = "success" | "warning" | "error" | "accent" | "neutral";
 type BadgeVariant = "neutral" | "info" | "success" | "warning" | "purple";
 
-const STATUS_META: Record<InvoiceStatus, { label: string; dot: DotVariant; badge: BadgeVariant }> =
-  {
-    pending: { label: "待核验", dot: "neutral", badge: "neutral" },
-    duplicate_suspected: { label: "疑似重复", dot: "warning", badge: "warning" },
-    skipped_duplicate: { label: "已排除", dot: "neutral", badge: "neutral" },
-    needs_input: { label: "待补充", dot: "accent", badge: "info" },
-    confirmed: { label: "可报销", dot: "success", badge: "success" },
-    submitted: { label: "已提交", dot: "accent", badge: "purple" },
-  };
+const STATUS_META: Record<
+  InvoiceStatus,
+  { label: string; dot: DotVariant; badge: BadgeVariant; highlightBadge: boolean }
+> = {
+  pending: { label: "待核验", dot: "neutral", badge: "neutral", highlightBadge: true },
+  duplicate_suspected: {
+    label: "疑似重复",
+    dot: "warning",
+    badge: "warning",
+    highlightBadge: true,
+  },
+  skipped_duplicate: { label: "已排除", dot: "neutral", badge: "neutral", highlightBadge: false },
+  needs_input: { label: "待补充", dot: "accent", badge: "info", highlightBadge: true },
+  confirmed: { label: "可报销", dot: "success", badge: "success", highlightBadge: false },
+  submitted: { label: "已提交", dot: "accent", badge: "purple", highlightBadge: true },
+};
 
 function roleBadge(row: InvoiceRow): { label: string; variant: BadgeVariant } | null {
   if (row.role === "substitute") {
@@ -45,122 +56,128 @@ function roleBadge(row: InvoiceRow): { label: string; variant: BadgeVariant } | 
 interface Props {
   row: InvoiceRow;
   onSelect: (id: string) => void;
-  onContextMenu: (e: React.MouseEvent, row: InvoiceRow) => void;
   onMention: (row: InvoiceRow) => void;
+  onPreviewOriginal: (id: string) => void;
   onOpenSheet: (category: InvoiceCategory) => void;
-  onQuickConfirm: (id: string) => void;
+  onChangeStatus: (id: string, status: InvoiceStatus) => void;
+  onChangeRole: (id: string, role: InvoiceRole) => void;
 }
 
 export const SourceInvoiceRow = memo(function SourceInvoiceRow({
   row,
   onSelect,
-  onContextMenu,
   onMention,
+  onPreviewOriginal,
   onOpenSheet,
-  onQuickConfirm,
+  onChangeStatus,
+  onChangeRole,
 }: Props) {
   const selected = useWorkbenchStore((s) => s.selectedInvoiceId === row.id);
   const meta = STATUS_META[row.status];
-  const canQuickConfirm = row.status !== "confirmed" && row.status !== "submitted";
   const pill = roleBadge(row);
 
-  return (
-    <div onContextMenu={(e) => onContextMenu(e, row)}>
-      <Card
-        padding={3}
-        variant={selected ? "blue" : "default"}
-        elevation={selected ? "low" : "none"}
-      >
-        <VStack gap={1.5}>
-          <button
-            type="button"
-            onClick={() => onSelect(row.id)}
-            style={{
-              width: "100%",
-              textAlign: "left",
-              background: "none",
-              border: 0,
-              padding: 0,
-              cursor: "pointer",
-            }}
-          >
-            <VStack gap={1.5}>
-              <HStack hAlign="between" vAlign="center" gap={2}>
-                <HStack vAlign="center" gap={1.5} style={{ minWidth: 0 }}>
-                  <StatusDot variant={meta.dot} label={meta.label} />
-                  <Text type="label" weight="medium" maxLines={1}>
-                    {row.vendor}
-                  </Text>
-                  {pill && <Badge variant={pill.variant} label={pill.label} />}
-                </HStack>
-                <Text type="label" weight="semibold" hasTabularNumbers>
-                  ¥{row.amountYuan}
-                </Text>
-              </HStack>
+  const menuItems = useMemo(
+    () =>
+      buildInvoiceMenuItems(row, {
+        onMention,
+        onEdit: onSelect,
+        onPreviewOriginal,
+        onOpenSheet: (target) => onOpenSheet(target.category),
+        onChangeStatus,
+        onChangeRole,
+      }),
+    [row, onMention, onSelect, onPreviewOriginal, onOpenSheet, onChangeStatus, onChangeRole],
+  );
 
-              <Text type="supporting" color="secondary" maxLines={1}>
-                {row.description}
+  return (
+    <ContextMenu
+      items={menuItems}
+      size="sm"
+      menuWidth={210}
+      label={`${row.vendor} 票据操作`}
+      onOpenChange={(open) => {
+        if (open) onSelect(row.id);
+      }}
+    >
+      <div className="group">
+        <ClickableCard
+          label={`${row.vendor} ¥${row.amountYuan}`}
+          padding={3}
+          variant="default"
+          elevation="none"
+          aria-current={selected ? "true" : undefined}
+          style={
+            selected
+              ? {
+                  backgroundColor: "var(--color-accent-muted)",
+                  boxShadow: "inset 0 0 0 1.5px var(--color-accent)",
+                }
+              : undefined
+          }
+          onClick={() => onSelect(row.id)}
+        >
+          <VStack gap={1}>
+            <HStack hAlign="between" vAlign="center" gap={2}>
+              <HStack vAlign="center" gap={1.5} style={{ minWidth: 0 }}>
+                <StatusDot variant={meta.dot} label={meta.label} />
+                <Text type="label" weight="semibold" maxLines={1}>
+                  {row.vendor}
+                </Text>
+                {pill && <Badge variant={pill.variant} label={pill.label} />}
+              </HStack>
+              <Text type="label" weight="semibold" hasTabularNumbers style={{ flexShrink: 0 }}>
+                ¥{row.amountYuan}
+              </Text>
+            </HStack>
+
+            <Text type="supporting" color="secondary" maxLines={1}>
+              {row.description}
+            </Text>
+
+            <HStack hAlign="between" vAlign="center" gap={2} style={{ minHeight: 24 }}>
+              <Text type="supporting" color="secondary" hasTabularNumbers maxLines={1}>
+                {row.serviceDate} · {CATEGORY_LABEL[row.category]}
+                {row.projectName ? ` · ${row.projectName}` : ""}
               </Text>
 
-              <HStack hAlign="between" vAlign="center" gap={2}>
-                <Text type="supporting" color="secondary" hasTabularNumbers maxLines={1}>
-                  {row.serviceDate} · {CATEGORY_LABEL[row.category]}
-                  {row.projectName ? ` · ${row.projectName}` : ""}
-                </Text>
-                <Badge variant={meta.badge} label={meta.label} />
+              <HStack vAlign="center" gap={0.5} style={{ flexShrink: 0 }}>
+                {meta.highlightBadge && <Badge variant={meta.badge} label={meta.label} />}
+                <div
+                  className={
+                    selected
+                      ? "flex items-center gap-0.5 opacity-100 transition-opacity"
+                      : "flex items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"
+                  }
+                >
+                  <Tooltip content="在对话中 @ 提及" placement="above">
+                    <IconButton
+                      size="sm"
+                      variant="ghost"
+                      label="在对话中 @ 提及"
+                      icon={<AtSign size={13} />}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onMention(row);
+                      }}
+                    />
+                  </Tooltip>
+                  <MoreMenu
+                    items={menuItems}
+                    size="sm"
+                    variant="ghost"
+                    label="更多票据操作"
+                    placement="below"
+                    alignment="end"
+                    onOpenChange={(open) => {
+                      if (open) onSelect(row.id);
+                    }}
+                  />
+                </div>
               </HStack>
-            </VStack>
-          </button>
-
-          {selected && (
-            <HStack gap={1.5} wrap="wrap" paddingBlockStart={1}>
-              <Button
-                size="sm"
-                variant="ghost"
-                label="提及"
-                icon={<AtSign size={12} />}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onMention(row);
-                }}
-              />
-              <Button
-                size="sm"
-                variant="ghost"
-                label="贴票单"
-                icon={<FileSpreadsheet size={12} />}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onOpenSheet(row.category);
-                }}
-              />
-              {canQuickConfirm ? (
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  label="确认报销"
-                  icon={<Check size={12} />}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onQuickConfirm(row.id);
-                  }}
-                />
-              ) : (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  label="编辑归类"
-                  icon={<SlidersHorizontal size={12} />}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onSelect(row.id);
-                  }}
-                />
-              )}
             </HStack>
-          )}
-        </VStack>
-      </Card>
-    </div>
+          </VStack>
+        </ClickableCard>
+      </div>
+    </ContextMenu>
   );
 });

@@ -45,6 +45,7 @@ export interface StackProps {
   autoplay?: boolean;
   autoplayDelay?: number;
   pauseOnHover?: boolean;
+  activeIndex?: number;
   onChange?: (index: number) => void;
   className?: string;
   style?: CSSProperties;
@@ -69,6 +70,7 @@ export function Stack({
   autoplay = false,
   autoplayDelay = 3000,
   pauseOnHover = false,
+  activeIndex,
   onChange,
   className = "",
   style,
@@ -189,6 +191,16 @@ export function Stack({
     }
     if (top !== undefined) onChangeRef.current?.(top);
   }, [top]);
+
+  useEffect(() => {
+    if (activeIndex === undefined || activeIndex < 0 || activeIndex >= count) return;
+    if (orderRef.current[0] === activeIndex) return;
+    const pos = orderRef.current.indexOf(activeIndex);
+    if (pos <= 0) return;
+    const rotated = [...orderRef.current.slice(pos), ...orderRef.current.slice(0, pos)];
+    orderRef.current = rotated;
+    setOrder(rotated);
+  }, [activeIndex, count]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: restart autoplay timer on order change
   useEffect(() => {

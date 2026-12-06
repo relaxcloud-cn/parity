@@ -56,6 +56,74 @@ function ShortFieldControl({
   );
 }
 
+function formatCellDisplay(val: string, cellType?: string): string {
+  if (cellType === "amount" || cellType === "number") return `¥${val}`;
+  if (cellType === "date") {
+    const match = val.match(/^(\d{4}-\d{2}-\d{2})/);
+    if (match?.[1]) return match[1];
+  }
+  return val;
+}
+
+function FieldListCellEditor({
+  cell,
+  editable,
+  options,
+  onChange,
+}: {
+  cell: FieldListCell;
+  editable: boolean;
+  options: string[];
+  onChange: (val: string) => void;
+}) {
+  const val = String(cell.value ?? "");
+  const isAmount = cell.type === "amount" || cell.type === "number";
+  const isDate = cell.type === "date";
+  const canEdit = editable && !isAmount && !isDate;
+  const selectOpts =
+    options.length > 0 && val && !options.includes(val) ? [val, ...options] : options;
+
+  let content = (
+    <span
+      className={`px-1 text-secondary ${isAmount || isDate ? "tabular-nums whitespace-nowrap" : ""}`}
+    >
+      {formatCellDisplay(val, cell.type)}
+    </span>
+  );
+  if (canEdit && selectOpts.length > 0) {
+    content = (
+      <select
+        value={val}
+        onChange={(e) => onChange(e.target.value)}
+        className="w-full min-w-[82px] rounded-md border border-transparent bg-transparent px-1 py-0.5 text-[11.5px] text-primary outline-none hover:border-border focus:border-accent focus:bg-card"
+      >
+        {selectOpts.map((opt) => (
+          <option key={opt} value={opt}>
+            {opt}
+          </option>
+        ))}
+      </select>
+    );
+  } else if (canEdit) {
+    content = (
+      <input
+        type="text"
+        value={val}
+        onChange={(e) => onChange(e.target.value)}
+        className="w-full min-w-[76px] rounded-md border border-transparent bg-transparent px-1.5 py-0.5 text-[11.5px] text-primary outline-none hover:border-border focus:border-accent focus:bg-card"
+      />
+    );
+  }
+
+  return (
+    <td
+      className={`px-2 py-1.5 ${isAmount ? "tabular-nums whitespace-nowrap text-right font-semibold text-primary" : isDate ? "tabular-nums whitespace-nowrap" : ""}`}
+    >
+      {content}
+    </td>
+  );
+}
+
 function FieldListTable({
   field,
   onChangeRows,
@@ -82,12 +150,12 @@ function FieldListTable({
       <div className="overflow-x-auto">
         <table className="w-full border-collapse text-left text-[11.5px]">
           <thead>
-            <tr className="border-b border-border bg-[#fafbfc] text-[10.5px] font-medium text-secondary">
-              <th className="w-8 px-2.5 py-1.5 text-center">#</th>
+            <tr className="border-b border-border bg-muted/60 text-[10.5px] font-medium text-secondary">
+              <th className="w-8 whitespace-nowrap px-2.5 py-1.5 text-center">#</th>
               {columns.map((col, ci) => (
                 <th
                   key={`${field.id}_h_${ci}`}
-                  className={`px-2.5 py-1.5 ${
+                  className={`whitespace-nowrap px-2.5 py-1.5 ${
                     col.type === "amount" || col.type === "number" ? "text-right" : ""
                   }`}
                 >
@@ -96,49 +164,19 @@ function FieldListTable({
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-black/[0.04]">
+          <tbody className="divide-y divide-border/60">
             {rows.map((cells, ri) => (
               <tr key={`${field.id}_r_${ri}`} className="hover:bg-muted/70">
                 <td className="tabular-nums px-2.5 py-1.5 text-center text-secondary">{ri + 1}</td>
-                {cells.map((cell, ci) => {
-                  const val = String(cell.value ?? "");
-                  const isAmount = cell.type === "amount" || cell.type === "number";
-                  const canEdit = field.editable && !isAmount && cell.type !== "date";
-                  const cellOpts = field.childOptions?.[cell.id] ?? [];
-                  const selectOpts =
-                    cellOpts.length > 0 && val && !cellOpts.includes(val)
-                      ? [val, ...cellOpts]
-                      : cellOpts;
-                  return (
-                    <td
-                      key={`${field.id}_${ri}_${ci}`}
-                      className={`px-2 py-1 ${isAmount ? "tabular-nums text-right font-semibold text-primary" : ""}`}
-                    >
-                      {canEdit && selectOpts.length > 0 ? (
-                        <select
-                          value={val}
-                          onChange={(e) => updateCell(ri, ci, e.target.value)}
-                          className="w-full min-w-[82px] rounded-md border border-transparent bg-transparent px-1 py-0.5 text-[11.5px] text-primary outline-none hover:border-border focus:border-accent focus:bg-card"
-                        >
-                          {selectOpts.map((opt) => (
-                            <option key={opt} value={opt}>
-                              {opt}
-                            </option>
-                          ))}
-                        </select>
-                      ) : canEdit ? (
-                        <input
-                          type="text"
-                          value={val}
-                          onChange={(e) => updateCell(ri, ci, e.target.value)}
-                          className="w-full min-w-[76px] rounded-md border border-transparent bg-transparent px-1.5 py-0.5 text-[11.5px] text-primary outline-none hover:border-border focus:border-accent focus:bg-card"
-                        />
-                      ) : (
-                        <span className="px-1 text-secondary">{isAmount ? `¥${val}` : val}</span>
-                      )}
-                    </td>
-                  );
-                })}
+                {cells.map((cell, ci) => (
+                  <FieldListCellEditor
+                    key={`${field.id}_${ri}_${ci}`}
+                    cell={cell}
+                    editable={field.editable}
+                    options={field.childOptions?.[cell.id] ?? []}
+                    onChange={(nextVal) => updateCell(ri, ci, nextVal)}
+                  />
+                ))}
               </tr>
             ))}
           </tbody>

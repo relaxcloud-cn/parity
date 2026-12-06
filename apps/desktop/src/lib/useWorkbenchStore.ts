@@ -47,9 +47,11 @@ export interface WorkbenchStore {
   sheetTab: SheetTab;
   printModalOpen: boolean;
   previewOriginalInvoiceIds: string[];
+  pendingMentionInvoice: InvoiceRow | null;
   pendingSuggestionCount: number;
   running: boolean;
   setActiveNav: (nav: NavSection) => void;
+  requestMentionInvoice: (row: InvoiceRow | null) => void;
   setConfig: (config: AppConfigSummary) => void;
   setDesktopStatus: (status: DesktopStatus) => void;
   setMemories: (memories: MemoryEntry[]) => void;
@@ -86,8 +88,27 @@ export interface WorkbenchStore {
 const initialInvoices = isTauriRuntime() ? [] : INITIAL_DEMO_INVOICES;
 const EMPTY_USAGE: TokenUsage = { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 };
 
+const VALID_NAVS: NavSection[] = [
+  "batches",
+  "workbench",
+  "approvals",
+  "memory",
+  "usage",
+  "settings",
+];
+
+function readInitialNav(): NavSection {
+  try {
+    const param = new URLSearchParams(window.location.search).get("nav") as NavSection | null;
+    if (param && VALID_NAVS.includes(param)) return param;
+  } catch {
+    // ignore
+  }
+  return "batches";
+}
+
 export const useWorkbenchStore = create<WorkbenchStore>((set, get) => ({
-  activeNav: "batches",
+  activeNav: readInitialNav(),
   timeline: [],
   activeThreadId: null,
   activeSessionTitle: "当前报销核验",
@@ -108,10 +129,12 @@ export const useWorkbenchStore = create<WorkbenchStore>((set, get) => ({
   sheetTab: "daily",
   printModalOpen: false,
   previewOriginalInvoiceIds: [],
+  pendingMentionInvoice: null,
   pendingSuggestionCount: 0,
   running: false,
 
   setActiveNav: (activeNav) => set({ activeNav }),
+  requestMentionInvoice: (pendingMentionInvoice) => set({ pendingMentionInvoice }),
   setConfig: (config) => set({ config }),
   setDesktopStatus: (desktopStatus) => set({ desktopStatus }),
   setMemories: (memories) => set({ memories }),

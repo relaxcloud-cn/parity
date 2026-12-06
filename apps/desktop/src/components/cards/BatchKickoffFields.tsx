@@ -129,6 +129,7 @@ export function KickoffSourceSection({
               type="checkbox"
               checked={includeInbox}
               onChange={(e) => onInboxChange(e.target.checked)}
+              className="accent-[var(--color-accent)]"
             />
             <span>同时检索收件箱，避免未归档发票遗漏</span>
           </label>

@@ -20,7 +20,7 @@ interface TravelRow {
 }
 
 const INPUT =
-  "w-full rounded-[3px] bg-transparent px-1 py-0.5 text-inherit outline-none focus:bg-[#0071e3]/[0.06]";
+  "w-full rounded-[3px] bg-transparent px-1 py-0.5 text-inherit outline-none focus:bg-[#3b5bdb]/[0.06]";
 const TH = "border border-black bg-[#fafafa] px-2 py-1.5 text-center font-semibold";
 const TD = "border border-black px-2 py-1.5 align-middle";
 

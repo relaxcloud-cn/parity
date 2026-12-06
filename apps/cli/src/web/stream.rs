@@ -48,7 +48,12 @@ pub fn build_runtime_and_status(
     steering: SteeringHandle,
     ocr_engine: Arc<RapidOcrEngine>,
 ) -> (Option<Arc<AgentRuntime>>, DesktopStatus) {
-    let (feishu_mail, appr_prov) = build_feishu_connectors(dotenv, feishu_token_path, cfg);
+    let (feishu_mail, raw_appr_prov) = build_feishu_connectors(dotenv, feishu_token_path, cfg);
+    let appr_prov = if cfg.workflow.use_feishu_approval {
+        raw_appr_prov
+    } else {
+        None
+    };
     let has_feishu_mail = feishu_mail.is_some();
     let has_feishu_approval = appr_prov.is_some();
 
@@ -262,10 +267,13 @@ async fn build_prompt_with_attachments(
 
 pub(crate) fn refresh_session_system_prompt(state: &ServerState, session: &mut AgentSession) {
     let memories = snapshot_memories(&state.ledger);
+    let cfg = state.current_cfg();
     let status = state.current_status();
     let caps = PromptCapabilities {
         has_feishu_mail: status.has_mail_source,
         has_feishu_approval: status.has_feishu_approval,
+        enable_substitute_invoices: cfg.workflow.enable_substitute_invoices,
+        need_paper_sheet: cfg.workflow.need_paper_sheet,
     };
     let fresh =
         crate::agents::build_reimbursement_agent_prompt(&memories, &state.skill_catalog, caps);

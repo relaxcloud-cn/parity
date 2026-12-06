@@ -74,7 +74,7 @@ export function ClassifyConfirmCard({ card, onAction, onInspectInvoice }: Props)
   const single = items[0];
 
   return (
-    <Card padding={4}>
+    <Card padding={4} elevation="low">
       <VStack gap={3}>
         <HStack justify="between" align="center" gap={2}>
           <HStack align="center" gap={1.5}>

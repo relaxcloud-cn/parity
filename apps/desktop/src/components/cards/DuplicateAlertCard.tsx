@@ -64,7 +64,7 @@ export function DuplicateAlertCard({ card, onAction, onInspectInvoice }: Props) 
     );
 
   return (
-    <Card padding={4} variant="yellow">
+    <Card padding={4} elevation="low" style={{ borderLeft: "3px solid var(--color-warning)" }}>
       <VStack gap={3}>
         <HStack justify="between" align="center" gap={2} wrap="wrap">
           <HStack align="center" gap={1.5} className="min-w-0">
@@ -98,7 +98,7 @@ export function DuplicateAlertCard({ card, onAction, onInspectInvoice }: Props) 
           {items.map((it) => {
             const dec = decisions[it.key] ?? "skip_duplicate";
             return (
-              <Card key={it.key} padding={3} variant="default">
+              <Card key={it.key} padding={3} variant="muted">
                 <VStack gap={1.5}>
                   {isBatch && (
                     <HStack justify="between" align="center" gap={2} wrap="wrap">

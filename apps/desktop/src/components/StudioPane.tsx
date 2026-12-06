@@ -5,10 +5,8 @@ import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/Segme
 import { HStack, VStack } from "@astryxdesign/core/Stack";
 import { Text } from "@astryxdesign/core/Text";
 import { Download, Eye, FileText, Printer } from "lucide-react";
-import { useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { type SheetTab, useWorkbenchStore } from "../lib/useWorkbenchStore";
-import { ApprovalPreviewModal } from "./ApprovalPreviewModal";
 import { InvoiceInspectorPanel } from "./InvoiceInspectorPanel";
 import { StudioDeliveryBar } from "./StudioDeliveryBar";
 import { EditableReimbursementSheet } from "./sheets/EditableReimbursementSheet";
@@ -26,6 +24,7 @@ export function StudioPane() {
     printModalOpen,
     setPrintModalOpen,
     artifacts,
+    startPrompt,
   } = useWorkbenchStore(
     useShallow((s) => ({
       invoices: s.invoices,
@@ -37,10 +36,10 @@ export function StudioPane() {
       printModalOpen: s.printModalOpen,
       setPrintModalOpen: s.setPrintModalOpen,
       artifacts: s.artifacts,
+      startPrompt: s.startPrompt,
     })),
   );
 
-  const [approvalModalOpen, setApprovalModalOpen] = useState(false);
   const matched = invoices.filter(
     (i) =>
       i.role !== "uninvoiced_expense" &&
@@ -127,10 +126,12 @@ export function StudioPane() {
               <Divider />
 
               <VStack padding={3} gap={3} isScrollable style={{ flex: 1 }} className="print-reset">
-                <Card padding={0} style={{ minWidth: 540 }} className="print-reset">
-                  <EditableReimbursementSheet tab={sheetTab} invoices={matched} config={config} />
-                </Card>
-                <div style={{ minWidth: 540 }} className="print-reset">
+                <div className="w-full shrink-0 overflow-x-auto rounded-lg border border-border bg-white shadow-xs print-reset">
+                  <div className="min-w-[520px] print-reset">
+                    <EditableReimbursementSheet tab={sheetTab} invoices={matched} config={config} />
+                  </div>
+                </div>
+                <div className="w-full shrink-0 print-reset">
                   <OriginalAttachmentsPrintSection invoices={matched} layout="2up" compact />
                 </div>
               </VStack>
@@ -174,12 +175,17 @@ export function StudioPane() {
             </VStack>
           )}
 
-          <StudioDeliveryBar onOpenApprovalPreview={() => setApprovalModalOpen(true)} />
+          <StudioDeliveryBar
+            onOpenApprovalPreview={() => {
+              void startPrompt(
+                "请加载 feishu-approval-splitting 剧本，先查询飞书审批模板定义与我的历史报销习惯，把当前批次已确认票据智能拆单填报，并通过 approval_confirm 卡片展示多单预览供我核对提交。",
+              );
+            }}
+          />
         </VStack>
       </Card>
 
       <PrintPreviewModal />
-      <ApprovalPreviewModal open={approvalModalOpen} onClose={() => setApprovalModalOpen(false)} />
     </>
   );
 }

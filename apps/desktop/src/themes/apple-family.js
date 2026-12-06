@@ -202,11 +202,11 @@ export const appleClassicTheme = {
     "--color-icon-gray": "light-dark(#474747, #9e9e9e)",
     "--color-text-gray": "light-dark(#424245, #d1d1d6)",
     "--radius-none": "0px",
-    "--radius-inner": "10px",
-    "--radius-element": "20px",
-    "--radius-container": "30px",
-    "--radius-page": "70px",
-    "--radius-chat": "28px",
+    "--radius-inner": "6px",
+    "--radius-element": "8px",
+    "--radius-container": "12px",
+    "--radius-page": "14px",
+    "--radius-chat": "18px",
     "--radius-full": "9999px",
     "--shadow-low": "0 2px 4px light-dark(oklch(0 0 0 / 5%), oklch(0 0 0 / 25%)), 0 4px 8px light-dark(oklch(0 0 0 / 10%), oklch(0 0 0 / 40%)), inset 0 0 0 1px light-dark(transparent, oklch(1 0 0 / 8%))",
     "--shadow-med": "0 2px 4px light-dark(oklch(0 0 0 / 5%), oklch(0 0 0 / 35%)), 0 4px 12px light-dark(oklch(0 0 0 / 10%), oklch(0 0 0 / 50%)), inset 0 0 0 1px light-dark(transparent, oklch(1 0 0 / 12%))",
@@ -393,6 +393,26 @@ export const appleClassicTheme = {
       "variant:gray": {
         "backgroundColor": "var(--color-background-gray)",
         "color": "var(--color-text-gray)"
+      },
+      "variant:success": {
+        "backgroundColor": "var(--color-success-muted)",
+        "color": "var(--color-on-success-muted)",
+        "boxShadow": "inset 0 0 0 1px var(--color-border-green)"
+      },
+      "variant:warning": {
+        "backgroundColor": "var(--color-warning-muted)",
+        "color": "var(--color-on-warning-muted)",
+        "boxShadow": "inset 0 0 0 1px var(--color-border-yellow)"
+      },
+      "variant:info": {
+        "backgroundColor": "var(--color-info-muted)",
+        "color": "var(--color-on-info-muted)",
+        "boxShadow": "inset 0 0 0 1px var(--color-border-blue)"
+      },
+      "variant:error": {
+        "backgroundColor": "var(--color-error-muted)",
+        "color": "var(--color-on-error-muted)",
+        "boxShadow": "inset 0 0 0 1px var(--color-border-red)"
       }
     },
     "segmented-control": {
@@ -552,10 +572,6 @@ export const appleClassicTheme = {
         "family": "SF Mono",
         "fallbacks": "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace"
       }
-    },
-    "radius": {
-      "base": 8,
-      "multiplier": 1.25
     },
     "motion": {
       "fast": 125,
@@ -763,11 +779,11 @@ export const appleGraphiteTheme = {
     "--color-icon-gray": "light-dark(#474747, #9e9e9e)",
     "--color-text-gray": "light-dark(#424245, #d1d1d6)",
     "--radius-none": "0px",
-    "--radius-inner": "10px",
-    "--radius-element": "20px",
-    "--radius-container": "30px",
-    "--radius-page": "70px",
-    "--radius-chat": "28px",
+    "--radius-inner": "6px",
+    "--radius-element": "8px",
+    "--radius-container": "12px",
+    "--radius-page": "14px",
+    "--radius-chat": "18px",
     "--radius-full": "9999px",
     "--shadow-low": "0 2px 4px light-dark(oklch(0 0 0 / 5%), oklch(0 0 0 / 25%)), 0 4px 8px light-dark(oklch(0 0 0 / 10%), oklch(0 0 0 / 40%)), inset 0 0 0 1px light-dark(transparent, oklch(1 0 0 / 8%))",
     "--shadow-med": "0 2px 4px light-dark(oklch(0 0 0 / 5%), oklch(0 0 0 / 35%)), 0 4px 12px light-dark(oklch(0 0 0 / 10%), oklch(0 0 0 / 50%)), inset 0 0 0 1px light-dark(transparent, oklch(1 0 0 / 12%))",
@@ -954,6 +970,26 @@ export const appleGraphiteTheme = {
       "variant:gray": {
         "backgroundColor": "var(--color-background-gray)",
         "color": "var(--color-text-gray)"
+      },
+      "variant:success": {
+        "backgroundColor": "var(--color-success-muted)",
+        "color": "var(--color-on-success-muted)",
+        "boxShadow": "inset 0 0 0 1px var(--color-border-green)"
+      },
+      "variant:warning": {
+        "backgroundColor": "var(--color-warning-muted)",
+        "color": "var(--color-on-warning-muted)",
+        "boxShadow": "inset 0 0 0 1px var(--color-border-yellow)"
+      },
+      "variant:info": {
+        "backgroundColor": "var(--color-info-muted)",
+        "color": "var(--color-on-info-muted)",
+        "boxShadow": "inset 0 0 0 1px var(--color-border-blue)"
+      },
+      "variant:error": {
+        "backgroundColor": "var(--color-error-muted)",
+        "color": "var(--color-on-error-muted)",
+        "boxShadow": "inset 0 0 0 1px var(--color-border-red)"
       }
     },
     "segmented-control": {
@@ -1113,10 +1149,6 @@ export const appleGraphiteTheme = {
         "family": "SF Mono",
         "fallbacks": "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace"
       }
-    },
-    "radius": {
-      "base": 8,
-      "multiplier": 1.25
     },
     "motion": {
       "fast": 125,
@@ -1324,11 +1356,11 @@ export const appleSageTheme = {
     "--color-icon-gray": "light-dark(#474747, #9e9e9e)",
     "--color-text-gray": "light-dark(#424245, #d1d1d6)",
     "--radius-none": "0px",
-    "--radius-inner": "10px",
-    "--radius-element": "20px",
-    "--radius-container": "30px",
-    "--radius-page": "70px",
-    "--radius-chat": "28px",
+    "--radius-inner": "6px",
+    "--radius-element": "8px",
+    "--radius-container": "12px",
+    "--radius-page": "14px",
+    "--radius-chat": "18px",
     "--radius-full": "9999px",
     "--shadow-low": "0 2px 4px light-dark(oklch(0 0 0 / 5%), oklch(0 0 0 / 25%)), 0 4px 8px light-dark(oklch(0 0 0 / 10%), oklch(0 0 0 / 40%)), inset 0 0 0 1px light-dark(transparent, oklch(1 0 0 / 8%))",
     "--shadow-med": "0 2px 4px light-dark(oklch(0 0 0 / 5%), oklch(0 0 0 / 35%)), 0 4px 12px light-dark(oklch(0 0 0 / 10%), oklch(0 0 0 / 50%)), inset 0 0 0 1px light-dark(transparent, oklch(1 0 0 / 12%))",
@@ -1515,6 +1547,26 @@ export const appleSageTheme = {
       "variant:gray": {
         "backgroundColor": "var(--color-background-gray)",
         "color": "var(--color-text-gray)"
+      },
+      "variant:success": {
+        "backgroundColor": "var(--color-success-muted)",
+        "color": "var(--color-on-success-muted)",
+        "boxShadow": "inset 0 0 0 1px var(--color-border-green)"
+      },
+      "variant:warning": {
+        "backgroundColor": "var(--color-warning-muted)",
+        "color": "var(--color-on-warning-muted)",
+        "boxShadow": "inset 0 0 0 1px var(--color-border-yellow)"
+      },
+      "variant:info": {
+        "backgroundColor": "var(--color-info-muted)",
+        "color": "var(--color-on-info-muted)",
+        "boxShadow": "inset 0 0 0 1px var(--color-border-blue)"
+      },
+      "variant:error": {
+        "backgroundColor": "var(--color-error-muted)",
+        "color": "var(--color-on-error-muted)",
+        "boxShadow": "inset 0 0 0 1px var(--color-border-red)"
       }
     },
     "segmented-control": {
@@ -1674,10 +1726,6 @@ export const appleSageTheme = {
         "family": "SF Mono",
         "fallbacks": "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace"
       }
-    },
-    "radius": {
-      "base": 8,
-      "multiplier": 1.25
     },
     "motion": {
       "fast": 125,
@@ -1885,11 +1933,11 @@ export const appleWarmTheme = {
     "--color-icon-gray": "light-dark(#474747, #9e9e9e)",
     "--color-text-gray": "light-dark(#424245, #d1d1d6)",
     "--radius-none": "0px",
-    "--radius-inner": "10px",
-    "--radius-element": "20px",
-    "--radius-container": "30px",
-    "--radius-page": "70px",
-    "--radius-chat": "28px",
+    "--radius-inner": "6px",
+    "--radius-element": "8px",
+    "--radius-container": "12px",
+    "--radius-page": "14px",
+    "--radius-chat": "18px",
     "--radius-full": "9999px",
     "--shadow-low": "0 2px 4px light-dark(oklch(0 0 0 / 5%), oklch(0 0 0 / 25%)), 0 4px 8px light-dark(oklch(0 0 0 / 10%), oklch(0 0 0 / 40%)), inset 0 0 0 1px light-dark(transparent, oklch(1 0 0 / 8%))",
     "--shadow-med": "0 2px 4px light-dark(oklch(0 0 0 / 5%), oklch(0 0 0 / 35%)), 0 4px 12px light-dark(oklch(0 0 0 / 10%), oklch(0 0 0 / 50%)), inset 0 0 0 1px light-dark(transparent, oklch(1 0 0 / 12%))",
@@ -2076,6 +2124,26 @@ export const appleWarmTheme = {
       "variant:gray": {
         "backgroundColor": "var(--color-background-gray)",
         "color": "var(--color-text-gray)"
+      },
+      "variant:success": {
+        "backgroundColor": "var(--color-success-muted)",
+        "color": "var(--color-on-success-muted)",
+        "boxShadow": "inset 0 0 0 1px var(--color-border-green)"
+      },
+      "variant:warning": {
+        "backgroundColor": "var(--color-warning-muted)",
+        "color": "var(--color-on-warning-muted)",
+        "boxShadow": "inset 0 0 0 1px var(--color-border-yellow)"
+      },
+      "variant:info": {
+        "backgroundColor": "var(--color-info-muted)",
+        "color": "var(--color-on-info-muted)",
+        "boxShadow": "inset 0 0 0 1px var(--color-border-blue)"
+      },
+      "variant:error": {
+        "backgroundColor": "var(--color-error-muted)",
+        "color": "var(--color-on-error-muted)",
+        "boxShadow": "inset 0 0 0 1px var(--color-border-red)"
       }
     },
     "segmented-control": {
@@ -2235,10 +2303,6 @@ export const appleWarmTheme = {
         "family": "SF Mono",
         "fallbacks": "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace"
       }
-    },
-    "radius": {
-      "base": 8,
-      "multiplier": 1.25
     },
     "motion": {
       "fast": 125,

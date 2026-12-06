@@ -21,7 +21,6 @@ export const appleClassicTheme = defineTheme({
       fallbacks: "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace",
     },
   },
-  radius: { base: 8, multiplier: 1.25 },
   components: {
     icon: {
       "size:xsm": { width: "12px", height: "12px" },
@@ -29,8 +28,37 @@ export const appleClassicTheme = defineTheme({
       "size:md": { width: "16px", height: "16px" },
       "size:lg": { width: "18px", height: "18px" },
     },
+    badge: {
+      "variant:success": {
+        backgroundColor: "var(--color-success-muted)",
+        color: "var(--color-on-success-muted)",
+        boxShadow: "inset 0 0 0 1px var(--color-border-green)",
+      },
+      "variant:warning": {
+        backgroundColor: "var(--color-warning-muted)",
+        color: "var(--color-on-warning-muted)",
+        boxShadow: "inset 0 0 0 1px var(--color-border-yellow)",
+      },
+      "variant:info": {
+        backgroundColor: "var(--color-info-muted)",
+        color: "var(--color-on-info-muted)",
+        boxShadow: "inset 0 0 0 1px var(--color-border-blue)",
+      },
+      "variant:error": {
+        backgroundColor: "var(--color-error-muted)",
+        color: "var(--color-on-error-muted)",
+        boxShadow: "inset 0 0 0 1px var(--color-border-red)",
+      },
+    },
   },
   tokens: {
+    "--radius-none": "0px",
+    "--radius-inner": "6px",
+    "--radius-element": "8px",
+    "--radius-container": "12px",
+    "--radius-page": "14px",
+    "--radius-chat": "18px",
+    "--radius-full": "9999px",
     "--font-size-4xs": "0.5625rem",
     "--font-size-3xs": "0.625rem",
     "--font-size-2xs": "0.65625rem",

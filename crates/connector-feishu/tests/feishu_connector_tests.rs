@@ -21,53 +21,39 @@ fn fixed_ts() -> DateTime<Utc> {
         .with_timezone(&Utc)
 }
 
-async fn spawn_mock_feishu_server(hit_counter: Arc<AtomicUsize>) -> String {
-    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let addr = listener.local_addr().unwrap();
-
-    tokio::spawn(async move {
-        loop {
-            let Ok((mut stream, _)) = listener.accept().await else {
-                break;
-            };
-            hit_counter.fetch_add(1, Ordering::SeqCst);
-            let mut buf = [0_u8; 4096];
-            let n = stream.read(&mut buf).await.unwrap_or(0);
-            let req = String::from_utf8_lossy(&buf[..n]);
-            let first_line = req.lines().next().unwrap_or("");
-
-            let body = if first_line.contains("/authen/v2/oauth/token") {
-                json!({
-                    "code": 0,
-                    "access_token": "fresh_tok_123",
-                    "refresh_token": "fresh_ref_456",
-                    "expires_in": 7200
-                })
-                .to_string()
-            } else if first_line.contains("/folders") {
-                json!({
-                    "code": 0,
-                    "data": { "items": [{ "id": "fld_inv", "name": "invoices" }] }
-                })
-                .to_string()
-            } else if first_line.contains("/messages/msg_oct") {
-                json!({
-                    "code": 0,
-                    "data": {
-                        "message": {
-                            "message_id": "msg_oct",
-                            "folder_id": "fld_inv",
-                            "subject": "10月旧票",
-                            "head_from": { "mail_address": "rail@example.com", "name": "铁路" },
-                            "internal_date": "1791590400000",
-                            "body_plain_text": "",
-                            "attachments": [{ "id": "att_0", "filename": "old.ofd" }]
-                        }
-                    }
-                })
-                .to_string()
-            } else if first_line.contains("/messages/msg_nov") {
-                json!({
+fn mock_feishu_response(first_line: &str) -> String {
+    if first_line.contains("/authen/v2/oauth/token") {
+        json!({
+            "code": 0,
+            "access_token": "fresh_tok_123",
+            "refresh_token": "fresh_ref_456",
+            "expires_in": 7200
+        })
+        .to_string()
+    } else if first_line.contains("/folders") {
+        json!({
+            "code": 0,
+            "data": { "items": [{ "id": "fld_inv", "name": "invoices" }] }
+        })
+        .to_string()
+    } else if first_line.contains("/messages/msg_oct") {
+        json!({
+            "code": 0,
+            "data": {
+                "message": {
+                    "message_id": "msg_oct",
+                    "folder_id": "fld_inv",
+                    "subject": "10月旧票",
+                    "head_from": { "mail_address": "rail@example.com", "name": "铁路" },
+                    "internal_date": "1791590400000",
+                    "body_plain_text": "",
+                    "attachments": [{ "id": "att_0", "filename": "old.ofd" }]
+                }
+            }
+        })
+        .to_string()
+    } else if first_line.contains("/messages/msg_nov") {
+        json!({
                     "code": 0,
                     "data": {
                         "message": {
@@ -82,18 +68,42 @@ async fn spawn_mock_feishu_server(hit_counter: Arc<AtomicUsize>) -> String {
                     }
                 })
                 .to_string()
-            } else if first_line.contains("/messages") {
-                json!({
-                    "code": 0,
-                    "data": {
-                        "items": ["msg_oct", "msg_nov"]
-                    }
-                })
-                .to_string()
-            } else {
-                json!({ "code": 0, "data": {} }).to_string()
-            };
+    } else if first_line.contains("/messages") {
+        if !first_line.contains("folder_id=") && !first_line.contains("label_id=") {
+            json!({
+                        "code": 4039,
+                        "msg": "folder_id and label_id selector is invalid: must pass either folder_id or label_id"
+                    })
+                    .to_string()
+        } else {
+            json!({
+                "code": 0,
+                "data": {
+                    "items": ["msg_oct", "msg_nov"]
+                }
+            })
+            .to_string()
+        }
+    } else {
+        json!({ "code": 0, "data": {} }).to_string()
+    }
+}
 
+async fn spawn_mock_feishu_server(hit_counter: Arc<AtomicUsize>) -> String {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+
+    tokio::spawn(async move {
+        loop {
+            let Ok((mut stream, _)) = listener.accept().await else {
+                break;
+            };
+            hit_counter.fetch_add(1, Ordering::SeqCst);
+            let mut buf = [0_u8; 4096];
+            let n = stream.read(&mut buf).await.unwrap_or(0);
+            let req = String::from_utf8_lossy(&buf[..n]);
+            let first_line = req.lines().next().unwrap_or("");
+            let body = mock_feishu_response(first_line);
             let resp = format!(
                 "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
                 body.len()
@@ -138,6 +148,19 @@ async fn feishu_auth_auto_refreshes_expired_token_and_searches_mail_by_date_rang
 
     assert_eq!(summaries.len(), 1);
     assert_eq!(summaries[0].message_id, "msg_nov");
+
+    // 未指定 folder 时应默认携带 folder_id=INBOX，避免飞书返回 code 4039
+    let inbox_summaries = mail
+        .search_messages(&MailSearchQuery {
+            folder: None,
+            query: None,
+            received_after: NaiveDate::from_ymd_opt(2026, 11, 1),
+            received_before: NaiveDate::from_ymd_opt(2026, 11, 30),
+            limit: 10,
+        })
+        .await
+        .unwrap();
+    assert_eq!(inbox_summaries.len(), 1);
 
     let detail = mail.read_message("msg_nov").await.unwrap();
     assert_eq!(detail.attachments.len(), 1);

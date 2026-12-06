@@ -6,6 +6,7 @@ import { Check, ChevronDown, ChevronRight, Loader2, Sparkles } from "lucide-reac
 import { useEffect, useMemo, useState } from "react";
 import { TOOL_LABELS, type ToolTimelineItem, summarizeBusinessStages } from "../lib/toolDisplay";
 import { MarkdownContent } from "./MarkdownContent";
+import { ShinyText } from "./ui/ShinyText";
 
 interface AggregatedStep {
   id: string;
@@ -140,7 +141,7 @@ export function TurnActivityBlock({
           )}
           <span className="truncate">
             <Text size="xsm" weight="medium" color={active ? "primary" : "secondary"}>
-              {title}
+              <ShinyText text={title} active={active} />
             </Text>
           </span>
         </HStack>
@@ -175,7 +176,7 @@ export function TurnActivityBlock({
                         <Loader2 className="h-3 w-3 shrink-0 animate-spin text-accent" />
                       )}
                       <Text size="xsm" weight="medium">
-                        {step.label}
+                        <ShinyText text={step.label} active={!step.done} />
                       </Text>
                       {step.count > 1 && (
                         <Badge

@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Invoice Agent",
+  "productName": "Parity",
   "version": "0.1.0",
   "identifier": "dev.invoiceagent.desktop",
   "build": {
@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "Invoice Agent — 智能发票报销工作台",
+        "title": "Parity — 智能发票报销工作台",
         "width": 1360,
         "height": 860,
         "minWidth": 1080,

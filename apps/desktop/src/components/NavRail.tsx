@@ -1,4 +1,3 @@
-import { Badge } from "@astryxdesign/core/Badge";
 import { VStack } from "@astryxdesign/core/Stack";
 import { Text } from "@astryxdesign/core/Text";
 import {
@@ -46,7 +45,7 @@ export function NavRail() {
         key={item.key}
         type="button"
         onClick={() => setActiveNav(item.key)}
-        className={`relative flex w-[62px] flex-col items-center gap-1 rounded-xl py-2 transition-colors ${
+        className={`relative flex w-[62px] flex-col items-center gap-1 rounded-lg py-2 transition-colors ${
           active
             ? "bg-card text-accent shadow-xs ring-1 ring-border"
             : "text-secondary hover:bg-muted hover:text-primary"
@@ -61,8 +60,8 @@ export function NavRail() {
           {item.label}
         </Text>
         {badge > 0 && (
-          <span className="absolute top-1 right-1">
-            <Badge variant="error" label={badge > 9 ? "9+" : String(badge)} />
+          <span className="absolute top-1 right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--color-error)] px-1 text-[10px] font-semibold leading-none text-[var(--color-on-error)]">
+            {badge > 9 ? "9+" : String(badge)}
           </span>
         )}
       </button>

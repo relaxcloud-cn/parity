@@ -1,3 +1,4 @@
+mod agents;
 mod atomic_cli;
 mod feishu_cli;
 mod mail_accounts_store;
@@ -14,9 +15,7 @@ use clap::{Parser, Subcommand};
 use invoice_agent::agui::{AgUiEvent, EventSink};
 use invoice_agent::openai::{OpenAiCompatibleLlm, OpenAiConfig};
 use invoice_agent::runtime::{AgentRuntime, AgentSession};
-use invoice_agent::skills::{
-    PromptCapabilities, build_progressive_system_prompt_with_caps, discover_skill_catalog,
-};
+use invoice_agent::skills::{PromptCapabilities, discover_skill_catalog};
 use invoice_agent::telemetry::TelemetrySink;
 use invoice_agent::tool::ToolRegistry;
 use invoice_agent::tools::{
@@ -127,6 +126,7 @@ fn load_config(path: &Path) -> AppConfig {
             buyer_tax_id: "91110000XXXXXXXXXX".to_string(),
         },
         allowed_download_domains: default_allowed_download_domains(),
+        workflow: invoice_core::model::WorkflowPreferences::default(),
     }
 }
 
@@ -193,7 +193,12 @@ async fn run_agent(
         .unwrap_or_else(|| "https://api.openai.com/v1".to_string());
     let model = env_or_dotenv(dotenv, "OPENAI_MODEL").unwrap_or_else(|| "gpt-4o-mini".to_string());
 
-    let (feishu_mail, appr_prov) = build_feishu_connectors(dotenv, &cli.feishu_token, cfg);
+    let (feishu_mail, raw_appr_prov) = build_feishu_connectors(dotenv, &cli.feishu_token, cfg);
+    let appr_prov = if cfg.workflow.use_feishu_approval {
+        raw_appr_prov
+    } else {
+        None
+    };
     let mut mail_sources = Vec::new();
     if let Some(src) = feishu_mail {
         mail_sources.push(src);
@@ -206,6 +211,8 @@ async fn run_agent(
     let caps = PromptCapabilities {
         has_feishu_mail: !mail_sources.is_empty(),
         has_feishu_approval: appr_prov.is_some(),
+        enable_substitute_invoices: cfg.workflow.enable_substitute_invoices,
+        need_paper_sheet: cfg.workflow.need_paper_sheet,
     };
     let vision_support = invoice_agent::vision::parse_vision_override(
         env_or_dotenv(dotenv, "OPENAI_SUPPORTS_VISION").as_deref(),
@@ -235,8 +242,8 @@ async fn run_agent(
         .with_telemetry(Arc::clone(&telemetry))
         .with_artifact_store(Arc::new(ArtifactStore::new("data/artifacts")));
     let mut session = AgentSession::new(
-        build_progressive_system_prompt_with_caps(&memories, &skill_catalog, caps),
-        12,
+        agents::build_reimbursement_agent_prompt(&memories, &skill_catalog, caps),
+        agents::MAIN_AGENT_MAX_STEPS,
     );
     let status = runtime
         .start_turn(&mut session, prompt, &StdoutSink)

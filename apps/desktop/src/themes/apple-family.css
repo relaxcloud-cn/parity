@@ -603,11 +603,11 @@ html[data-theme="dark"]:where(:not([data-astryx-theme])):has(:where([data-astryx
     --color-icon-gray: light-dark(#474747, #9e9e9e);
     --color-text-gray: light-dark(#424245, #d1d1d6);
     --radius-none: 0px;
-    --radius-inner: 10px;
-    --radius-element: 20px;
-    --radius-container: 30px;
-    --radius-page: 70px;
-    --radius-chat: 28px;
+    --radius-inner: 6px;
+    --radius-element: 8px;
+    --radius-container: 12px;
+    --radius-page: 14px;
+    --radius-chat: 18px;
     --radius-full: 9999px;
     --shadow-low: 0 2px 4px light-dark(oklch(0 0 0 / 5%), oklch(0 0 0 / 25%)), 0 4px 8px light-dark(oklch(0 0 0 / 10%), oklch(0 0 0 / 40%)), inset 0 0 0 1px light-dark(transparent, oklch(1 0 0 / 8%));
     --shadow-med: 0 2px 4px light-dark(oklch(0 0 0 / 5%), oklch(0 0 0 / 35%)), 0 4px 12px light-dark(oklch(0 0 0 / 10%), oklch(0 0 0 / 50%)), inset 0 0 0 1px light-dark(transparent, oklch(1 0 0 / 12%));
@@ -881,6 +881,38 @@ html[data-theme="dark"]:where(:not([data-astryx-theme])):has(:where([data-astryx
   .astryx-badge[data-variant="gray"] {
     background-color: var(--color-background-gray);
     color: var(--color-text-gray);
+  }
+}
+
+@scope (:where([data-astryx-theme="apple-classic"], [data-astryx-theme="apple-graphite"], [data-astryx-theme="apple-sage"], [data-astryx-theme="apple-warm"])) to ([data-astryx-theme]) {
+  .astryx-badge[data-variant="success"] {
+    background-color: var(--color-success-muted);
+    color: var(--color-on-success-muted);
+    box-shadow: inset 0 0 0 1px var(--color-border-green);
+  }
+}
+
+@scope (:where([data-astryx-theme="apple-classic"], [data-astryx-theme="apple-graphite"], [data-astryx-theme="apple-sage"], [data-astryx-theme="apple-warm"])) to ([data-astryx-theme]) {
+  .astryx-badge[data-variant="warning"] {
+    background-color: var(--color-warning-muted);
+    color: var(--color-on-warning-muted);
+    box-shadow: inset 0 0 0 1px var(--color-border-yellow);
+  }
+}
+
+@scope (:where([data-astryx-theme="apple-classic"], [data-astryx-theme="apple-graphite"], [data-astryx-theme="apple-sage"], [data-astryx-theme="apple-warm"])) to ([data-astryx-theme]) {
+  .astryx-badge[data-variant="info"] {
+    background-color: var(--color-info-muted);
+    color: var(--color-on-info-muted);
+    box-shadow: inset 0 0 0 1px var(--color-border-blue);
+  }
+}
+
+@scope (:where([data-astryx-theme="apple-classic"], [data-astryx-theme="apple-graphite"], [data-astryx-theme="apple-sage"], [data-astryx-theme="apple-warm"])) to ([data-astryx-theme]) {
+  .astryx-badge[data-variant="error"] {
+    background-color: var(--color-error-muted);
+    color: var(--color-on-error-muted);
+    box-shadow: inset 0 0 0 1px var(--color-border-red);
   }
 }
 

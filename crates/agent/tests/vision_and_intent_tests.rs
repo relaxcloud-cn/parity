@@ -338,6 +338,7 @@ fn build_test_runtime(
             buyer_tax_id: "91110000000000000X".to_string(),
         },
         allowed_download_domains: vec![],
+        workflow: invoice_core::model::WorkflowPreferences::default(),
     };
     let mut reg = invoice_agent::tool::ToolRegistry::new();
     invoice_agent::tools::register_builtin_tools(
@@ -375,6 +376,7 @@ async fn feishu_auth_card_dynamically_mounts_mail_search_into_active_session() {
             PromptCapabilities {
                 has_feishu_mail: false,
                 has_feishu_approval: false,
+                ..PromptCapabilities::default()
             },
         ),
         8,
@@ -397,6 +399,7 @@ async fn feishu_auth_card_dynamically_mounts_mail_search_into_active_session() {
         PromptCapabilities {
             has_feishu_mail: true,
             has_feishu_approval: false,
+            ..PromptCapabilities::default()
         },
     ));
 

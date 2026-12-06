@@ -68,7 +68,7 @@ export function ProfileSettingsCard({
           type="button"
           disabled={disabled || saving}
           onClick={() => void handleSave()}
-          className="transition-colors inline-flex items-center gap-1.5 rounded-full bg-inverted px-3.5 py-1.5 text-[11.5px] font-medium text-white hover:bg-inverted disabled:opacity-50"
+          className="transition-opacity inline-flex items-center gap-1.5 rounded-full bg-accent-bg px-3.5 py-1.5 text-[11.5px] font-medium text-on-accent hover:opacity-90 disabled:opacity-50"
         >
           {saving ? (
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -91,7 +91,7 @@ export function ProfileSettingsCard({
             disabled={disabled}
             onChange={(e) => setName(e.target.value)}
             placeholder="张三"
-            className="mt-1 w-full rounded-xl border border-border bg-card px-3 py-1.5 text-[12px] text-primary outline-none focus:border-accent"
+            className="mt-1 w-full rounded-md border border-border bg-card px-3 py-1.5 text-[12px] text-primary outline-none focus:border-accent"
           />
         </label>
         <label className="block">
@@ -102,7 +102,7 @@ export function ProfileSettingsCard({
             disabled={disabled}
             onChange={(e) => setDepartment(e.target.value)}
             placeholder="技术部"
-            className="mt-1 w-full rounded-xl border border-border bg-card px-3 py-1.5 text-[12px] text-primary outline-none focus:border-accent"
+            className="mt-1 w-full rounded-md border border-border bg-card px-3 py-1.5 text-[12px] text-primary outline-none focus:border-accent"
           />
         </label>
         <label className="block">
@@ -113,7 +113,7 @@ export function ProfileSettingsCard({
             disabled={disabled}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="工程师"
-            className="mt-1 w-full rounded-xl border border-border bg-card px-3 py-1.5 text-[12px] text-primary outline-none focus:border-accent"
+            className="mt-1 w-full rounded-md border border-border bg-card px-3 py-1.5 text-[12px] text-primary outline-none focus:border-accent"
           />
         </label>
       </div>
@@ -127,7 +127,7 @@ export function ProfileSettingsCard({
             disabled={disabled}
             onChange={(e) => setBuyerName(e.target.value)}
             placeholder="示例科技有限公司"
-            className="mt-1 w-full rounded-xl border border-border bg-card px-3 py-1.5 text-[12px] text-primary outline-none focus:border-accent"
+            className="mt-1 w-full rounded-md border border-border bg-card px-3 py-1.5 text-[12px] text-primary outline-none focus:border-accent"
           />
         </label>
         <label className="block">
@@ -138,7 +138,7 @@ export function ProfileSettingsCard({
             disabled={disabled}
             onChange={(e) => setBuyerTaxId(e.target.value)}
             placeholder="91110000XXXXXXXXXX"
-            className="mt-1 w-full rounded-xl border border-border bg-card px-3 py-1.5 text-[12px] text-primary outline-none focus:border-accent"
+            className="mt-1 w-full rounded-md border border-border bg-card px-3 py-1.5 text-[12px] text-primary outline-none focus:border-accent"
           />
         </label>
       </div>

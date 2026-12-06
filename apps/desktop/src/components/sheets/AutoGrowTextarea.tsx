@@ -25,7 +25,7 @@ export function AutoGrowTextarea({ value, onChange, className = "", placeholder 
       value={value}
       placeholder={placeholder}
       onChange={(e) => onChange(e.target.value)}
-      className={`block w-full resize-none overflow-hidden rounded-[3px] bg-transparent px-1 py-0.5 leading-[1.45] text-inherit outline-none focus:bg-[#0071e3]/[0.06] ${className}`}
+      className={`block w-full resize-none overflow-hidden rounded-[3px] bg-transparent px-1 py-0.5 leading-[1.45] text-inherit outline-none focus:bg-[#3b5bdb]/[0.06] ${className}`}
     />
   );
 }

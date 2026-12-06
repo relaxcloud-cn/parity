@@ -221,7 +221,7 @@ export function LlmSettingsCard({
               type="button"
               disabled={disabled || saving}
               onClick={() => void handleSave()}
-              className="transition-colors inline-flex items-center gap-1.5 rounded-full bg-inverted px-3.5 py-1.5 text-[11.5px] font-medium text-white hover:bg-inverted disabled:opacity-45"
+              className="transition-opacity inline-flex items-center gap-1.5 rounded-full bg-accent-bg px-3.5 py-1.5 text-[11.5px] font-medium text-on-accent hover:opacity-90 disabled:opacity-45"
             >
               {saving ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />

@@ -1,6 +1,7 @@
 ---
 name: substitute-invoices
 description: "Use when the user has domestic expenses without official invoices (payment screenshots, small cash/parking/tool purchases) and wants to reimburse them using substitute invoices (替票). Do not use for overseas receipts that already have receipts/invoices (use foreign-receipts instead)."
+requires: substitute_invoices
 ---
 
 # 无票支出与替票冲抵处理剧本

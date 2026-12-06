@@ -8,12 +8,9 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{delete, get, post};
 use axum::{Json, Router};
 use chrono::Utc;
-use invoice_agent::compaction::{CompactionConfig, estimate_context_tokens};
+use invoice_agent::compaction::{CompactionConfig, compact_if_needed, estimate_context_tokens};
 use invoice_agent::runtime::AgentSession;
-use invoice_agent::skills::{
-    PromptCapabilities, SkillSummary, build_progressive_system_prompt_with_caps,
-    discover_skill_catalog,
-};
+use invoice_agent::skills::{PromptCapabilities, SkillSummary, discover_skill_catalog};
 use invoice_agent::steering::SteeringHandle;
 use invoice_core::db::Ledger;
 use invoice_core::model::{AppConfig, MemoryEntry};
@@ -135,10 +132,12 @@ async fn post_new_session(
     let caps = PromptCapabilities {
         has_feishu_mail: status.has_mail_source,
         has_feishu_approval: status.has_feishu_approval,
+        enable_substitute_invoices: cfg.workflow.enable_substitute_invoices,
+        need_paper_sheet: cfg.workflow.need_paper_sheet,
     };
     let mut session = AgentSession::new(
-        build_progressive_system_prompt_with_caps(&memories, &state.skill_catalog, caps),
-        60,
+        crate::agents::build_reimbursement_agent_prompt(&memories, &state.skill_catalog, caps),
+        crate::agents::MAIN_AGENT_MAX_STEPS,
     );
     let (opening, kickoff_card) =
         build_batch_kickoff(&title, &state.ledger, &cfg, &status, &memories);
@@ -234,6 +233,76 @@ async fn health() -> impl IntoResponse {
     (StatusCode::OK, "ok")
 }
 
+async fn post_compact_session(State(state): State<ServerState>) -> Response {
+    let (thread_id, mut messages) = {
+        let active = state.active.lock().await;
+        (
+            active.session.thread_id.clone(),
+            active.session.messages.clone(),
+        )
+    };
+    if state.run_hub.is_running(&thread_id) {
+        return (
+            StatusCode::CONFLICT,
+            Json(serde_json::json!({ "error": "当前正在执行核验任务，请等待完成后再精简上下文" })),
+        )
+            .into_response();
+    }
+    let llm = state
+        .runtime
+        .read()
+        .ok()
+        .and_then(|guard| guard.as_ref().map(|rt| rt.llm_client()));
+    let Some(llm) = llm else {
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({ "error": "模型客户端暂不可用" })),
+        )
+            .into_response();
+    };
+    let manual_cfg = CompactionConfig {
+        enabled: true,
+        context_window_tokens: 1,
+        reserve_tokens: 1,
+        keep_recent_tokens: 4_000,
+        micro_compact_keep_recent_tools: 4,
+        micro_compact_min_bytes: 1_500,
+    };
+    let report = match compact_if_needed(&mut messages, llm.as_ref(), manual_cfg).await {
+        Ok(r) => r,
+        Err(err) => {
+            return (
+                StatusCode::BAD_GATEWAY,
+                Json(serde_json::json!({ "error": format!("精简上下文失败：{err}") })),
+            )
+                .into_response();
+        }
+    };
+    let compacted = report.llm_compacted || report.micro_compacted_tools > 0;
+    if compacted {
+        let mut active = state.active.lock().await;
+        if active.session.thread_id == thread_id {
+            active.session.messages = messages;
+            persist_session(
+                &state.ledger,
+                &active.title,
+                active.created_at,
+                &active.session,
+                &active.timeline,
+            );
+        }
+    }
+    Json(serde_json::json!({
+        "compacted": compacted,
+        "tokensBefore": report.tokens_before,
+        "tokensAfter": report.tokens_after,
+        "droppedMessages": report.dropped_messages,
+        "microCompactedTools": report.micro_compacted_tools,
+        "contextWindowTokens": CompactionConfig::default().context_window_tokens,
+    }))
+    .into_response()
+}
+
 fn load_or_init_active_session(
     ledger: &Arc<Mutex<Ledger>>,
     cfg: &AppConfig,
@@ -262,8 +331,8 @@ fn load_or_init_active_session(
     let now = Utc::now();
     let title = default_batch_title();
     let session = AgentSession::new(
-        build_progressive_system_prompt_with_caps(memories, skill_catalog, caps),
-        60,
+        crate::agents::build_reimbursement_agent_prompt(memories, skill_catalog, caps),
+        crate::agents::MAIN_AGENT_MAX_STEPS,
     );
     let timeline = seed_onboarding_timeline(cfg, memories);
     persist_session(ledger, &title, now, &session, &timeline);
@@ -309,6 +378,8 @@ pub async fn run_web_server(
     let caps = PromptCapabilities {
         has_feishu_mail: status.has_mail_source,
         has_feishu_approval: status.has_feishu_approval,
+        enable_substitute_invoices: cfg.workflow.enable_substitute_invoices,
+        need_paper_sheet: cfg.workflow.need_paper_sheet,
     };
     let active = load_or_init_active_session(&ledger, cfg, &memories, &skill_catalog, caps);
 
@@ -352,6 +423,7 @@ fn build_router(state: ServerState) -> Router {
         .route("/api/sessions/select", post(post_select_session))
         .route("/api/sessions/rename", post(post_rename_session))
         .route("/api/sessions/settle", post(post_settle_session))
+        .route("/api/sessions/compact", post(post_compact_session))
         .route("/api/sessions/delete", post(post_delete_session))
         .route("/api/sessions/{thread_id}/stream", get(get_session_stream))
         .route("/api/turn", post(post_turn))

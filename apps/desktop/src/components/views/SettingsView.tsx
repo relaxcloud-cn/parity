@@ -6,19 +6,25 @@ import {
   Cpu,
   Mail,
   Palette,
+  SlidersHorizontal,
   Sparkles,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { SettingsApiError, fetchSettings } from "../../lib/settingsApi";
 import { getThemePreset, useThemeStore } from "../../lib/theme";
 import { useWorkbenchStore } from "../../lib/useWorkbenchStore";
-import type { AppConfigSummary, DesktopStatus } from "../../types/agui";
+import {
+  type AppConfigSummary,
+  DEFAULT_WORKFLOW_PREFERENCES,
+  type DesktopStatus,
+} from "../../types/agui";
 import type { SettingsPayload } from "../../types/settings";
 import { FeishuSettingsCard } from "../settings/FeishuSettingsCard";
 import { LlmSettingsCard } from "../settings/LlmSettingsCard";
 import { MailAccountsSettingsCard } from "../settings/MailAccountsSettingsCard";
 import { ProfileSettingsCard } from "../settings/ProfileSettingsCard";
 import { ThemeSettingsCard } from "../settings/ThemeSettingsCard";
+import { WorkflowPreferencesCard } from "../settings/WorkflowPreferencesCard";
 
 const EMPTY_SETTINGS: SettingsPayload = {
   status: {
@@ -46,10 +52,11 @@ const EMPTY_SETTINGS: SettingsPayload = {
   company: { buyerName: "", buyerTaxId: "" },
   allowedDownloadDomains: [],
   defaultAllowedDownloadDomains: [],
+  workflow: DEFAULT_WORKFLOW_PREFERENCES,
 };
 
 type ConnectionIssue = "none" | "outdated" | "offline";
-type SettingsTab = "connections" | "engine" | "profile" | "appearance";
+type SettingsTab = "connections" | "workflow" | "engine" | "profile" | "appearance";
 
 function buildSettingsNavItems(
   activeStatus: DesktopStatus | null,
@@ -71,6 +78,13 @@ function buildSettingsNavItems(
       sub: connSub,
       ready: Boolean(activeStatus?.hasFeishuMail),
       icon: Mail,
+    },
+    {
+      key: "workflow",
+      label: "报销流程偏好",
+      sub: (settings.workflow?.useFeishuApproval ?? true) ? "飞书审批优先" : "本地贴票归档",
+      ready: true,
+      icon: SlidersHorizontal,
     },
     {
       key: "engine",
@@ -96,6 +110,13 @@ function buildSettingsNavItems(
   ];
 }
 
+function normalizeSettings(payload: SettingsPayload): SettingsPayload {
+  return {
+    ...payload,
+    workflow: { ...DEFAULT_WORKFLOW_PREFERENCES, ...payload.workflow },
+  };
+}
+
 function toAppConfigSummary(payload: SettingsPayload): AppConfigSummary {
   return {
     profile: { ...payload.profile },
@@ -104,6 +125,7 @@ function toAppConfigSummary(payload: SettingsPayload): AppConfigSummary {
       buyer_tax_id: payload.company.buyerTaxId,
     },
     allowed_download_domains: [...payload.allowedDownloadDomains],
+    workflow: { ...DEFAULT_WORKFLOW_PREFERENCES, ...payload.workflow },
   };
 }
 
@@ -118,7 +140,7 @@ export function SettingsView() {
 
   const loadSettings = useCallback(async () => {
     try {
-      const data = await fetchSettings();
+      const data = normalizeSettings(await fetchSettings());
       setSettings(data);
       setConfig(toAppConfigSummary(data));
       setDesktopStatus(data.status);
@@ -147,7 +169,8 @@ export function SettingsView() {
   }, []);
 
   const handleUpdated = useCallback(
-    (next: SettingsPayload) => {
+    (rawNext: SettingsPayload) => {
+      const next = normalizeSettings(rawNext);
       const wasLlmReady = Boolean(desktopStatus?.hasLlm || settings.status.hasLlm);
       setSettings(next);
       setConfig(toAppConfigSummary(next));
@@ -317,6 +340,16 @@ export function SettingsView() {
               onNotice={showNotice}
             />
           </>
+        )}
+
+        {activeTab === "workflow" && (
+          <WorkflowPreferencesCard
+            workflow={settings.workflow ?? DEFAULT_WORKFLOW_PREFERENCES}
+            feishuConfigured={Boolean(settings.feishu.approvalCode && activeStatus?.hasFeishuMail)}
+            disabled={disabled}
+            onUpdated={handleUpdated}
+            onNotice={showNotice}
+          />
         )}
 
         {activeTab === "engine" && (

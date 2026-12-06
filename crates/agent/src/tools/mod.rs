@@ -1,6 +1,7 @@
 pub mod action_tools;
 pub mod approval_history_tools;
 pub mod card_binding;
+mod card_normalize;
 pub mod codemode_tool;
 pub mod config_tools;
 pub mod feishu_auth;
@@ -54,7 +55,9 @@ pub fn register_builtin_tools(
         Arc::clone(&ledger),
         config.clone(),
     )));
-    registry.register(Arc::new(SubstitutePairTool::new(Arc::clone(&ledger))));
+    if config.workflow.enable_substitute_invoices {
+        registry.register(Arc::new(SubstitutePairTool::new(Arc::clone(&ledger))));
+    }
     registry.register(Arc::new(DedupCheckTool::new(Arc::clone(&ledger))));
     registry.register(Arc::new(FxConvertTool::new(Arc::clone(&ledger))));
     registry.register(Arc::new(MemorySaveTool::new(Arc::clone(&ledger))));

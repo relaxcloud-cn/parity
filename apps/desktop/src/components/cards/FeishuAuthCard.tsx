@@ -1,6 +1,7 @@
 import { Badge } from "@astryxdesign/core/Badge";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
+import { Divider } from "@astryxdesign/core/Divider";
 import { HStack, VStack } from "@astryxdesign/core/Stack";
 import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
@@ -69,7 +70,12 @@ export function FeishuAuthCard({ card, onAction }: Props) {
   };
 
   return (
-    <Card padding={4} variant="yellow">
+    <Card
+      padding={4}
+      variant="default"
+      elevation="low"
+      style={{ borderLeft: "3px solid var(--color-warning)" }}
+    >
       <VStack gap={3}>
         <HStack align="start" gap={2}>
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
@@ -89,7 +95,7 @@ export function FeishuAuthCard({ card, onAction }: Props) {
         </HStack>
 
         {loadingQr && !qrSession && (
-          <Card padding={3} variant="blue">
+          <Card padding={3} variant="muted">
             <HStack align="center" gap={2}>
               <Loader2 className="h-3.5 w-3.5 animate-spin text-accent" />
               <Text size="xsm" color="accent">
@@ -100,13 +106,11 @@ export function FeishuAuthCard({ card, onAction }: Props) {
         )}
 
         {authError && (
-          <Card padding={3} variant="red">
-            <span className="text-error">
-              <Text size="xsm" color="inherit">
-                {authError}
-              </Text>
-            </span>
-          </Card>
+          <div className="rounded-lg border border-error bg-error-muted px-3 py-2 text-error">
+            <Text size="xsm" color="inherit">
+              {authError}
+            </Text>
+          </div>
         )}
 
         {showCreds && (
@@ -154,13 +158,9 @@ export function FeishuAuthCard({ card, onAction }: Props) {
           />
         )}
 
-        <HStack
-          justify="between"
-          align="center"
-          gap={2}
-          wrap="wrap"
-          className="border-t border-border pt-3"
-        >
+        <Divider />
+
+        <HStack justify="between" align="center" gap={2} wrap="wrap">
           <HStack align="center" gap={2}>
             {!qrSession && !loadingQr && (
               <Button

@@ -219,11 +219,11 @@ impl InvoiceSource for FeishuMailSource {
 
     async fn search_messages(&self, query: &MailSearchQuery) -> anyhow::Result<Vec<MailSummary>> {
         let token = self.auth.valid_access_token(Utc::now()).await?;
+        // 飞书 Mail v1 /messages 接口强制要求提供 folder_id 或 label_id，否则返回 code 4039；
+        // 未指定目录时默认查系统收件箱 INBOX。
         let folder_id = match &query.folder {
-            Some(name) if !name.trim().is_empty() => {
-                Some(self.resolve_folder_id(&token, name).await?)
-            }
-            _ => None,
+            Some(name) if !name.trim().is_empty() => self.resolve_folder_id(&token, name).await?,
+            _ => "INBOX".to_string(),
         };
 
         let limit = if query.limit == 0 { 20 } else { query.limit };
@@ -232,10 +232,10 @@ impl InvoiceSource for FeishuMailSource {
             "{}/open-apis/mail/v1/user_mailboxes/me/messages",
             self.auth.base_url()
         );
-        let mut params = vec![("page_size", page_size.as_str())];
-        if let Some(fid) = &folder_id {
-            params.push(("folder_id", fid.as_str()));
-        }
+        let params = [
+            ("page_size", page_size.as_str()),
+            ("folder_id", folder_id.as_str()),
+        ];
 
         let env: ApiEnvelope<MessageIdsData> = self
             .auth

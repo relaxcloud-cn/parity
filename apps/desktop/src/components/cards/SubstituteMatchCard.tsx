@@ -71,7 +71,12 @@ export function SubstituteMatchCard({
   };
 
   return (
-    <Card padding={4} variant="purple">
+    <Card
+      padding={4}
+      variant="default"
+      elevation="low"
+      style={{ borderLeft: "3px solid var(--color-accent)" }}
+    >
       <VStack gap={3}>
         <HStack justify="between" align="center" gap={2}>
           <HStack align="center" gap={1.5}>
@@ -80,10 +85,10 @@ export function SubstituteMatchCard({
               {card.title}
             </Text>
           </HStack>
-          <Badge variant="purple" label="仅限替票池" />
+          <Badge variant="info" label="仅限替票池" />
         </HStack>
 
-        <Card padding={3} variant="default">
+        <Card padding={3} variant="muted">
           <VStack gap={1.5}>
             <HStack justify="between" align="center">
               <Text size="xsm" color="secondary">
@@ -115,7 +120,7 @@ export function SubstituteMatchCard({
                       type="checkbox"
                       checked={checked}
                       onChange={() => toggle(c.id)}
-                      className="h-3.5 w-3.5 shrink-0"
+                      className="h-3.5 w-3.5 shrink-0 accent-[var(--color-accent)]"
                     />
                     <VStack gap={0} className="min-w-0">
                       <Text size="xsm" weight="medium">
@@ -136,7 +141,7 @@ export function SubstituteMatchCard({
           })}
         </VStack>
 
-        <Card padding={2} variant="default">
+        <Card padding={2} variant="muted">
           <HStack justify="between" align="center" gap={2} wrap="wrap">
             <Text size="xsm" color="secondary" hasTabularNumbers>
               票面 ¥{formatCentsYuan(totalFaceCents)}

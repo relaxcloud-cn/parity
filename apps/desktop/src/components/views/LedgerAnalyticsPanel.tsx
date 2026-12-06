@@ -64,8 +64,8 @@ function TrendBarColumn({
       <div className="flex w-full max-w-[34px] flex-1 items-end">
         <div
           style={{ height: `${totalPct}%` }}
-          className={`flex w-full flex-col overflow-hidden rounded-t-lg transition-all ${
-            isSelected ? "ring-2 ring-[#3b5bdb]/45 ring-offset-1" : ""
+          className={`flex w-full flex-col overflow-hidden rounded-t-sm transition-all ${
+            isSelected ? "ring-2 ring-[var(--color-border-blue)] ring-offset-1" : ""
           }`}
         >
           {inFlightPct > 0 && (

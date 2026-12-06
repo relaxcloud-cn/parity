@@ -54,6 +54,7 @@ fn sample_cfg() -> AppConfig {
             buyer_tax_id: "91110000000000000X".to_string(),
         },
         allowed_download_domains: default_allowed_download_domains(),
+        workflow: invoice_core::model::WorkflowPreferences::default(),
     }
 }
 

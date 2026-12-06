@@ -95,11 +95,11 @@ pub struct UsageOverviewPayload {
 
 fn classify_agent_from_thread(thread_id: &str) -> (&'static str, &'static str) {
     if thread_id.starts_with("habit_coach") {
-        ("habit_coach", "报销政策顾问")
+        ("habit_coach", "报销习惯助手")
     } else if thread_id.starts_with("habit_distiller") {
-        ("habit_distiller", "台账巡检员")
+        ("habit_distiller", "历史台账巡检")
     } else {
-        ("invoice_auditor", "票据审单员")
+        ("invoice_auditor", "报销核验助手")
     }
 }
 
@@ -291,18 +291,14 @@ fn build_agent_nodes(
     let specs = [
         (
             "invoice_auditor",
-            "票据审单员",
-            "票据解析 · 重复核验 · 归类贴票",
+            "报销核验助手",
+            "报销工作台 · 核验归类与贴票",
         ),
-        (
-            "habit_coach",
-            "报销政策顾问",
-            "规则问询 · 习惯调整 · 口径确认",
-        ),
+        ("habit_coach", "报销习惯助手", "报销习惯页 · 对话维护口径"),
         (
             "habit_distiller",
-            "台账巡检员",
-            "历史台账巡检 · 复用习惯提炼",
+            "历史台账巡检",
+            "后台自动分析 · 提炼复用习惯",
         ),
     ];
 

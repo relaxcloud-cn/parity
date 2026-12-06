@@ -49,7 +49,20 @@ export const ExcludedInvoicesDrawer = memo(function ExcludedInvoicesDrawer({
           {items.map((row) => {
             const selected = row.id === selectedId;
             return (
-              <Card key={row.id} padding={2} variant={selected ? "blue" : "muted"} elevation="none">
+              <Card
+                key={row.id}
+                padding={2}
+                variant={selected ? "default" : "muted"}
+                elevation="none"
+                style={
+                  selected
+                    ? {
+                        backgroundColor: "var(--color-accent-muted)",
+                        boxShadow: "inset 0 0 0 1.5px var(--color-accent)",
+                      }
+                    : undefined
+                }
+              >
                 <div className="group space-y-1">
                   <button
                     type="button"

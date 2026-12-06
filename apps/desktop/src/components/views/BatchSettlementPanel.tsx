@@ -131,7 +131,7 @@ export function BatchSettlementPanel({ sessions, onSettle, onOpenBatch }: Props)
                       type="button"
                       disabled={isBusy}
                       onClick={() => void toggleSettle(s)}
-                      className="transition-colors rounded-full bg-inverted px-3 py-1 text-[11px] font-medium text-white hover:bg-[#15803d] active:scale-[0.97] disabled:opacity-45"
+                      className="transition-opacity rounded-full bg-accent-bg px-3 py-1 text-[11px] font-medium text-on-accent hover:opacity-90 active:scale-[0.97] disabled:opacity-45"
                     >
                       确认到账
                     </button>

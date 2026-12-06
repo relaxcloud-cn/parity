@@ -7,6 +7,8 @@ import { TextInput } from "@astryxdesign/core/TextInput";
 import { ArrowRight, Banknote, Check, Clock, FolderOpen, Pencil, Trash2, X } from "lucide-react";
 import { useState } from "react";
 import type { SessionSummary } from "../../types/agui";
+import { CountUp } from "../ui/CountUp";
+import { SpotlightCard } from "../ui/SpotlightCard";
 
 function formatShortDate(iso: string): string {
   const d = new Date(iso);
@@ -165,126 +167,134 @@ export function BatchCard({
   };
 
   return (
-    <Card padding={4} variant={isCurrent ? "blue" : "default"} minHeight={168}>
-      <VStack justify="between" gap={3} className="group h-full min-h-[136px]">
-        <div>
-          <HStack justify="between" align="start" gap={2}>
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-accent-muted text-accent">
-              <FolderOpen className="h-4 w-4" />
-            </span>
-            <HStack align="center" gap={1}>
-              <Badge variant={badge.variant} label={badge.text} />
-              <BatchCardHeaderActions
-                editing={editing}
-                confirmDelete={confirmDelete}
-                onStartEdit={() => {
-                  setDraft(session.title);
-                  setEditing(true);
-                }}
-                onStartDelete={() => setConfirmDelete(true)}
-              />
-            </HStack>
-          </HStack>
-
-          {confirmDelete ? (
-            <DeleteConfirmBox
-              title={session.title}
-              submittedCount={submittedCount}
-              deleting={deleting}
-              onCancel={() => setConfirmDelete(false)}
-              onConfirm={() => void commitDelete()}
-            />
-          ) : editing ? (
-            <HStack align="center" gap={1.5} className="mt-3">
-              <TextInput
-                label="重命名批次"
-                isLabelHidden
-                size="sm"
-                value={draft}
-                onChange={setDraft}
-                onEnter={() => void commitRename()}
-              />
-              <Button
-                variant="primary"
-                size="sm"
-                label="保存"
-                icon={<Check className="h-3.5 w-3.5" />}
-                onClick={() => void commitRename()}
-              />
-              <Button
-                variant="ghost"
-                size="sm"
-                label="取消"
-                icon={<X className="h-3.5 w-3.5" />}
-                onClick={() => setEditing(false)}
-              />
-            </HStack>
-          ) : (
-            <button
-              type="button"
-              onClick={() => onOpen(session.threadId)}
-              className="mt-3 block w-full text-left"
-            >
-              <Text size="base" weight="semibold">
-                {session.title}
-              </Text>
-              <HStack align="center" gap={1} className="mt-1">
-                <Clock className="h-3 w-3 text-secondary" />
-                <Text size="xsm" color="secondary" hasTabularNumbers>
-                  更新于 {formatShortDate(session.updatedAt)}
-                </Text>
-              </HStack>
-            </button>
-          )}
-        </div>
-
-        {!confirmDelete && (
-          <div className="flex w-full items-center justify-between gap-2 border-t border-border pt-2.5">
-            <button
-              type="button"
-              onClick={() => onOpen(session.threadId)}
-              className="flex min-w-0 items-center gap-2 text-left"
-            >
-              <Text size="xsm" color="secondary" hasTabularNumbers>
-                {totalCount} 张
-              </Text>
-              {confirmedCount > 0 && (
-                <Text size="xsm" color="accent" hasTabularNumbers>
-                  可报 {confirmedCount}
-                </Text>
-              )}
-              {submittedCount > 0 && (
-                <span className="text-success">
-                  <Text size="xsm" color="inherit" hasTabularNumbers>
-                    已报 {submittedCount}
-                  </Text>
-                </span>
-              )}
-            </button>
-            <HStack align="center" gap={2} className="shrink-0">
-              {(submittedCount > 0 || session.settledAt) && (
-                <Button
-                  variant={session.settledAt ? "ghost" : "secondary"}
-                  size="sm"
-                  label={session.settledAt ? "撤销核销" : "确认到账"}
-                  icon={<Banknote className="h-3 w-3" />}
-                  onClick={() => void onSettle(session.threadId, !session.settledAt)}
+    <SpotlightCard
+      className={
+        isCurrent
+          ? "rounded-[14px] ring-1 ring-[var(--color-border-blue)] shadow-xs"
+          : "rounded-[14px]"
+      }
+    >
+      <Card padding={4} variant="default" minHeight={168}>
+        <VStack justify="between" gap={3} className="group h-full min-h-[136px]">
+          <div>
+            <HStack justify="between" align="start" gap={2}>
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-accent-muted text-accent">
+                <FolderOpen className="h-4 w-4" />
+              </span>
+              <HStack align="center" gap={1}>
+                <Badge variant={badge.variant} label={badge.text} />
+                <BatchCardHeaderActions
+                  editing={editing}
+                  confirmDelete={confirmDelete}
+                  onStartEdit={() => {
+                    setDraft(session.title);
+                    setEditing(true);
+                  }}
+                  onStartDelete={() => setConfirmDelete(true)}
                 />
-              )}
+              </HStack>
+            </HStack>
+
+            {confirmDelete ? (
+              <DeleteConfirmBox
+                title={session.title}
+                submittedCount={submittedCount}
+                deleting={deleting}
+                onCancel={() => setConfirmDelete(false)}
+                onConfirm={() => void commitDelete()}
+              />
+            ) : editing ? (
+              <HStack align="center" gap={1.5} className="mt-3">
+                <TextInput
+                  label="重命名批次"
+                  isLabelHidden
+                  size="sm"
+                  value={draft}
+                  onChange={setDraft}
+                  onEnter={() => void commitRename()}
+                />
+                <Button
+                  variant="primary"
+                  size="sm"
+                  label="保存"
+                  icon={<Check className="h-3.5 w-3.5" />}
+                  onClick={() => void commitRename()}
+                />
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  label="取消"
+                  icon={<X className="h-3.5 w-3.5" />}
+                  onClick={() => setEditing(false)}
+                />
+              </HStack>
+            ) : (
               <button
                 type="button"
                 onClick={() => onOpen(session.threadId)}
-                className="inline-flex items-center gap-1"
+                className="mt-3 block w-full text-left"
               >
-                <Text size="sm" weight="semibold" hasTabularNumbers>
-                  ¥{session.totalAmountYuan ?? "0.00"}
+                <Text size="base" weight="semibold">
+                  {session.title}
                 </Text>
-                <ArrowRight className="h-3.5 w-3.5 text-secondary" />
+                <HStack align="center" gap={1} className="mt-1">
+                  <Clock className="h-3 w-3 text-secondary" />
+                  <Text size="xsm" color="secondary" hasTabularNumbers>
+                    更新于 {formatShortDate(session.updatedAt)}
+                  </Text>
+                </HStack>
               </button>
-            </HStack>
+            )}
           </div>
-        )}
-      </VStack>
-    </Card>
+
+          {!confirmDelete && (
+            <div className="flex w-full items-center justify-between gap-2 border-t border-border pt-2.5">
+              <button
+                type="button"
+                onClick={() => onOpen(session.threadId)}
+                className="flex min-w-0 items-center gap-2 text-left"
+              >
+                <Text size="xsm" color="secondary" hasTabularNumbers>
+                  {totalCount} 张
+                </Text>
+                {confirmedCount > 0 && (
+                  <Text size="xsm" color="accent" hasTabularNumbers>
+                    可报 {confirmedCount}
+                  </Text>
+                )}
+                {submittedCount > 0 && (
+                  <span className="text-success">
+                    <Text size="xsm" color="inherit" hasTabularNumbers>
+                      已报 {submittedCount}
+                    </Text>
+                  </span>
+                )}
+              </button>
+              <HStack align="center" gap={2} className="shrink-0">
+                {(submittedCount > 0 || session.settledAt) && (
+                  <Button
+                    variant={session.settledAt ? "ghost" : "secondary"}
+                    size="sm"
+                    label={session.settledAt ? "撤销核销" : "确认到账"}
+                    icon={<Banknote className="h-3 w-3" />}
+                    onClick={() => void onSettle(session.threadId, !session.settledAt)}
+                  />
+                )}
+                <button
+                  type="button"
+                  onClick={() => onOpen(session.threadId)}
+                  className="inline-flex items-center gap-1"
+                >
+                  <Text size="sm" weight="semibold" hasTabularNumbers>
+                    <CountUp value={session.totalAmountYuan ?? "0.00"} decimals={2} prefix="¥" />
+                  </Text>
+                  <ArrowRight className="h-3.5 w-3.5 text-secondary" />
+                </button>
+              </HStack>
+            </div>
+          )}
+        </VStack>
+      </Card>
+    </SpotlightCard>
   );
 }

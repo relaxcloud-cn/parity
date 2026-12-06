@@ -5,7 +5,10 @@ import { HStack, VStack } from "@astryxdesign/core/Stack";
 import { Text } from "@astryxdesign/core/Text";
 import { FileArchive, Printer } from "lucide-react";
 import { useState } from "react";
+import { useWorkbenchStore } from "../../lib/useWorkbenchStore";
 import type { AgUiCard, CardAction } from "../../types/agui";
+import { ClickSpark } from "../ui/ClickSpark";
+import { CountUp } from "../ui/CountUp";
 
 interface Props {
   card: AgUiCard;
@@ -13,33 +16,54 @@ interface Props {
 }
 
 export function PrintPacketCard({ card, onAction }: Props) {
-  const [layout, setLayout] = useState<"2-up" | "1-up">("2-up");
-  const [interleaved, setInterleaved] = useState(true);
+  const wf = useWorkbenchStore((s) => s.config?.workflow);
+  const [layout, setLayout] = useState<"2-up" | "1-up">(wf?.defaultPrintLayout ?? "2-up");
+  const [interleaved, setInterleaved] = useState(wf?.defaultPrintInterleaved ?? true);
 
   return (
-    <Card padding={4} variant="green">
+    <Card
+      padding={4}
+      variant="default"
+      elevation="low"
+      style={{ borderLeft: "3px solid var(--color-success)" }}
+    >
       <VStack gap={3}>
-        <HStack justify="between" align="center">
+        <HStack justify="between" align="center" gap={2}>
           <HStack align="center" gap={1.5}>
             <Printer className="h-4 w-4 text-success" />
             <Text size="sm" weight="semibold">
               {card.title}
             </Text>
           </HStack>
-          <Badge variant="success" label={`合计 ¥${String(card.payload.totalYuan ?? "0.00")}`} />
+          <Badge
+            variant="success"
+            label={
+              <span className="inline-flex items-center tabular-nums">
+                合计{" "}
+                <CountUp
+                  value={String(card.payload.totalYuan ?? "0.00")}
+                  decimals={2}
+                  prefix="¥"
+                  className="ml-0.5"
+                />
+              </span>
+            }
+          />
         </HStack>
 
-        <HStack gap={4} wrap="wrap">
-          <Text size="xsm" color="secondary" hasTabularNumbers>
-            日常费用 {String(card.payload.dailyCount ?? 0)} 份
-          </Text>
-          <Text size="xsm" color="secondary" hasTabularNumbers>
-            差旅费用 {String(card.payload.travelCount ?? 0)} 份
-          </Text>
-          <Text size="xsm" color="secondary" hasTabularNumbers>
-            业务招待费 {String(card.payload.entertainmentCount ?? 0)} 份
-          </Text>
-        </HStack>
+        <Card padding={3} variant="muted">
+          <HStack gap={4} wrap="wrap">
+            <Text size="xsm" color="secondary" hasTabularNumbers>
+              日常费用 {String(card.payload.dailyCount ?? 0)} 份
+            </Text>
+            <Text size="xsm" color="secondary" hasTabularNumbers>
+              差旅费用 {String(card.payload.travelCount ?? 0)} 份
+            </Text>
+            <Text size="xsm" color="secondary" hasTabularNumbers>
+              业务招待费 {String(card.payload.entertainmentCount ?? 0)} 份
+            </Text>
+          </HStack>
+        </Card>
 
         <HStack wrap="wrap" gap={2}>
           <Button
@@ -72,18 +96,20 @@ export function PrintPacketCard({ card, onAction }: Props) {
               )
             }
           />
-          <Button
-            variant="secondary"
-            size="sm"
-            label="导出明细与归档"
-            icon={<FileArchive className="h-3.5 w-3.5" />}
-            onClick={() =>
-              onAction(
-                { card_id: card.card_id, action: "export_zip", payload: { layout, interleaved } },
-                "已导出明细与票据归档",
-              )
-            }
-          />
+          <ClickSpark>
+            <Button
+              variant="secondary"
+              size="sm"
+              label="导出明细与归档"
+              icon={<FileArchive className="h-3.5 w-3.5" />}
+              onClick={() =>
+                onAction(
+                  { card_id: card.card_id, action: "export_zip", payload: { layout, interleaved } },
+                  "已导出明细与票据归档",
+                )
+              }
+            />
+          </ClickSpark>
         </HStack>
       </VStack>
     </Card>
