@@ -87,6 +87,8 @@ export interface InvoiceRow {
   actualPaidYuan?: string;
   substituteAmountMode?: SubstituteAmountMode;
   substituteLinked?: boolean;
+  sourceUrl?: string;
+  hasOriginalFile?: boolean;
 }
 
 export interface DesktopStatus {

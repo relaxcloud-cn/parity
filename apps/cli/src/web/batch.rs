@@ -103,6 +103,8 @@ fn to_invoice_row(inv: &Invoice) -> InvoiceRowDto {
         actual_paid_yuan: sub.and_then(|m| m.actual_paid_cents).map(format_cents_yuan),
         substitute_amount_mode: sub.map(|m| m.amount_mode),
         substitute_linked: sub.is_some_and(|m| !m.target_expense_ids.is_empty()),
+        source_url: inv.cloud_download_url(),
+        has_original_file: inv.has_original_file(),
     }
 }
 

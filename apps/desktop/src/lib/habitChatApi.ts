@@ -85,11 +85,13 @@ export async function streamHabitChat(
   messages: Array<{ role: string; content: string }>,
   onEvent: (ev: AgUiEvent) => void,
   focusHabit?: FocusHabitContext | null,
+  signal?: AbortSignal,
 ): Promise<void> {
   const resp = await fetch("/api/memories/chat", {
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
     body: JSON.stringify(focusHabit ? { messages, focusHabit } : { messages }),
+    ...(signal ? { signal } : {}),
   });
   if (!resp.ok || !resp.body) throw new Error(`HTTP ${resp.status}`);
 

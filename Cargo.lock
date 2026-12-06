@@ -1494,6 +1494,7 @@ dependencies = [
  "reqwest",
  "serde",
  "thiserror",
+ "tokio",
  "uuid",
  "zip",
 ]

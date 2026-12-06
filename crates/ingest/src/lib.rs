@@ -1,3 +1,4 @@
+pub mod browser_fetch;
 pub mod error;
 pub mod fetcher;
 pub mod ocr;

@@ -178,13 +178,13 @@ export function createSessionActions(set: StoreSet, get: StoreGet) {
       }
     },
 
-    steerTurn: async (message: string) => {
+    steerTurn: async (message: string, mode: "steer" | "follow_up" = "steer") => {
       const trimmed = message.trim();
       if (!trimmed) return;
       set((s) => ({
-        timeline: [...s.timeline, { kind: "user", id: `steer_${Date.now()}`, text: trimmed }],
+        timeline: [...s.timeline, { kind: "user", id: `${mode}_${Date.now()}`, text: trimmed }],
       }));
-      await steerActiveTurn(trimmed, "steer");
+      await steerActiveTurn(trimmed, mode);
     },
 
     abortTurn: async () => {
@@ -196,6 +196,7 @@ export function createSessionActions(set: StoreSet, get: StoreGet) {
 
     handleCardAction: async (action: CardAction, label: string) => {
       set((s) => ({
+        running: action.action === "preview_sheet" ? s.running : true,
         invoices: isLiveBackend() ? s.invoices : applyCardMutation(s.invoices, action),
         previewMode: action.action === "preview_sheet" ? "sheet" : s.previewMode,
         timeline: s.timeline.map((item) =>

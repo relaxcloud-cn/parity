@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "build:themes": "node node_modules/@astryxdesign/cli/clients/cli/bin/astryx.mjs theme build --family ./src/themes/appleClassicTheme.ts ./src/themes/appleGraphiteTheme.ts ./src/themes/appleWarmTheme.ts ./src/themes/appleSageTheme.ts --family-key apple-family",
+    "build:themes": "node node_modules/@astryxdesign/cli/clients/cli/bin/astryx.mjs theme build --family ./src/themes/appleClassicTheme.ts ./src/themes/appleGraphiteTheme.ts ./src/themes/appleWarmTheme.ts ./src/themes/appleSageTheme.ts ./src/themes/p5rTheme.ts --family-key apple-family",
     "typecheck": "tsc --noEmit",
     "lint:css": "bash ../../scripts/check-no-custom-css.sh",
     "lint": "bun run lint:css && biome check src",

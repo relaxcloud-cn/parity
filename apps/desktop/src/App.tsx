@@ -13,22 +13,33 @@ import { BatchesHomeView } from "./components/views/BatchesHomeView";
 import { MemoryView } from "./components/views/MemoryView";
 import { SettingsView } from "./components/views/SettingsView";
 import { UsageMonitorView } from "./components/views/UsageMonitorView";
+import { subscribeCloudInvoiceDownloaded } from "./lib/cloudDownload";
 import { useWorkbenchStore } from "./lib/useWorkbenchStore";
 
 export function App() {
-  const { activeNav, running, hydrateFromBackend, refreshPendingSuggestions } = useWorkbenchStore(
-    useShallow((s) => ({
-      activeNav: s.activeNav,
-      running: s.running,
-      hydrateFromBackend: s.hydrateFromBackend,
-      refreshPendingSuggestions: s.refreshPendingSuggestions,
-    })),
-  );
+  const { activeNav, running, hydrateFromBackend, refreshPendingSuggestions, startPrompt } =
+    useWorkbenchStore(
+      useShallow((s) => ({
+        activeNav: s.activeNav,
+        running: s.running,
+        hydrateFromBackend: s.hydrateFromBackend,
+        refreshPendingSuggestions: s.refreshPendingSuggestions,
+        startPrompt: s.startPrompt,
+      })),
+    );
 
   useEffect(() => {
     void hydrateFromBackend();
     void refreshPendingSuggestions();
   }, [hydrateFromBackend, refreshPendingSuggestions]);
+
+  useEffect(() => {
+    return subscribeCloudInvoiceDownloaded(({ invoiceId, savedPath, fileName }) => {
+      void startPrompt(
+        `已在内置窗口完成云端发票下载（文件：${fileName}，本地路径：${savedPath}），请解析该原件并将完整金额、日期、税额和文件路径更新合并到原记录（ID: ${invoiceId}），完成后执行防重核验。`,
+      );
+    });
+  }, [startPrompt]);
 
   useEffect(() => {
     if (running) return;

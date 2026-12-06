@@ -27,10 +27,10 @@ function ToggleRow({
   onChange: (next: boolean) => void;
 }) {
   return (
-    <div className="flex items-center justify-between gap-4 py-3">
+    <div className="flex items-center justify-between gap-6 py-4">
       <div className="min-w-0">
-        <div className="text-[12.5px] font-medium text-primary">{title}</div>
-        <p className="mt-0.5 text-[11.5px] text-secondary">{description}</p>
+        <div className="text-[13px] font-medium text-primary">{title}</div>
+        <p className="mt-1 text-[12px] text-secondary">{description}</p>
       </div>
       <button
         type="button"
@@ -68,7 +68,7 @@ export function WorkflowPreferencesCard({
       onUpdated(updated);
       onNotice("success", successMsg);
     } catch (err) {
-      onNotice("error", err instanceof Error ? err.message : "保存流程偏好失败");
+      onNotice("error", err instanceof Error ? err.message : "保存失败");
     } finally {
       setSaving(false);
     }
@@ -77,133 +77,144 @@ export function WorkflowPreferencesCard({
   const locked = disabled || saving;
 
   return (
-    <section className="rounded-[20px] border border-border bg-card p-5 shadow-xs">
-      <div className="flex items-center gap-2.5">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accent-muted text-accent">
-          <SlidersHorizontal className="h-4.5 w-4.5" />
-        </span>
-        <div>
-          <h3 className="text-[14px] font-semibold text-primary">报销流程偏好</h3>
-          <p className="text-[11.5px] text-secondary">
-            按公司实际报销制度配置默认行为，实时同步至「下一步」建议、AG-UI 卡片与智能体能力
-          </p>
-        </div>
-      </div>
-
-      <div className="mt-4 divide-y divide-border">
-        <ToggleRow
-          title="启用飞书审批交付主路径"
-          description={
-            feishuConfigured
-              ? "开启后核验完成优先引导拆单提交飞书审批；关闭后仅走本地贴票与归档，且不向智能体挂载飞书审批工具与技能。"
-              : "当前尚未完成飞书连接（可在「飞书与收票邮箱」中按需配置）；未启用时默认不注册飞书审批工具与技能。"
-          }
-          checked={workflow.useFeishuApproval}
-          disabled={locked}
-          onChange={(v) =>
-            void patch(
-              { useFeishuApproval: v },
-              v ? "已开启飞书审批交付路径" : "已切换为仅本地贴票与归档模式",
-            )
-          }
-        />
-
-        <ToggleRow
-          title="需要打印纸质贴票单"
-          description="若公司已全面电子化、无需打印 A4 贴票单，关闭后「下一步」与智能体回复将不再反复推荐打印。"
-          checked={workflow.needPaperSheet}
-          disabled={locked}
-          onChange={(v) =>
-            void patch(
-              { needPaperSheet: v },
-              v ? "已开启纸质贴票单建议" : "已切换为无纸化电子归档模式",
-            )
-          }
-        />
-
-        {workflow.needPaperSheet && (
-          <div className="space-y-3 py-3">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <div className="text-[12.5px] font-medium text-primary">默认打印拼版</div>
-                <p className="mt-0.5 text-[11.5px] text-secondary">
-                  导出或预览贴票单时的默认 A4 排版密度
-                </p>
-              </div>
-              <SegmentedControl
-                label="默认打印拼版"
-                size="sm"
-                value={workflow.defaultPrintLayout}
-                onChange={(v) =>
-                  void patch(
-                    { defaultPrintLayout: v as "2-up" | "1-up" },
-                    "已更新默认贴票单拼版方式",
-                  )
-                }
-              >
-                <SegmentedControlItem value="2-up" label="A4 每页两张" />
-                <SegmentedControlItem value="1-up" label="A4 每页一张" />
-              </SegmentedControl>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <div className="text-[12.5px] font-medium text-primary">默认附票装订顺序</div>
-                <p className="mt-0.5 text-[11.5px] text-secondary">
-                  控制贴票汇总页与原始发票页的排列方式
-                </p>
-              </div>
-              <SegmentedControl
-                label="默认附票装订顺序"
-                size="sm"
-                value={workflow.defaultPrintInterleaved ? "interleaved" : "grouped"}
-                onChange={(v) =>
-                  void patch(
-                    { defaultPrintInterleaved: v === "interleaved" },
-                    "已更新默认附票装订顺序",
-                  )
-                }
-              >
-                <SegmentedControlItem value="interleaved" label="按单穿插附票" />
-                <SegmentedControlItem value="grouped" label="先贴票单后附票" />
-              </SegmentedControl>
-            </div>
-          </div>
-        )}
-
-        <div className="flex flex-wrap items-center justify-between gap-3 py-3">
+    <div className="space-y-4">
+      <section className="rounded-[20px] border border-border bg-card p-6 shadow-xs">
+        <div className="flex items-center gap-3 pb-4">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accent-muted text-accent">
+            <SlidersHorizontal className="h-4.5 w-4.5" />
+          </span>
           <div>
-            <div className="text-[12.5px] font-medium text-primary">外币收据默认折算口径</div>
-            <p className="mt-0.5 text-[11.5px] text-secondary">
-              海外酒店、航司或软件收据（有 Receipt）在汇率确认卡中的默认折算方式
-            </p>
+            <h3 className="text-[14.5px] font-semibold tracking-[-0.01em] text-primary">
+              报销流程偏好
+            </h3>
+            <p className="mt-0.5 text-[12px] text-secondary">配置审批流转、单据输出与核算口径</p>
           </div>
-          <SegmentedControl
-            label="外币收据默认折算口径"
-            size="sm"
-            value={workflow.defaultFxMode}
-            onChange={(v) =>
-              void patch({ defaultFxMode: v as "rate" | "actual" }, "已更新外币收据默认折算口径")
-            }
-          >
-            <SegmentedControlItem value="rate" label="按消费日参考汇率" />
-            <SegmentedControlItem value="actual" label="按实付入账金额" />
-          </SegmentedControl>
         </div>
 
-        <ToggleRow
-          title="启用「国内无票支出替票」功能"
-          description="仅用于国内支付无正式发票、仅有付款记录时用合规国内发票冲抵；若公司严禁替票，关闭后将隐藏替票入口且不注册替票技能。"
-          checked={workflow.enableSubstituteInvoices}
-          disabled={locked}
-          onChange={(v) =>
-            void patch(
-              { enableSubstituteInvoices: v },
-              v ? "已启用国内无票支出替票功能" : "已关闭替票功能并隐藏相关入口",
-            )
-          }
-        />
-      </div>
-    </section>
+        <div className="border-t border-border pt-2">
+          <div className="pt-2 text-[11px] font-medium tracking-[0.02em] text-secondary">
+            审批与单据输出
+          </div>
+
+          <div className="divide-y divide-border">
+            <ToggleRow
+              title="飞书审批流转"
+              description={
+                feishuConfigured
+                  ? "核验完成后优先发起飞书报销审批"
+                  : "尚未配置飞书审批，当前采用本地归档模式"
+              }
+              checked={workflow.useFeishuApproval}
+              disabled={locked}
+              onChange={(v) =>
+                void patch(
+                  { useFeishuApproval: v },
+                  v ? "已启用飞书审批流转" : "已切换为本地归档模式",
+                )
+              }
+            />
+
+            <div className="pb-4">
+              <ToggleRow
+                title="纸质粘贴单输出"
+                description="启用 A4 报销粘贴单预览与打印流程"
+                checked={workflow.needPaperSheet}
+                disabled={locked}
+                onChange={(v) =>
+                  void patch(
+                    { needPaperSheet: v },
+                    v ? "已启用纸质粘贴单输出" : "已切换为无纸化归档",
+                  )
+                }
+              />
+
+              {workflow.needPaperSheet && (
+                <div className="space-y-3 rounded-2xl border border-border/70 bg-muted/50 px-4 py-3.5">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <div className="text-[12.5px] font-medium text-primary">拼版规格</div>
+                      <p className="mt-0.5 text-[11.5px] text-secondary">A4 粘贴单默认排版密度</p>
+                    </div>
+                    <SegmentedControl
+                      label="拼版规格"
+                      size="sm"
+                      value={workflow.defaultPrintLayout}
+                      onChange={(v) =>
+                        void patch({ defaultPrintLayout: v as "2-up" | "1-up" }, "已更新拼版规格")
+                      }
+                    >
+                      <SegmentedControlItem value="2-up" label="A4 双联" />
+                      <SegmentedControlItem value="1-up" label="A4 单联" />
+                    </SegmentedControl>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-3">
+                    <div>
+                      <div className="text-[12.5px] font-medium text-primary">装订顺序</div>
+                      <p className="mt-0.5 text-[11.5px] text-secondary">
+                        粘贴汇总页与附票排列方式
+                      </p>
+                    </div>
+                    <SegmentedControl
+                      label="装订顺序"
+                      size="sm"
+                      value={workflow.defaultPrintInterleaved ? "interleaved" : "grouped"}
+                      onChange={(v) =>
+                        void patch(
+                          { defaultPrintInterleaved: v === "interleaved" },
+                          "已更新装订顺序",
+                        )
+                      }
+                    >
+                      <SegmentedControlItem value="interleaved" label="逐单附票" />
+                      <SegmentedControlItem value="grouped" label="单票分离" />
+                    </SegmentedControl>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="rounded-[20px] border border-border bg-card px-6 py-4 shadow-xs">
+        <div className="pb-1 text-[11px] font-medium tracking-[0.02em] text-secondary">
+          核算与合规口径
+        </div>
+
+        <div className="divide-y divide-border">
+          <div className="flex flex-wrap items-center justify-between gap-4 py-4">
+            <div className="min-w-0">
+              <div className="text-[13px] font-medium text-primary">外币折算口径</div>
+              <p className="mt-1 text-[12px] text-secondary">境外收据默认人民币折算基准</p>
+            </div>
+            <SegmentedControl
+              label="外币折算口径"
+              size="sm"
+              value={workflow.defaultFxMode}
+              onChange={(v) =>
+                void patch({ defaultFxMode: v as "rate" | "actual" }, "已更新外币折算口径")
+              }
+            >
+              <SegmentedControlItem value="rate" label="交易日参考汇率" />
+              <SegmentedControlItem value="actual" label="实付入账额" />
+            </SegmentedControl>
+          </div>
+
+          <ToggleRow
+            title="无票支出替票冲抵"
+            description="允许国内无票支付凭证以合规发票冲抵"
+            checked={workflow.enableSubstituteInvoices}
+            disabled={locked}
+            onChange={(v) =>
+              void patch(
+                { enableSubstituteInvoices: v },
+                v ? "已启用无票支出替票冲抵" : "已禁用替票冲抵",
+              )
+            }
+          />
+        </div>
+      </section>
+    </div>
   );
 }

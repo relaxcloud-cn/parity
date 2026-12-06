@@ -42,6 +42,9 @@ pub struct InvoiceRowDto {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub substitute_amount_mode: Option<SubstituteAmountMode>,
     pub substitute_linked: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub source_url: Option<String>,
+    pub has_original_file: bool,
 }
 
 pub fn format_cents_yuan(cents: i64) -> String {
@@ -85,6 +88,8 @@ pub fn snapshot_invoices(ledger: &Arc<Mutex<Ledger>>) -> Vec<InvoiceRowDto> {
                             .map(format_cents_yuan),
                         substitute_amount_mode: sub.map(|m| m.amount_mode),
                         substitute_linked: sub.is_some_and(|m| !m.target_expense_ids.is_empty()),
+                        source_url: inv.cloud_download_url(),
+                        has_original_file: inv.has_original_file(),
                     }
                 })
                 .collect()

@@ -6,6 +6,7 @@ import { useWorkbenchStore } from "../lib/useWorkbenchStore";
 import type { AgUiCard, CardAction } from "../types/agui";
 import { ApprovalFieldPreview } from "./ApprovalFieldPreview";
 import { PacketAttachmentsBar, PacketSubmitBar } from "./ApprovalPacketAttachments";
+import { GlareHover } from "./ui/GlareHover";
 import { Stack } from "./ui/Stack";
 
 export { type AgUiApprovalPacket, parseApprovalPackets };
@@ -182,36 +183,37 @@ export function ApprovalPacketsDeck({ card, packets, onAction }: Props) {
                   const done = Boolean(submittedMap[pkt.key]);
                   const accent = ACCENT_PALETTE[idx % ACCENT_PALETTE.length];
                   return (
-                    <div
-                      key={pkt.key}
-                      className={`flex h-full flex-col justify-between rounded-2xl border p-3.5 ${accent}`}
-                      style={{
-                        backgroundImage:
-                          idx === safeIdx
-                            ? "linear-gradient(135deg, var(--color-background-card) 0%, var(--color-accent-muted) 100%)"
-                            : "linear-gradient(135deg, var(--color-background-card) 0%, var(--color-background-muted) 100%)",
-                      }}
-                    >
-                      <div className="flex items-center justify-between gap-1">
-                        <span className="truncate rounded-full border border-border/70 bg-card/90 px-2 py-0.5 text-[10.5px] font-semibold text-primary shadow-2xs">
-                          {pkt.label}
-                        </span>
-                        <span className="tabular-nums shrink-0 text-[10.5px] text-secondary">
-                          {done ? "✓ 已提交" : `${idx + 1}/${packets.length}`}
-                        </span>
-                      </div>
-                      <div>
-                        <div className="tabular-nums text-[21px] font-bold tracking-tight text-primary">
-                          ¥{pkt.totalYuan}
+                    <GlareHover key={pkt.key} className="h-full rounded-2xl">
+                      <div
+                        className={`flex h-full flex-col justify-between rounded-2xl border p-3.5 ${accent}`}
+                        style={{
+                          backgroundImage:
+                            idx === safeIdx
+                              ? "linear-gradient(135deg, var(--color-background-card) 0%, var(--color-accent-muted) 100%)"
+                              : "linear-gradient(135deg, var(--color-background-card) 0%, var(--color-background-muted) 100%)",
+                        }}
+                      >
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="truncate rounded-full border border-border/70 bg-card/90 px-2 py-0.5 text-[10.5px] font-semibold text-primary shadow-2xs">
+                            {pkt.label}
+                          </span>
+                          <span className="tabular-nums shrink-0 text-[10.5px] text-secondary">
+                            {done ? "✓ 已提交" : `${idx + 1}/${packets.length}`}
+                          </span>
                         </div>
-                        <div className="mt-1 flex items-center justify-between text-[10.5px] text-secondary">
-                          <span>{pkt.itemCount} 笔票据</span>
-                          {pkt.dateRange && (
-                            <span className="tabular-nums truncate">{pkt.dateRange}</span>
-                          )}
+                        <div>
+                          <div className="tabular-nums text-[21px] font-bold tracking-tight text-primary">
+                            ¥{pkt.totalYuan}
+                          </div>
+                          <div className="mt-1 flex items-center justify-between text-[10.5px] text-secondary">
+                            <span>{pkt.itemCount} 笔票据</span>
+                            {pkt.dateRange && (
+                              <span className="tabular-nums truncate">{pkt.dateRange}</span>
+                            )}
+                          </div>
                         </div>
                       </div>
-                    </div>
+                    </GlareHover>
                   );
                 })}
               />

@@ -109,3 +109,33 @@ fn url_guard_allows_whitelisted_https_and_blocks_ssrf_and_spoofed_domains() {
     let extracted = extract_whitelisted_links(untrusted_mail, &allowed);
     assert_eq!(extracted, vec!["https://nnfp.jss.com.cn/ok123".to_string()]);
 }
+
+#[test]
+fn browser_spa_helpers_detect_verification_and_document_links() {
+    use invoice_ingest::browser_fetch::{
+        detect_verification_gate, is_likely_document_link, strip_html_for_preview,
+    };
+
+    assert!(detect_verification_gate("<div>请完成安全验证后下载</div>"));
+    assert!(detect_verification_gate(
+        "<div class='geetest_captcha'></div>"
+    ));
+    assert!(!detect_verification_gate("<div>电子发票预览 ¥120.00</div>"));
+
+    assert!(is_likely_document_link(
+        "https://nnfp.jss.com.cn/file/abc.pdf"
+    ));
+    assert!(is_likely_document_link(
+        "https://nnfp.jss.com.cn/api/downloadPdf?id=1"
+    ));
+    assert!(!is_likely_document_link(
+        "https://nnfp.jss.com.cn/scan-invoice/printQrcode"
+    ));
+
+    let preview = strip_html_for_preview(
+        "<html><head><style>.a{color:red}</style><script>var x=1;</script></head><body><h1>电子发票</h1><p>价税合计 ¥88.50</p></body></html>",
+    );
+    assert!(preview.contains("电子发票"));
+    assert!(preview.contains("88.50"));
+    assert!(!preview.contains("var x=1"));
+}

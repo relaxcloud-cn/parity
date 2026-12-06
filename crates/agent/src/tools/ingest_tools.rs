@@ -78,6 +78,9 @@ impl AgentTool for FetchUrlTool {
             "saved_path": fetched.saved_path,
             "discovered_links": fetched.discovered_links,
             "untrusted_text_preview": fetched.untrusted_text_preview,
+            "used_browser_fallback": fetched.used_browser_fallback,
+            "needs_manual_download": fetched.needs_manual_download,
+            "manual_reason": fetched.manual_reason,
         })))
     }
 }

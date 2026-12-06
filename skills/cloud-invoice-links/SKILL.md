@@ -6,6 +6,8 @@ requires: feishu_mail
 
 # Cloud Invoice Links Handling
 
-1. **优先读取 `whitelisted_links`**：从 `mail_read` 返回的白名单短链中选择发票链接，调用 `fetch_url`。
-2. **禁止盲猜内部 API 路径**：若 `fetch_url` 返回的是前端 JS SPA 着陆页（`saved_path` 为空且 `discovered_links` 中无直接 `.pdf`/`.ofd` 链接），**最多尝试 1 次** `discovered_links` 中的直接下载链接；若仍拿不到 PDF/OFD，**立即停止猜测 URL**（避免空耗步数），向用户明确展示短链地址并引导手动下载拖入或使用浏览器打开。
-3. **保留邮件元数据**：即使短链需人工补传，仍可先记录邮件主题中的销方名称与发票号，防止漏票。
+1. **优先调用 `fetch_url` 自动抓取**：从 `mail_read` 返回的 `whitelisted_links` 中选择发票链接调用 `fetch_url`。该工具已内置**无头浏览器 SPA 自动渲染与白名单 PDF/OFD 下载**；若返回的 `saved_path` 不为空，直接调用 `parse_invoice` 解析并走标准防重入账流程。
+2. **遇到验证码或动态下载按钮时立即停止并保留短链**：
+   - 若 `fetch_url` 返回 `needs_manual_download: true`（例如触发人机校验、安全验证，或需点击页面按钮触发下载），**严禁盲猜 API 或反复重试**；
+   - 立即将票据以 `status: "needs_input"`、`source_ref: <final_url>`（必须保留完整 `https://...` 下载链接）通过 `ledger_upsert` 登记入账，保留邮件主题或渲染预览中已知的销方名称、发票号码与日期（避免误判为已排除重复）；
+   - 向用户简洁说明该云端票据需在窗口中点击下载，引导在右侧票据详情点击「打开下载页」下载后直接上传替换（桌面端将自动拦截下载并入账）。

@@ -1,5 +1,7 @@
 mod bootstrap;
+mod download_window;
 
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 use invoice_agent::agui::{AgUiEvent, CardAction, EventSink};
@@ -37,6 +39,9 @@ struct InvoiceRowDto {
     #[serde(skip_serializing_if = "Option::is_none")]
     invoice_number: Option<String>,
     has_itinerary: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    source_url: Option<String>,
+    has_original_file: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -73,6 +78,8 @@ fn invoice_to_dto(inv: &Invoice) -> InvoiceRowDto {
         status: inv.status,
         invoice_number: inv.invoice_number.clone(),
         has_itinerary,
+        source_url: inv.cloud_download_url(),
+        has_original_file: inv.has_original_file(),
     }
 }
 
@@ -176,6 +183,16 @@ async fn submit_card_action(
     Ok(())
 }
 
+#[tauri::command]
+fn open_invoice_download_window(
+    app: tauri::AppHandle,
+    url: String,
+    invoice_id: String,
+) -> Result<(), String> {
+    let download_dir = PathBuf::from("data/uploads");
+    download_window::open_whitelisted_download_window(&app, &url, invoice_id, download_dir)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let _ = tauri::Builder::default()
@@ -183,7 +200,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             get_workbench_state,
             start_turn,
-            submit_card_action
+            submit_card_action,
+            open_invoice_download_window
         ])
         .run(tauri::generate_context!());
 }

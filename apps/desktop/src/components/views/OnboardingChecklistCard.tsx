@@ -6,6 +6,7 @@ import { Text } from "@astryxdesign/core/Text";
 import { ArrowRight, CheckCircle2, Circle, Sparkles, X } from "lucide-react";
 import { useState } from "react";
 import { useWorkbenchStore } from "../../lib/useWorkbenchStore";
+import { Stepper } from "../ui/Stepper";
 
 const DISMISS_KEY = "invoice_agent_onboarding_dismissed";
 
@@ -65,10 +66,10 @@ export function OnboardingChecklistCard() {
     },
     {
       key: "feishu",
-      title: "连接企业邮箱与审批",
+      title: "连接飞书邮箱与审批",
       desc: feishuReady
-        ? "已连接飞书，可自动同步邮箱发票与审批模板"
-        : "不连飞书也可直接拖入本地 PDF / OFD；需要时支持网页一键开通并扫码",
+        ? "已连接飞书，可同步飞书邮箱发票与审批模板"
+        : "支持本地直传 PDF / OFD；需要时可扫码连接飞书或配置通用邮箱",
       tag: "可选",
       done: feishuReady,
       cta: "去连接",
@@ -113,6 +114,16 @@ export function OnboardingChecklistCard() {
             onClick={handleDismiss}
           />
         </HStack>
+
+        <Stepper
+          steps={steps.map((s) => ({
+            key: s.key,
+            label: s.title,
+            done: s.done,
+            optional: s.tag === "可选",
+          }))}
+          onSelect={(key) => steps.find((s) => s.key === key)?.onClick()}
+        />
 
         <div className="grid grid-cols-1 gap-2.5 md:grid-cols-3">
           {steps.map((step) => (

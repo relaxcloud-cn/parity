@@ -184,6 +184,32 @@ impl Invoice {
     pub fn effective_date(&self) -> Option<NaiveDate> {
         self.service_date.or(self.issue_date)
     }
+
+    /// 发票是否已关联本地原件文件（PDF/OFD/图片）
+    #[must_use]
+    pub fn has_original_file(&self) -> bool {
+        !self.file_path.trim().is_empty()
+    }
+
+    /// 从 `source_ref` 或 `description` 中提取云端发票下载链接（如诺诺/百望短链）
+    #[must_use]
+    pub fn cloud_download_url(&self) -> Option<String> {
+        for candidate in [&self.source_ref, &self.description] {
+            if let Some(idx) = candidate.find("https://") {
+                let tail = &candidate[idx..];
+                let end = tail
+                    .find(|c: char| {
+                        c.is_whitespace() || matches!(c, ')' | ']' | '）' | '，' | ',' | ';')
+                    })
+                    .unwrap_or(tail.len());
+                let url = tail[..end].trim();
+                if url.len() > "https://".len() {
+                    return Some(url.to_string());
+                }
+            }
+        }
+        None
+    }
 }
 
 /// 历史已提交的报销审批记录（来自飞书审批或其他外部审批系统）

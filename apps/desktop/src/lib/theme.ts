@@ -5,9 +5,10 @@ import {
   appleGraphiteTheme,
   appleSageTheme,
   appleWarmTheme,
+  p5rRoyalTheme,
 } from "../themes/apple-family";
 
-export type ThemeId = "classic" | "graphite" | "warm" | "sage";
+export type ThemeId = "classic" | "graphite" | "warm" | "sage" | "p5r";
 export type ColorMode = "light" | "dark" | "system";
 
 export interface ThemePreset {
@@ -49,6 +50,13 @@ export const THEME_PRESETS: ThemePreset[] = [
     tagline: "淡雾青灰与松石青绿 · 长时间对账舒适",
     theme: appleSageTheme,
     swatches: ["#f2f6f4", "#ffffff", "#0f766e"],
+  },
+  {
+    id: "p5r",
+    name: "P5R 怪盗红黑",
+    tagline: "Persona 5 Royal 鲜血绯红、纯黑漫画硬框与皇家黄",
+    theme: p5rRoyalTheme,
+    swatches: ["#e60012", "#0d0d0d", "#ffe600"],
   },
 ];
 

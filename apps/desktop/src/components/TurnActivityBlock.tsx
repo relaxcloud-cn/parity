@@ -6,7 +6,6 @@ import { Check, ChevronDown, ChevronRight, Loader2, Sparkles } from "lucide-reac
 import { useEffect, useMemo, useState } from "react";
 import { TOOL_LABELS, type ToolTimelineItem, summarizeBusinessStages } from "../lib/toolDisplay";
 import { MarkdownContent } from "./MarkdownContent";
-import { ShinyText } from "./ui/ShinyText";
 
 interface AggregatedStep {
   id: string;
@@ -63,7 +62,7 @@ function buildActiveTitle(tools: ToolTimelineItem[], elapsedSec: number): string
     return runningTool.detail ? `正在${label}（${runningTool.detail}）…` : `正在${label}…`;
   }
   if (elapsedSec >= 10) {
-    return `正在深入分析票据（已用时 ${Math.floor(elapsedSec)}s）…`;
+    return "正在深入分析票据…";
   }
   return tools.length === 0 ? "正在规划核验流程…" : "正在汇总核验结论…";
 }
@@ -141,7 +140,7 @@ export function TurnActivityBlock({
           )}
           <span className="truncate">
             <Text size="xsm" weight="medium" color={active ? "primary" : "secondary"}>
-              <ShinyText text={title} active={active} />
+              {title}
             </Text>
           </span>
         </HStack>
@@ -176,7 +175,7 @@ export function TurnActivityBlock({
                         <Loader2 className="h-3 w-3 shrink-0 animate-spin text-accent" />
                       )}
                       <Text size="xsm" weight="medium">
-                        <ShinyText text={step.label} active={!step.done} />
+                        {step.label}
                       </Text>
                       {step.count > 1 && (
                         <Badge

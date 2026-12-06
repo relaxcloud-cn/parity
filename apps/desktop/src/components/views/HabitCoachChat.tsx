@@ -1,4 +1,4 @@
-import { ArrowUp, ClipboardList, Loader2, RotateCcw, Sparkles } from "lucide-react";
+import { ClipboardList, Loader2, RotateCcw, Sparkles } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   type FocusHabitContext,
@@ -10,8 +10,8 @@ import { groupTimelineItems } from "../../lib/toolDisplay";
 import type { AgUiEvent, MemoryEntry, TimelineItem } from "../../types/agui";
 import { MarkdownContent } from "../MarkdownContent";
 import { TurnActivityBlock } from "../TurnActivityBlock";
-import { FocusedHabitBar } from "./FocusedHabitBar";
 import { HabitChangeProposalCard, type ProposedHabitChange } from "./HabitChangeProposalCard";
+import { HabitCoachComposer } from "./HabitCoachComposer";
 import { HabitOnboardingCard, type HabitSurveyItem } from "./HabitOnboardingCard";
 
 const SKIP_STORAGE_KEY = "invoice_agent_habit_survey_skipped";
@@ -87,6 +87,7 @@ export function HabitCoachChat({
   const [sending, setSending] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     if (!focusedHabit) return;
@@ -139,6 +140,8 @@ export function HabitCoachChat({
     setDraft("");
     setSending(true);
 
+    const ctrl = new AbortController();
+    abortRef.current = ctrl;
     try {
       const payloadMessages = nextTimeline
         .filter(
@@ -146,13 +149,16 @@ export function HabitCoachChat({
             (m.kind === "user" || m.kind === "assistant") && m.text.trim().length > 0,
         )
         .map((m) => ({ role: m.kind, content: m.text }));
-      await streamHabitChat(payloadMessages, handleStreamEvent, focusedHabit);
-    } catch {
-      setTimeline((prev) => [
-        ...prev,
-        makeWelcomeItem("刚刚连接后台失败，请确认本地服务已运行后重试。"),
-      ]);
+      await streamHabitChat(payloadMessages, handleStreamEvent, focusedHabit, ctrl.signal);
+    } catch (err) {
+      if (!(err instanceof DOMException && err.name === "AbortError")) {
+        setTimeline((prev) => [
+          ...prev,
+          makeWelcomeItem("刚刚连接后台失败，请确认本地服务已运行后重试。"),
+        ]);
+      }
     } finally {
+      abortRef.current = null;
       setTimeline((prev) =>
         prev.map((i) => (i.kind === "assistant" && i.streaming ? { ...i, streaming: false } : i)),
       );
@@ -348,47 +354,17 @@ export function HabitCoachChat({
         <div ref={endRef} />
       </div>
 
-      <div className="border-t border-border bg-card p-3">
-        {focusedHabit && (
-          <FocusedHabitBar
-            habit={focusedHabit}
-            canQuickRun={hasLlm && !sending}
-            onQuickAction={(p) => void sendText(p)}
-            {...(onClearFocus ? { onClear: onClearFocus } : {})}
-          />
-        )}
-        <div className="flex items-end gap-2 rounded-2xl border border-border bg-[#f9f9fb] px-3 py-2 focus-within:border-accent focus-within:bg-card">
-          <textarea
-            ref={inputRef}
-            rows={2}
-            value={draft}
-            disabled={!hasLlm || sending}
-            onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) {
-                e.preventDefault();
-                void sendText(draft);
-              }
-            }}
-            placeholder={
-              !hasLlm
-                ? "请先前往「偏好设置」完成智能引擎配置…"
-                : focusedHabit
-                  ? `直接说想怎么改「${focusedHabit.label}」…`
-                  : "输入报销习惯调整指令，例如：区分客户拜访与加班交通口径…"
-            }
-            className="max-h-28 flex-1 resize-none bg-transparent text-[12.5px] leading-relaxed text-primary outline-none placeholder:text-secondary disabled:opacity-50"
-          />
-          <button
-            type="button"
-            disabled={!hasLlm || sending || !draft.trim()}
-            onClick={() => void sendText(draft)}
-            className="transition-colors flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent-bg text-white hover:bg-accent-bg active:scale-[0.96] disabled:opacity-35"
-          >
-            <ArrowUp className="h-4 w-4" />
-          </button>
-        </div>
-      </div>
+      <HabitCoachComposer
+        inputRef={inputRef}
+        draft={draft}
+        hasLlm={hasLlm}
+        sending={sending}
+        focusedHabit={focusedHabit}
+        onChangeDraft={setDraft}
+        onSend={(t) => void sendText(t)}
+        onStop={() => abortRef.current?.abort()}
+        onClearFocus={onClearFocus}
+      />
     </aside>
   );
 }

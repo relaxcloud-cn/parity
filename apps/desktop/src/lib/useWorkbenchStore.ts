@@ -79,7 +79,7 @@ export interface WorkbenchStore {
   updateInvoiceStatus: (ids: string[], status: "submitted" | "confirmed") => Promise<void>;
   updateInvoice: (patch: InvoiceUpdatePatch) => Promise<boolean>;
   startPrompt: (prompt: string, attachments?: UploadedAttachment[]) => Promise<void>;
-  steerTurn: (message: string) => Promise<void>;
+  steerTurn: (message: string, mode?: "steer" | "follow_up") => Promise<void>;
   abortTurn: () => Promise<void>;
   handleCardAction: (action: CardAction, label: string) => Promise<void>;
   applyEvent: (event: AgUiEvent) => void;

@@ -38,7 +38,7 @@ interface ChatComposerProps {
   onClearAttachments: () => void;
   onInspectInvoice?: (id: string) => void;
   onSubmitPrompt: (prompt: string, attachments?: UploadedAttachment[]) => Promise<void>;
-  onSteer: (message: string) => Promise<void>;
+  onSteer: (message: string, mode?: "steer" | "follow_up") => Promise<void>;
   onAbort: () => Promise<void>;
   onLocalAction: (action: SlashLocalAction) => void;
   onOpenUsage: () => void;
@@ -182,14 +182,14 @@ export function ChatComposer({
     return true;
   };
 
-  const submit = async () => {
+  const submit = async (steerMode: "steer" | "follow_up" = "steer") => {
     const text = input.trim();
     if (!text && pendingAttachments.length === 0) return;
     if (tryRunSlash(text)) return;
     if (running) {
       if (!text) return;
       clearInput();
-      await onSteer(text);
+      await onSteer(text, steerMode);
       return;
     }
     const attachmentsToSend = [...pendingAttachments];
@@ -261,7 +261,7 @@ export function ChatComposer({
     }
     if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault();
-      void submit();
+      void submit(running && (e.altKey || e.metaKey) ? "follow_up" : "steer");
     }
   };
 
@@ -339,7 +339,7 @@ export function ChatComposer({
               onPaste={handlePaste}
               placeholder={
                 running
-                  ? "核验进行中，输入补充要求按 Enter 实时调整执行方向…"
+                  ? "Enter 立即插话纠偏 · Alt+Enter 结束后追加…"
                   : "输入指令，按 @ 引用票据修改描述，按 / 快捷操作，或拖入发票…"
               }
               className="max-h-[132px] w-full resize-none bg-transparent text-[13px] leading-relaxed text-primary outline-none placeholder:text-secondary"
@@ -376,7 +376,8 @@ export function ChatComposer({
             }}
             onOpenUsage={onOpenUsage}
             onAbort={() => void onAbort()}
-            onSubmit={() => void submit()}
+            onFollowUp={() => void submit("follow_up")}
+            onSubmit={() => void submit("steer")}
           />
         </div>
       </div>

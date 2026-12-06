@@ -13,6 +13,7 @@ import { useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { useWorkbenchStore } from "../lib/useWorkbenchStore";
 import type { InvoiceCategory, InvoiceRole, InvoiceRow, InvoiceStatus } from "../types/agui";
+import { CloudInvoiceReplaceBanner } from "./CloudInvoiceReplaceBanner";
 
 function inspectorSyncKey(cur: InvoiceRow | undefined): string {
   return cur ? `${cur.id}|${cur.projectName ?? ""}|${cur.description}` : "";
@@ -119,6 +120,8 @@ function InvoiceInspectorBody({ current }: { current: InvoiceRow }) {
       </VStack>
 
       <Divider />
+
+      <CloudInvoiceReplaceBanner row={current} />
 
       <VStack gap={3}>
         <VStack gap={1.5}>

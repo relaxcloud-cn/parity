@@ -69,8 +69,8 @@ function buildSettingsNavItems(
   const connSub = !activeStatus?.hasFeishuMail
     ? "未连接"
     : activeStatus.hasFeishuApproval
-      ? "邮箱与审批已就绪"
-      : "邮箱已连接";
+      ? "飞书邮箱与审批已就绪"
+      : "飞书邮箱已连接";
   return [
     {
       key: "connections",
@@ -82,7 +82,7 @@ function buildSettingsNavItems(
     {
       key: "workflow",
       label: "报销流程偏好",
-      sub: (settings.workflow?.useFeishuApproval ?? true) ? "飞书审批优先" : "本地贴票归档",
+      sub: (settings.workflow?.useFeishuApproval ?? true) ? "飞书审批" : "本地归档",
       ready: true,
       icon: SlidersHorizontal,
     },

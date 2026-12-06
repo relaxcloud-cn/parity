@@ -1,9 +1,5 @@
 import { Badge } from "@astryxdesign/core/Badge";
 import { Button } from "@astryxdesign/core/Button";
-import { Card } from "@astryxdesign/core/Card";
-import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
-import { HStack, VStack } from "@astryxdesign/core/Stack";
-import { Text } from "@astryxdesign/core/Text";
 import { AlertTriangle, Eye } from "lucide-react";
 import { useState } from "react";
 import { type DuplicateCardItem, extractDuplicateItems } from "../../lib/cardParsers";
@@ -17,6 +13,33 @@ interface Props {
 }
 
 type Decision = "skip_duplicate" | "keep_reimburse";
+
+function DecisionPill({ value, onChange }: { value: Decision; onChange: (v: Decision) => void }) {
+  const opts: Array<{ v: Decision; label: string; activeCls: string }> = [
+    {
+      v: "skip_duplicate",
+      label: "排除",
+      activeCls: "bg-[var(--color-error-muted)] text-[var(--color-on-error-muted)] shadow-2xs",
+    },
+    { v: "keep_reimburse", label: "保留", activeCls: "bg-card text-primary shadow-2xs" },
+  ];
+  return (
+    <div className="inline-flex shrink-0 items-center rounded-full border border-border bg-muted p-0.5 text-[11px] font-medium">
+      {opts.map((o) => (
+        <button
+          key={o.v}
+          type="button"
+          onClick={() => onChange(o.v)}
+          className={`rounded-full px-2.5 py-0.5 transition-colors ${
+            value === o.v ? o.activeCls : "text-secondary hover:text-primary"
+          }`}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 export function DuplicateAlertCard({ card, onAction, onInspectInvoice }: Props) {
   const openOriginalPreview = useWorkbenchStore((s) => s.openOriginalPreview);
@@ -64,136 +87,111 @@ export function DuplicateAlertCard({ card, onAction, onInspectInvoice }: Props) 
     );
 
   return (
-    <Card padding={4} elevation="low" style={{ borderLeft: "3px solid var(--color-warning)" }}>
-      <VStack gap={3}>
-        <HStack justify="between" align="center" gap={2} wrap="wrap">
-          <HStack align="center" gap={1.5} className="min-w-0">
-            <AlertTriangle className="h-4 w-4 shrink-0 text-warning" />
-            <Text size="sm" weight="semibold">
-              {card.title}
-            </Text>
-          </HStack>
-          <HStack align="center" gap={1.5}>
-            {isBatch && (
-              <>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  label="全排除"
-                  onClick={() => setAll("skip_duplicate")}
-                />
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  label="全保留"
-                  onClick={() => setAll("keep_reimburse")}
-                />
-              </>
-            )}
-            <Badge variant="warning" label={isBatch ? `共 ${items.length} 笔` : "防重拦截"} />
-          </HStack>
-        </HStack>
+    <div className="overflow-hidden rounded-lg border border-border bg-card shadow-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/50 px-4 py-2.5">
+        <div className="flex min-w-0 items-center gap-2">
+          <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-warning" />
+          <span className="truncate text-[12.5px] font-semibold text-primary">{card.title}</span>
+        </div>
+        {isBatch ? (
+          <div className="flex items-center gap-1 text-[11px] text-secondary">
+            <button
+              type="button"
+              onClick={() => setAll("skip_duplicate")}
+              className={`rounded-full px-2 py-0.5 transition-colors hover:bg-muted hover:text-primary ${skipCount === items.length ? "font-medium text-primary" : ""}`}
+            >
+              全排除
+            </button>
+            <span className="opacity-35">·</span>
+            <button
+              type="button"
+              onClick={() => setAll("keep_reimburse")}
+              className={`rounded-full px-2 py-0.5 transition-colors hover:bg-muted hover:text-primary ${keepCount === items.length ? "font-medium text-primary" : ""}`}
+            >
+              全保留
+            </button>
+          </div>
+        ) : (
+          <Badge variant="warning" label="防重拦截" />
+        )}
+      </div>
 
-        <VStack gap={2}>
-          {items.map((it) => {
-            const dec = decisions[it.key] ?? "skip_duplicate";
-            return (
-              <Card key={it.key} padding={3} variant="muted">
-                <VStack gap={1.5}>
+      <div className="divide-y divide-border">
+        {items.map((it) => {
+          const dec = decisions[it.key] ?? "skip_duplicate";
+          const isSkip = dec === "skip_duplicate";
+          return (
+            <div
+              key={it.key}
+              className={`px-4 py-3 transition-opacity ${isSkip ? "bg-muted/20" : "bg-card"}`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span
+                  className={`min-w-0 truncate text-[12.5px] font-medium tabular-nums ${
+                    isSkip ? "text-secondary line-through decoration-border" : "text-primary"
+                  }`}
+                >
+                  {isBatch ? it.title : it.candidateLine}
+                </span>
+                <div className="flex shrink-0 items-center gap-2">
+                  {it.inspectIds.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => inspect(it)}
+                      title="查看原件"
+                      className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] text-secondary transition-colors hover:bg-muted hover:text-primary"
+                    >
+                      <Eye className="h-3 w-3" />
+                      <span>原件</span>
+                    </button>
+                  )}
                   {isBatch && (
-                    <HStack justify="between" align="center" gap={2} wrap="wrap">
-                      <Text size="xsm" weight="semibold">
-                        {it.title}
-                      </Text>
-                      <HStack align="center" gap={1.5}>
-                        {it.inspectIds.length > 0 && (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            label="原件"
-                            icon={<Eye className="h-3 w-3" />}
-                            onClick={() => inspect(it)}
-                          />
-                        )}
-                        <SegmentedControl
-                          label={`${it.title}处理`}
-                          value={dec}
-                          onChange={(v) => setDecisions((p) => ({ ...p, [it.key]: v as Decision }))}
-                          size="sm"
-                        >
-                          <SegmentedControlItem value="skip_duplicate" label="排除" />
-                          <SegmentedControlItem value="keep_reimburse" label="保留" />
-                        </SegmentedControl>
-                      </HStack>
-                    </HStack>
+                    <DecisionPill
+                      value={dec}
+                      onChange={(next) => setDecisions((p) => ({ ...p, [it.key]: next }))}
+                    />
                   )}
-                  <HStack gap={2} align="start">
-                    <span className="w-14 shrink-0">
-                      <Text size="xsm" color="secondary">
-                        当前票据
-                      </Text>
-                    </span>
-                    <Text size="xsm" hasTabularNumbers>
-                      {it.candidateLine}
-                    </Text>
-                  </HStack>
-                  <HStack gap={2} align="center" wrap="wrap">
-                    <span className="w-14 shrink-0">
-                      <Text size="xsm" color="secondary">
-                        历史已报
-                      </Text>
-                    </span>
-                    <Badge variant="warning" label={it.matchedBadge} />
-                    <Text size="xsm">{it.matchedTitle}</Text>
-                  </HStack>
-                  {it.matchedReason && (
-                    <span className="text-warning">
-                      <Text size="xsm" color="inherit">
-                        {it.matchedReason}
-                      </Text>
-                    </span>
-                  )}
-                </VStack>
-              </Card>
-            );
-          })}
-        </VStack>
+                </div>
+              </div>
 
-        <HStack align="center" gap={2} wrap="wrap">
-          {isBatch ? (
+              <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11.5px] text-secondary">
+                <Badge variant="warning" label={it.matchedBadge} />
+                <span className="tabular-nums text-primary/85">{it.matchedTitle}</span>
+                {it.matchedReason && (
+                  <span className="text-[11px] text-secondary">· {it.matchedReason}</span>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="flex items-center justify-between gap-3 border-t border-border bg-muted/35 px-4 py-2.5">
+        {isBatch ? (
+          <>
+            <span className="tabular-nums text-[11.5px] text-secondary">
+              排除 <strong className="font-semibold text-primary">{skipCount}</strong> 笔 · 保留{" "}
+              <strong className="font-semibold text-primary">{keepCount}</strong> 笔
+            </span>
+            <Button variant="primary" size="sm" label="确认处理" onClick={submitBatch} />
+          </>
+        ) : (
+          <div className="flex w-full items-center justify-end gap-2">
+            <Button
+              variant="secondary"
+              size="sm"
+              label="仍需报销"
+              onClick={() => submitSingle("keep_reimburse", "已确认为可报销")}
+            />
             <Button
               variant="primary"
               size="sm"
-              label={`确认处理这 ${items.length} 笔（排除 ${skipCount} / 保留 ${keepCount}）`}
-              onClick={submitBatch}
+              label="排除重复"
+              onClick={() => submitSingle("skip_duplicate", "已排除重复票据")}
             />
-          ) : (
-            <>
-              <Button
-                variant="primary"
-                size="sm"
-                label="排除（已报销）"
-                onClick={() => submitSingle("skip_duplicate", "已排除重复票据")}
-              />
-              <Button
-                variant="secondary"
-                size="sm"
-                label="仍需报销"
-                onClick={() => submitSingle("keep_reimburse", "已确认为可报销")}
-              />
-              {first && first.inspectIds.length > 0 && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  label="查看原件"
-                  icon={<Eye className="h-3.5 w-3.5" />}
-                  onClick={() => inspect(first)}
-                />
-              )}
-            </>
-          )}
-        </HStack>
-      </VStack>
-    </Card>
+          </div>
+        )}
+      </div>
+    </div>
   );
 }

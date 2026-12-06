@@ -2,7 +2,7 @@ import { Badge } from "@astryxdesign/core/Badge";
 import { HStack, VStack } from "@astryxdesign/core/Stack";
 import { StatusDot } from "@astryxdesign/core/StatusDot";
 import { Text } from "@astryxdesign/core/Text";
-import { ArrowUp, FileText, Loader2, Plus, Slash, Square, X } from "lucide-react";
+import { ArrowUp, FileText, ListPlus, Loader2, Plus, Slash, Square, X } from "lucide-react";
 import { useWorkbenchStore } from "../lib/useWorkbenchStore";
 import type { UploadedAttachment } from "../types/agui";
 
@@ -90,6 +90,7 @@ export function ComposerToolbar({
   onToggleSlash,
   onOpenUsage,
   onAbort,
+  onFollowUp,
   onSubmit,
 }: {
   running: boolean;
@@ -104,6 +105,7 @@ export function ComposerToolbar({
   onToggleSlash: () => void;
   onOpenUsage: () => void;
   onAbort: () => void;
+  onFollowUp: () => void;
   onSubmit: () => void;
 }) {
   const badgeVariant = contextPct >= 85 ? "error" : contextPct >= 65 ? "warning" : "neutral";
@@ -149,15 +151,16 @@ export function ComposerToolbar({
           {!running && <Badge variant={badgeVariant} label={`${contextPct}%`} />}
         </button>
 
-        {running && (
+        {running && hasText && (
           <button
             type="button"
-            onClick={onAbort}
-            title="安全停止当前核验任务"
-            aria-label="停止任务"
-            className="flex h-7 w-7 items-center justify-center rounded-full bg-inverted text-surface transition-opacity hover:opacity-85"
+            disabled={uploading}
+            onClick={onFollowUp}
+            title="追加到本轮完成后执行（Alt+Enter）"
+            aria-label="追加指令"
+            className="flex h-7 w-7 items-center justify-center rounded-full border border-border bg-card text-secondary transition-colors hover:bg-muted hover:text-primary disabled:opacity-40"
           >
-            <Square className="h-2.5 w-2.5 fill-current" />
+            <ListPlus className="h-3.5 w-3.5" />
           </button>
         )}
         {(!running || hasText) && (
@@ -165,11 +168,22 @@ export function ComposerToolbar({
             type="button"
             disabled={!canSend || uploading}
             onClick={onSubmit}
-            title={running ? "发送中途插话纠偏" : "发送（Enter）"}
-            aria-label="发送"
+            title={running ? "立即插话纠偏（Enter）" : "发送（Enter）"}
+            aria-label={running ? "插话纠偏" : "发送"}
             className="flex h-7 w-7 items-center justify-center rounded-full bg-accent-bg text-on-accent transition-opacity hover:opacity-90 disabled:bg-muted disabled:text-disabled"
           >
             <ArrowUp className="h-3.5 w-3.5" />
+          </button>
+        )}
+        {running && (
+          <button
+            type="button"
+            onClick={onAbort}
+            title="停止"
+            aria-label="停止"
+            className="flex h-7 w-7 items-center justify-center rounded-full bg-inverted text-surface transition-opacity hover:opacity-85"
+          >
+            <Square className="h-2.5 w-2.5 fill-current" />
           </button>
         )}
       </HStack>

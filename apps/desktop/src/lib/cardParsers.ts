@@ -55,7 +55,9 @@ function str(raw: Record<string, unknown>, ...keys: string[]): string {
 
 function formatMatched(rawId: string, rawTitle: string): { badge: string; title: string } {
   const cleaned = rawTitle.replace(/^手动标记已报销\s*[·•]\s*/, "").trim();
-  if (rawId.startsWith("manual:")) return { badge: "本地已报销台账", title: cleaned || "历史已报" };
+  if (rawId.startsWith("manual:") || rawId.startsWith("reimbursed:")) {
+    return { badge: "已报销台账", title: cleaned || "历史已报" };
+  }
   if (!rawId || UUID_RE.test(rawId)) return { badge: "历史审批台账", title: cleaned || "历史已报" };
   return { badge: `审批单 ${rawId.slice(0, 12)}`, title: cleaned || rawId };
 }
@@ -63,9 +65,11 @@ function formatMatched(rawId: string, rawTitle: string): { badge: string; title:
 function collectInspectIds(invoiceId: string, matchedId: string): string[] {
   const out: string[] = [];
   if (UUID_RE.test(invoiceId)) out.push(invoiceId);
-  if (matchedId.startsWith("manual:")) {
-    const id = matchedId.slice("manual:".length).trim();
-    if (UUID_RE.test(id) && !out.includes(id)) out.push(id);
+  for (const prefix of ["manual:", "reimbursed:"]) {
+    if (matchedId.startsWith(prefix)) {
+      const id = matchedId.slice(prefix.length).trim();
+      if (UUID_RE.test(id) && !out.includes(id)) out.push(id);
+    }
   }
   return out;
 }

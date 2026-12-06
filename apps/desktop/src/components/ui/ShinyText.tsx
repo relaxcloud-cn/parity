@@ -7,7 +7,7 @@ interface ShinyTextProps {
   className?: string;
 }
 
-export function ShinyText({ text, active = true, speed = 2.4, className = "" }: ShinyTextProps) {
+export function ShinyText({ text, active = true, speed = 3.6, className = "" }: ShinyTextProps) {
   const reduced = useReducedMotion();
 
   if (!active || reduced) {
@@ -19,7 +19,7 @@ export function ShinyText({ text, active = true, speed = 2.4, className = "" }: 
       className={`inline-block bg-clip-text text-transparent ${className}`}
       style={{
         backgroundImage:
-          "linear-gradient(110deg, #52525b 0%, #52525b 38%, #10b981 50%, #52525b 62%, #52525b 100%)",
+          "linear-gradient(110deg, #71717a 0%, #71717a 40%, #18181b 50%, #71717a 60%, #71717a 100%)",
         backgroundSize: "240% 100%",
       }}
       initial={{ backgroundPosition: "120% 50%" }}

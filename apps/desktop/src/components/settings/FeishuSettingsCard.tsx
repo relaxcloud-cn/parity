@@ -190,7 +190,7 @@ export function FeishuSettingsCard({
       const res = await disconnectFeishu();
       setQrSession(null);
       onStatusChanged(res.status);
-      onNotice("success", "已断开企业邮箱授权，可随时重新扫码连接");
+      onNotice("success", "已断开飞书授权，可随时重新扫码连接");
     } catch (err) {
       onNotice("error", err instanceof Error ? err.message : "断开授权失败");
     } finally {
@@ -205,7 +205,7 @@ export function FeishuSettingsCard({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 text-[13.5px] font-semibold text-primary">
           <Mail className="h-4 w-4 text-accent" />
-          企业邮箱与审批服务
+          飞书邮箱与审批
         </div>
         <div className="flex items-center gap-2">
           <button
@@ -237,18 +237,18 @@ export function FeishuSettingsCard({
 
       <div className="mt-3.5 divide-y divide-border rounded-2xl bg-muted px-4 text-[12px]">
         <div className="flex items-center justify-between py-2.5">
-          <span className="text-secondary">企业邮箱</span>
+          <span className="text-secondary">飞书邮箱</span>
           <span className="inline-flex items-center gap-1.5 font-medium">
             <span
               className={`h-1.5 w-1.5 rounded-full ${connected ? "bg-[#15803d]" : "bg-[#b45309]"}`}
             />
             <span className={connected ? "text-success" : "text-warning"}>
-              {connected ? "企业邮箱已连接" : "未授权企业邮箱"}
+              {connected ? "已连接" : "未授权"}
             </span>
           </span>
         </div>
         <div className="flex items-center justify-between py-2.5">
-          <span className="text-secondary">企业审批服务</span>
+          <span className="text-secondary">飞书审批</span>
           <span
             className={
               status?.hasFeishuApproval ? "font-medium text-success" : "font-medium text-secondary"
@@ -280,7 +280,7 @@ export function FeishuSettingsCard({
           onAuthorized={(nextStatus) => {
             setQrSession(null);
             onStatusChanged(nextStatus);
-            onNotice("success", "飞书扫码授权成功，企业邮箱与审批服务已立即生效");
+            onNotice("success", "飞书扫码授权成功，飞书邮箱与审批已生效");
           }}
           onRetry={() => void handleStartQr()}
           onCancel={() => setQrSession(null)}
