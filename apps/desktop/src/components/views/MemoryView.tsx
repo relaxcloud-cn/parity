@@ -2,14 +2,9 @@ import { Check, Pencil, Plus, RefreshCw, Sparkles, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { ALL_RULE_LABELS } from "../../lib/ruleTemplates";
 import { useWorkbenchStore } from "../../lib/useWorkbenchStore";
+import { HabitCoachChat, type HabitSuggestionItem } from "./HabitCoachChat";
 
-interface RuleSuggestion {
-  key: string;
-  label: string;
-  suggestedContent: string;
-  evidence: string;
-  sourceCount: number;
-}
+type RuleSuggestion = HabitSuggestionItem;
 
 function DiscoveryNote({
   item,
@@ -86,13 +81,23 @@ function DiscoveryNote({
 }
 
 export function MemoryView() {
-  const { memories, saveMemoryRule, deleteMemoryRule } = useWorkbenchStore();
+  const { memories, desktopStatus, saveMemoryRule, deleteMemoryRule, setMemories } =
+    useWorkbenchStore();
   const [suggestions, setSuggestions] = useState<RuleSuggestion[]>([]);
   const [discovering, setDiscovering] = useState(false);
   const [loading, setLoading] = useState(false);
   const [quickNote, setQuickNote] = useState("");
   const [editingKey, setEditingKey] = useState<string | null>(null);
   const [editingVal, setEditingVal] = useState("");
+  const [justOnboarded] = useState(() => {
+    try {
+      const flag = window.sessionStorage.getItem("habit_just_onboarded") === "1";
+      if (flag) window.sessionStorage.removeItem("habit_just_onboarded");
+      return flag;
+    } catch {
+      return false;
+    }
+  });
 
   const fetchSuggestions = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
@@ -167,8 +172,8 @@ export function MemoryView() {
   };
 
   return (
-    <div className="apple-enter h-full overflow-y-auto px-2 pb-12">
-      <div className="mx-auto max-w-3xl space-y-6">
+    <div className="apple-enter grid h-full grid-cols-1 gap-4 overflow-hidden px-1 pb-2 lg:grid-cols-[1.15fr_0.85fr]">
+      <div className="h-full space-y-5 overflow-y-auto pr-1 pb-10">
         <div className="flex flex-wrap items-end justify-between gap-3 pt-1">
           <div>
             <div className="flex items-center gap-2.5">
@@ -320,6 +325,16 @@ export function MemoryView() {
           </button>
         </div>
       </div>
+
+      <HabitCoachChat
+        hasLlm={Boolean(desktopStatus?.hasLlm)}
+        memoriesCount={memories.length}
+        suggestionsCount={suggestions.length}
+        justOnboarded={justOnboarded}
+        onSyncMemories={setMemories}
+        onSyncSuggestions={setSuggestions}
+        onTriggerDiscover={() => void handleDiscoverNow()}
+      />
     </div>
   );
 }

@@ -3,6 +3,7 @@ pub mod approval_history_tools;
 pub mod config_tools;
 pub mod file_tools;
 pub mod fx_tools;
+pub mod habit_tools;
 pub mod ingest_tools;
 pub mod ledger_tools;
 pub mod mail_tools;
@@ -18,7 +19,9 @@ use invoice_core::model::{AppConfig, ApprovalProvider, InvoiceSource};
 use crate::tool::ToolRegistry;
 use crate::truncate::{ArtifactStore, ReadArtifactTool};
 use action_tools::{ApprovalSubmitTool, ShowCardTool};
-use approval_history_tools::{ApprovalHistoryQueryTool, ApprovalHistorySyncTool};
+use approval_history_tools::{
+    ApprovalHistoryQueryTool, ApprovalHistorySyncTool, ApprovalTemplateInspectTool,
+};
 use config_tools::{ConfigGetTool, ConfigUpdateTool};
 use file_tools::{InspectFileTool, RenderPrintPacketTool};
 use fx_tools::FxConvertTool;
@@ -73,7 +76,12 @@ pub fn register_builtin_tools(
             Arc::clone(&ledger),
             Arc::clone(&provider),
         )));
+        registry.register(Arc::new(ApprovalTemplateInspectTool::new_optional(Some(
+            Arc::clone(&provider),
+        ))));
         registry.register(Arc::new(ApprovalSubmitTool::new(ledger, provider)));
+    } else {
+        registry.register(Arc::new(ApprovalTemplateInspectTool::new_optional(None)));
     }
 }
 

@@ -68,6 +68,7 @@ interface WorkbenchStore {
   running: boolean;
   setActiveNav: (nav: NavSection) => void;
   setDesktopStatus: (status: DesktopStatus) => void;
+  setMemories: (memories: MemoryEntry[]) => void;
   setFilter: (filter: LedgerFilter) => void;
   selectInvoice: (id: string) => void;
   setPreviewMode: (mode: PreviewMode) => void;
@@ -126,6 +127,7 @@ export const useWorkbenchStore = create<WorkbenchStore>((set, get) => ({
 
   setActiveNav: (activeNav) => set({ activeNav }),
   setDesktopStatus: (desktopStatus) => set({ desktopStatus }),
+  setMemories: (memories) => set({ memories }),
   setFilter: (filter) => set({ filter }),
   selectInvoice: (id) => set({ selectedInvoiceId: id, previewMode: "invoice" }),
   setPreviewMode: (previewMode) => set({ previewMode }),

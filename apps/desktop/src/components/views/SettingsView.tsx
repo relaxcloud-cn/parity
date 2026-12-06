@@ -1,4 +1,4 @@
-import { AlertCircle, CheckCircle2 } from "lucide-react";
+import { AlertCircle, ArrowRight, CheckCircle2, Sparkles } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { SettingsApiError, fetchSettings } from "../../lib/settingsApi";
 import { useWorkbenchStore } from "../../lib/useWorkbenchStore";
@@ -38,7 +38,8 @@ const EMPTY_SETTINGS: SettingsPayload = {
 type ConnectionIssue = "none" | "outdated" | "offline";
 
 export function SettingsView() {
-  const { desktopStatus, hydrateFromBackend, setDesktopStatus } = useWorkbenchStore();
+  const { desktopStatus, memories, hydrateFromBackend, setDesktopStatus, setActiveNav } =
+    useWorkbenchStore();
   const [settings, setSettings] = useState<SettingsPayload>(EMPTY_SETTINGS);
   const [issue, setIssue] = useState<ConnectionIssue>("none");
   const [notice, setNotice] = useState<{ kind: "success" | "error"; text: string } | null>(null);
@@ -68,11 +69,27 @@ export function SettingsView() {
 
   const handleUpdated = useCallback(
     (next: SettingsPayload) => {
+      const wasLlmReady = Boolean(desktopStatus?.hasLlm || settings.status.hasLlm);
       setSettings(next);
       setDesktopStatus(next.status);
       setIssue("none");
+      // 首次接好大模型且尚未建立报销习惯时，主动引导进入习惯对话访谈
+      if (!wasLlmReady && next.status.hasLlm && memories.length === 0) {
+        try {
+          window.sessionStorage.setItem("habit_just_onboarded", "1");
+        } catch {
+          // ignore
+        }
+        setActiveNav("memory");
+      }
     },
-    [setDesktopStatus],
+    [
+      desktopStatus?.hasLlm,
+      memories.length,
+      setActiveNav,
+      setDesktopStatus,
+      settings.status.hasLlm,
+    ],
   );
 
   const handleStatusChanged = useCallback(
@@ -129,6 +146,32 @@ export function SettingsView() {
             <AlertCircle className="h-4 w-4 shrink-0" />
           )}
           <span>{notice.text}</span>
+        </div>
+      )}
+
+      {activeStatus?.hasLlm && memories.length === 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#0071e3]/20 bg-[#f4f8ff] px-4 py-3 text-[12.5px]">
+          <div className="flex items-center gap-2 text-[#1d1d1f]">
+            <Sparkles className="h-4 w-4 shrink-0 text-[#0071e3]" />
+            <span>
+              模型已就绪，花 30 秒让助理了解你的常驻城市、出差项目与加班打车习惯，以后审票自动套用。
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              try {
+                window.sessionStorage.setItem("habit_just_onboarded", "1");
+              } catch {
+                // ignore
+              }
+              setActiveNav("memory");
+            }}
+            className="apple-ease inline-flex shrink-0 items-center gap-1 rounded-full bg-[#0071e3] px-3.5 py-1.5 text-[11.5px] font-medium text-white hover:bg-[#0077ed]"
+          >
+            去跟助理聊聊习惯
+            <ArrowRight className="h-3.5 w-3.5" />
+          </button>
         </div>
       )}
 
