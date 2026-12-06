@@ -1,5 +1,6 @@
 import { Check, Copy, FileText, Plus, Sparkles, Upload } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useShallow } from "zustand/react/shallow";
 import type { SlashLocalAction } from "../lib/slashCommands";
 import { groupTimelineItems } from "../lib/toolDisplay";
 import { uploadLocalFiles } from "../lib/uploadApi";
@@ -20,6 +21,7 @@ const QUICK_PROMPTS = [
 export function AgentStreamPane() {
   const {
     timeline,
+    invoices,
     running,
     desktopStatus,
     activeThreadId,
@@ -37,7 +39,29 @@ export function AgentStreamPane() {
     selectInvoice,
     createNewSession,
     switchSession,
-  } = useWorkbenchStore();
+  } = useWorkbenchStore(
+    useShallow((s) => ({
+      timeline: s.timeline,
+      invoices: s.invoices,
+      running: s.running,
+      desktopStatus: s.desktopStatus,
+      activeThreadId: s.activeThreadId,
+      sessions: s.sessions,
+      sessionUsage: s.sessionUsage,
+      liveTurnTokens: s.liveTurnTokens,
+      contextTokens: s.contextTokens,
+      contextWindowTokens: s.contextWindowTokens,
+      setActiveNav: s.setActiveNav,
+      openPrintPreview: s.openPrintPreview,
+      startPrompt: s.startPrompt,
+      steerTurn: s.steerTurn,
+      abortTurn: s.abortTurn,
+      handleCardAction: s.handleCardAction,
+      selectInvoice: s.selectInvoice,
+      createNewSession: s.createNewSession,
+      switchSession: s.switchSession,
+    })),
+  );
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [pendingAttachments, setPendingAttachments] = useState<UploadedAttachment[]>([]);
   const [uploading, setUploading] = useState(false);
@@ -301,6 +325,7 @@ export function AgentStreamPane() {
       <ChatComposer
         running={running}
         uploading={uploading}
+        invoices={invoices}
         pendingAttachments={pendingAttachments}
         visionUnsupported={desktopStatus?.visionSupport === "unsupported"}
         llmModel={desktopStatus?.llmModel ?? ""}
@@ -313,6 +338,7 @@ export function AgentStreamPane() {
           setPendingAttachments((prev) => prev.filter((a) => a.path !== path))
         }
         onClearAttachments={() => setPendingAttachments([])}
+        onInspectInvoice={selectInvoice}
         onSubmitPrompt={startPrompt}
         onSteer={steerTurn}
         onAbort={abortTurn}

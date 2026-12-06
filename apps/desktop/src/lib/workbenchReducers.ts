@@ -88,9 +88,8 @@ export function applySnapshotPatch(
   } = {};
   if (Array.isArray(snapshot.invoices)) {
     const nextInvoices = snapshot.invoices as InvoiceRow[];
-    const keepSelected = selectedInvoiceId && nextInvoices.some((i) => i.id === selectedInvoiceId);
     patch.invoices = nextInvoices;
-    patch.selectedInvoiceId = keepSelected ? selectedInvoiceId : (nextInvoices[0]?.id ?? null);
+    patch.selectedInvoiceId = pickSelectedInvoiceId(selectedInvoiceId, nextInvoices);
   }
   if (Array.isArray(snapshot.reimbursedLedger)) {
     patch.reimbursedLedger = snapshot.reimbursedLedger as ReimbursedRecord[];
@@ -170,8 +169,10 @@ export function pickSelectedInvoiceId(
   currentId: string | null,
   invoices: InvoiceRow[],
 ): string | null {
-  if (currentId && invoices.some((i) => i.id === currentId)) return currentId;
-  return invoices[0]?.id ?? null;
+  if (currentId && invoices.some((i) => i.id === currentId && i.status !== "skipped_duplicate")) {
+    return currentId;
+  }
+  return invoices.find((i) => i.status !== "skipped_duplicate")?.id ?? null;
 }
 
 export interface EventReducerState {

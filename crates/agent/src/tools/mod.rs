@@ -1,5 +1,6 @@
 pub mod action_tools;
 pub mod approval_history_tools;
+pub mod card_binding;
 pub mod codemode_tool;
 pub mod config_tools;
 pub mod feishu_auth;
@@ -69,7 +70,7 @@ pub fn register_builtin_tools(
         config.clone(),
         output_dir,
     )));
-    registry.register(Arc::new(ShowCardTool));
+    registry.register(Arc::new(ShowCardTool::with_ledger(Arc::clone(&ledger))));
     registry.register(Arc::new(LoadSkillTool::new(PathBuf::from("skills"))));
     registry.register(Arc::new(RunSkillScriptTool::new(PathBuf::from("skills"))));
     registry.register(Arc::new(WebSearchTool::new()));

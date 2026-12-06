@@ -10,9 +10,20 @@ use uuid::Uuid;
 use crate::agui::{AgUiCard, CardType};
 use crate::error::AgentError;
 use crate::tool::{AgentTool, ToolContext, ToolOutcome, ToolPermission, ToolSpec};
+use crate::tools::card_binding::bind_card_invoice_ids;
 
 #[derive(Debug, Default)]
-pub struct ShowCardTool;
+pub struct ShowCardTool {
+    ledger: Option<Arc<Mutex<Ledger>>>,
+}
+
+impl ShowCardTool {
+    pub fn with_ledger(ledger: Arc<Mutex<Ledger>>) -> Self {
+        Self {
+            ledger: Some(ledger),
+        }
+    }
+}
 
 #[async_trait]
 impl AgentTool for ShowCardTool {
@@ -23,11 +34,12 @@ impl AgentTool for ShowCardTool {
                 重要规则：\
                 (A) 调用本工具前，先用 1 句正式、精炼的财务综述交代全局结论（例如“共核验 7 份票据：排除 4 份重复，余 3 份待确认归类，合计 ¥754.10”），严禁输出长篇表格、口语感叹或过渡废话；\
                 (B) 有多张疑似重复票或待归类票时，必须用 items 数组合并到 1 张卡片中一次性给用户批量确认，禁止逐笔弹卡；\
-                (C) 当未连接飞书邮箱或审批服务且用户明确要求同步/提单时，可发射 feishu_auth 卡片引导扫码授权。\
+                (C) 严禁自行编造或猜测 invoiceId / UUID！在 classify_confirm / duplicate_alert / approval_confirm 中可省略 invoiceId，只需传入准确的 invoiceNumber 或 amountYuan + vendor，工具会自动从本批次台账精确绑定真实票据 ID；\
+                (D) 当未连接飞书邮箱或审批服务且用户明确要求同步/提单时，可发射 feishu_auth 卡片引导扫码授权。\
                 card_type 取值及 payload 必填字段：\
-                1) approval_confirm: { \"totalYuan\": \"221.90\", \"items\": [{ \"id\": \"<invoice_uuid>\", \"title\": \"日期 · 商户 · 摘要\", \"amountYuan\": \"100.00\" }] }；\
-                2) duplicate_alert: 批量 { \"items\": [{ \"invoiceId\", \"title\", \"candidateDate\", \"candidateSummary\", \"matchedApprovalId\", \"matchedTitle\", \"matchedReason\" }] }（单笔可平铺同字段）；\
-                3) classify_confirm: 批量 { \"items\": [{ \"invoiceId\", \"suggestedCategory\": \"daily|travel|entertainment\", \"projectName\": \"可选，差旅必填\", \"date\", \"vendor\", \"amountYuan\", \"description\" }] }（单笔可平铺同字段）；\
+                1) approval_confirm: { \"totalYuan\": \"221.90\", \"items\": [{ \"invoiceNumber\": \"可选\", \"title\": \"日期 · 商户 · 摘要\", \"amountYuan\": \"100.00\" }] }；\
+                2) duplicate_alert: 批量 { \"items\": [{ \"invoiceNumber\": \"可选\", \"vendor\", \"amountYuan\", \"title\", \"candidateDate\", \"candidateSummary\", \"matchedApprovalId\", \"matchedTitle\", \"matchedReason\" }] }（单笔可平铺同字段）；\
+                3) classify_confirm: 批量 { \"items\": [{ \"invoiceNumber\": \"可选\", \"suggestedCategory\": \"daily|travel|entertainment\", \"projectName\": \"可选，差旅必填\", \"date\", \"vendor\", \"amountYuan\", \"description\" }] }（单笔可平铺同字段）；\
                 4) print_packet: { \"totalYuan\", \"dailyCount\", \"travelCount\", \"entertainmentCount\" }；\
                 5) batch_kickoff: { \"startDate\", \"endDate\", \"source\": \"mail|local\", \"defaultFolder\", \"focusCategory\" }；\
                 6) feishu_auth: { \"failedTool\", \"scopeLabel\", \"reason\", \"errorCode\", \"autoStartQr\": true }；\
@@ -55,7 +67,7 @@ impl AgentTool for ShowCardTool {
         &self,
         tool_call_id: &str,
         args: Value,
-        _ctx: &ToolContext,
+        ctx: &ToolContext,
     ) -> Result<ToolOutcome, AgentError> {
         let card_type: CardType = serde_json::from_value(
             args.get("card_type").cloned().unwrap_or(Value::Null),
@@ -75,7 +87,16 @@ impl AgentTool for ShowCardTool {
             .unwrap_or("请确认")
             .to_string();
         let raw_payload = args.get("payload").cloned().unwrap_or_else(|| json!({}));
-        let payload = normalize_card_payload(card_type, raw_payload);
+        let mut payload = normalize_card_payload(card_type, raw_payload);
+        if let Some(ref ledger) = self.ledger
+            && let Ok(guard) = ledger.lock()
+        {
+            let batch_invs = match ctx.batch_id() {
+                Some(bid) => guard.list_invoices_by_batch(bid, None).unwrap_or_default(),
+                None => guard.list_invoices(None).unwrap_or_default(),
+            };
+            bind_card_invoice_ids(card_type, &mut payload, &batch_invs);
+        }
 
         Ok(ToolOutcome::SuspendForCard(AgUiCard {
             card_id,

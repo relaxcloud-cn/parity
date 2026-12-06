@@ -1,5 +1,6 @@
 import { Download, Eye, FileText, Printer } from "lucide-react";
 import { useState } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { type SheetTab, useWorkbenchStore } from "../lib/useWorkbenchStore";
 import { ApprovalPreviewModal } from "./ApprovalPreviewModal";
 import { InvoiceInspectorPanel } from "./InvoiceInspectorPanel";
@@ -26,10 +27,24 @@ export function StudioPane() {
     printModalOpen,
     setPrintModalOpen,
     artifacts,
-  } = useWorkbenchStore();
+  } = useWorkbenchStore(
+    useShallow((s) => ({
+      invoices: s.invoices,
+      config: s.config,
+      selectedInvoiceId: s.selectedInvoiceId,
+      previewMode: s.previewMode,
+      setPreviewMode: s.setPreviewMode,
+      sheetTab: s.sheetTab,
+      setSheetTab: s.setSheetTab,
+      printModalOpen: s.printModalOpen,
+      setPrintModalOpen: s.setPrintModalOpen,
+      artifacts: s.artifacts,
+    })),
+  );
 
   const [approvalModalOpen, setApprovalModalOpen] = useState(false);
-  const current = invoices.find((i) => i.id === selectedInvoiceId) ?? invoices[0];
+  const activeInvoices = invoices.filter((i) => i.status !== "skipped_duplicate");
+  const current = invoices.find((i) => i.id === selectedInvoiceId) ?? activeInvoices[0];
   const matched = invoices.filter(
     (i) =>
       i.role !== "uninvoiced_expense" &&

@@ -1,4 +1,5 @@
 import { Check, FileSpreadsheet, ReceiptText, SlidersHorizontal } from "lucide-react";
+import { useShallow } from "zustand/react/shallow";
 import { type LedgerFilter, useWorkbenchStore } from "../lib/useWorkbenchStore";
 import type { InvoiceCategory, InvoiceRow, InvoiceStatus } from "../types/agui";
 import { ExcludedInvoicesDrawer } from "./ExcludedInvoicesDrawer";
@@ -82,7 +83,17 @@ export function SourcesPane() {
     selectInvoice,
     openInvoiceSheet,
     updateInvoice,
-  } = useWorkbenchStore();
+  } = useWorkbenchStore(
+    useShallow((s) => ({
+      invoices: s.invoices,
+      filter: s.filter,
+      setFilter: s.setFilter,
+      selectedInvoiceId: s.selectedInvoiceId,
+      selectInvoice: s.selectInvoice,
+      openInvoiceSheet: s.openInvoiceSheet,
+      updateInvoice: s.updateInvoice,
+    })),
+  );
   const activeInvoices = invoices.filter((r) => r.status !== "skipped_duplicate");
   const excludedInvoices = invoices.filter((r) => r.status === "skipped_duplicate");
   const visible = activeInvoices.filter((r) => matchesFilter(r, filter));
