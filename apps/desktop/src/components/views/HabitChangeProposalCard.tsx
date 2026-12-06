@@ -1,4 +1,4 @@
-import { Check, CheckCircle2, X } from "lucide-react";
+import { Check, CheckCircle2, Pencil, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { labelForHabitKey } from "../../lib/ruleTemplates";
 import type { AgUiCard } from "../../types/agui";
@@ -52,11 +52,23 @@ export function HabitChangeProposalCard({
   const [selectedIdx, setSelectedIdx] = useState<Set<number>>(
     () => new Set(changes.map((_, idx) => idx)),
   );
+  const [drafts, setDrafts] = useState<Record<number, string>>(() =>
+    Object.fromEntries(changes.map((c, idx) => [idx, c.content ?? ""])),
+  );
+  const [editingIdx, setEditingIdx] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
 
   const chosen = useMemo(
-    () => changes.filter((_, idx) => selectedIdx.has(idx)),
-    [changes, selectedIdx],
+    () =>
+      changes
+        .map((item, idx) => {
+          const edited = drafts[idx];
+          return item.op === "upsert" && typeof edited === "string"
+            ? { ...item, content: edited }
+            : item;
+        })
+        .filter((_, idx) => selectedIdx.has(idx)),
+    [changes, drafts, selectedIdx],
   );
 
   useEffect(() => {
@@ -109,10 +121,12 @@ export function HabitChangeProposalCard({
           const checked = selectedIdx.has(idx);
           const badge = opBadge(item.op);
           const title = item.label?.trim() || labelForHabitKey(item.key);
+          const currentText = drafts[idx] ?? item.content ?? "";
+          const isEditing = editingIdx === idx;
           return (
-            <label
+            <div
               key={`${item.op}_${item.key}_${idx}`}
-              className={`flex cursor-pointer items-start gap-2.5 rounded-xl border px-3 py-2.5 text-[12px] transition ${
+              className={`flex items-start gap-2.5 rounded-xl border px-3 py-2.5 text-[12px] transition ${
                 checked
                   ? "border-[#0071e3]/30 bg-white"
                   : "border-black/[0.06] bg-white/50 opacity-60"
@@ -122,23 +136,53 @@ export function HabitChangeProposalCard({
                 type="checkbox"
                 checked={checked}
                 onChange={() => toggle(idx)}
-                className="mt-0.5 h-3.5 w-3.5 shrink-0 accent-[#0071e3]"
+                className="mt-0.5 h-3.5 w-3.5 shrink-0 cursor-pointer accent-[#0071e3]"
               />
               <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${badge.cls}`}>
-                    {badge.text}
-                  </span>
-                  <span className="font-medium text-[#1d1d1f]">{title}</span>
+                <div className="flex flex-wrap items-center justify-between gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${badge.cls}`}
+                    >
+                      {badge.text}
+                    </span>
+                    <span className="font-medium text-[#1d1d1f]">{title}</span>
+                  </div>
+                  {item.op === "upsert" && (
+                    <button
+                      type="button"
+                      onClick={() => setEditingIdx(isEditing ? null : idx)}
+                      className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] text-[#6e6e73] hover:bg-black/[0.05] hover:text-[#0071e3]"
+                    >
+                      <Pencil className="h-3 w-3" />
+                      {isEditing ? "完成" : "编辑"}
+                    </button>
+                  )}
                 </div>
-                {item.content && (
-                  <p className="mt-1 leading-relaxed text-[#424245]">{item.content}</p>
+
+                {item.op === "upsert" && isEditing ? (
+                  <textarea
+                    rows={3}
+                    value={currentText}
+                    onChange={(e) =>
+                      setDrafts((prev) => ({
+                        ...prev,
+                        [idx]: e.target.value,
+                      }))
+                    }
+                    className="mt-1.5 w-full resize-y rounded-lg border border-[#0071e3]/50 bg-[#fbfdff] px-2.5 py-1.5 text-[12px] leading-relaxed text-[#1d1d1f] outline-none focus:border-[#0071e3]"
+                  />
+                ) : (
+                  currentText && (
+                    <p className="mt-1 leading-relaxed text-[#424245]">{currentText}</p>
+                  )
                 )}
+
                 {item.reason && (
                   <p className="mt-0.5 text-[11px] text-[#86868b]">原因：{item.reason}</p>
                 )}
               </div>
-            </label>
+            </div>
           );
         })}
       </div>
