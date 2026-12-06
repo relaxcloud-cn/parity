@@ -2,12 +2,50 @@
 
 @layer components {
   [data-astryx-theme] {
-    /* Typography — Apple SF Pro + PingFang SC */
+    /* Typography — Apple SF Pro + PingFang SC, Restrained macOS Desktop Scale */
     --font-family-body: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display",
       "PingFang SC", "Hiragino Sans GB", "Helvetica Neue", sans-serif;
     --font-family-heading: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text",
       "PingFang SC", "Hiragino Sans GB", "Helvetica Neue", sans-serif;
     --font-family-code: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+    /* Lock crisp macOS desktop font scale (override Astryx's 16px desktop upscaling) */
+    --font-size-4xs: 0.5625rem;
+    --font-size-3xs: 0.625rem;
+    --font-size-2xs: 0.65625rem;
+    --font-size-xs: 0.6875rem;
+    --font-size-sm: 0.75rem;
+    --font-size-base: 0.8125rem;
+    --font-size-lg: 0.9375rem;
+    --font-size-xl: 1.125rem;
+    --font-size-2xl: 1.3125rem;
+    --font-size-3xl: 1.5rem;
+    --font-size-4xl: 1.75rem;
+    --font-size-5xl: 2rem;
+
+    --text-body-size: 0.8125rem;
+    --text-body-leading: 1.5;
+    --text-label-size: 0.75rem;
+    --text-label-leading: 1.35;
+    --text-supporting-size: 0.6875rem;
+    --text-supporting-leading: 1.4;
+    --text-large-size: 0.875rem;
+    --text-large-leading: 1.4;
+    --text-code-size: 0.75rem;
+    --text-code-leading: 1.45;
+    --text-heading-1-size: 1.25rem;
+    --text-heading-2-size: 1.0625rem;
+    --text-heading-3-size: 0.9375rem;
+    --text-heading-4-size: 0.8125rem;
+    --text-heading-5-size: 0.75rem;
+    --text-heading-6-size: 0.6875rem;
+
+    --font-weight-normal: 400;
+    --font-weight-medium: 500;
+    --font-weight-semibold: 580;
+    --font-weight-bold: 600;
+
+    letter-spacing: -0.01em;
 
     /* Apple Surfaces (Light / Dark macOS) */
     --color-background-body: light-dark(#f5f5f7, #141416);
@@ -119,6 +157,11 @@
       0 10px 30px rgba(0, 0, 0, 0.12),
       0 12px 32px rgba(0, 0, 0, 0.52)
     );
+  }
+
+  /* Restrained Apple SF-Symbol-like thin stroke on all Lucide icons */
+  [data-astryx-theme] svg.lucide {
+    stroke-width: 1.55;
   }
 
   /* Preset 2: Apple 石墨极简 (Graphite) */

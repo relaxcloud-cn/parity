@@ -1,4 +1,3 @@
-import { Button } from "@astryxdesign/core/Button";
 import { HStack } from "@astryxdesign/core/Stack";
 import { StatusDot } from "@astryxdesign/core/StatusDot";
 import { Text } from "@astryxdesign/core/Text";
@@ -81,21 +80,21 @@ export function TopBar() {
         )}
       </HStack>
 
-      <HStack align="center" gap={2}>
+      <HStack align="center" gap={1.5}>
         <FxRatePopover />
-        <Button
-          variant="ghost"
-          size="sm"
-          label={colorMode === "dark" ? "浅色" : "深色"}
-          icon={
-            colorMode === "dark" ? (
-              <Sun className="h-3.5 w-3.5" />
-            ) : (
-              <Moon className="h-3.5 w-3.5" />
-            )
-          }
+        <button
+          type="button"
           onClick={() => setColorMode(nextMode)}
-        />
+          title={colorMode === "dark" ? "切换浅色模式" : "切换深色模式"}
+          aria-label={colorMode === "dark" ? "切换浅色模式" : "切换深色模式"}
+          className="flex h-7 w-7 items-center justify-center rounded-full text-secondary transition-colors hover:bg-muted hover:text-primary"
+        >
+          {colorMode === "dark" ? (
+            <Sun className="h-3.5 w-3.5" />
+          ) : (
+            <Moon className="h-3.5 w-3.5" />
+          )}
+        </button>
         <button
           type="button"
           onClick={() => setActiveNav("settings")}

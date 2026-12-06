@@ -1,5 +1,4 @@
 import { Badge } from "@astryxdesign/core/Badge";
-import { Button } from "@astryxdesign/core/Button";
 import { HStack, VStack } from "@astryxdesign/core/Stack";
 import { StatusDot } from "@astryxdesign/core/StatusDot";
 import { Text } from "@astryxdesign/core/Text";
@@ -106,27 +105,29 @@ export function ComposerToolbar({
   return (
     <div className="flex items-center justify-between gap-2 px-2.5 pb-2">
       <HStack align="center" gap={1}>
-        <Button
-          variant="ghost"
-          size="sm"
-          label="上传"
-          isDisabled={uploading}
-          icon={
-            uploading ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <Plus className="h-3.5 w-3.5" />
-            )
-          }
+        <button
+          type="button"
+          disabled={uploading}
           onClick={onPickFile}
-        />
-        <Button
-          variant="ghost"
-          size="sm"
-          label="快捷操作"
-          icon={<Slash className="h-3.5 w-3.5" />}
+          title="上传发票 PDF / OFD 或图片收据"
+          aria-label="上传发票"
+          className="flex h-7 w-7 items-center justify-center rounded-full text-secondary transition-colors hover:bg-muted hover:text-primary disabled:opacity-40"
+        >
+          {uploading ? (
+            <Loader2 className="h-3.5 w-3.5 animate-spin text-accent" />
+          ) : (
+            <Plus className="h-4 w-4" />
+          )}
+        </button>
+        <button
+          type="button"
           onClick={onToggleSlash}
-        />
+          title="系统快捷操作（/新建、/精简、/导出）"
+          className="inline-flex h-7 items-center gap-1 rounded-full px-2 text-xs text-secondary transition-colors hover:bg-muted hover:text-primary"
+        >
+          <Slash className="h-3 w-3" />
+          <span>快捷操作</span>
+        </button>
       </HStack>
 
       <HStack align="center" gap={1.5}>
@@ -134,7 +135,7 @@ export function ComposerToolbar({
           type="button"
           onClick={onOpenUsage}
           title={usageTitle}
-          className="inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-xs text-secondary hover:bg-muted hover:text-primary"
+          className="inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-[11px] text-secondary transition-colors hover:bg-muted hover:text-primary"
         >
           {running && <StatusDot variant="accent" label="运行中" isPulsing />}
           {llmModel && <span className="hidden max-w-[105px] truncate sm:inline">{llmModel}</span>}
@@ -143,23 +144,27 @@ export function ComposerToolbar({
         </button>
 
         {running && (
-          <Button
-            variant="destructive"
-            size="sm"
-            label="停止"
-            icon={<Square className="h-3 w-3 fill-current" />}
+          <button
+            type="button"
             onClick={onAbort}
-          />
+            title="安全停止当前核验任务"
+            aria-label="停止任务"
+            className="flex h-7 w-7 items-center justify-center rounded-full bg-inverted text-surface transition-opacity hover:opacity-85"
+          >
+            <Square className="h-2.5 w-2.5 fill-current" />
+          </button>
         )}
         {(!running || hasText) && (
-          <Button
-            variant="primary"
-            size="sm"
-            label={running ? "纠偏" : "发送"}
-            isDisabled={!canSend || uploading}
-            icon={<ArrowUp className="h-3.5 w-3.5" />}
+          <button
+            type="button"
+            disabled={!canSend || uploading}
             onClick={onSubmit}
-          />
+            title={running ? "发送中途插话纠偏" : "发送（Enter）"}
+            aria-label="发送"
+            className="flex h-7 w-7 items-center justify-center rounded-full bg-accent-bg text-on-accent transition-opacity hover:opacity-90 disabled:bg-muted disabled:text-disabled"
+          >
+            <ArrowUp className="h-3.5 w-3.5" />
+          </button>
         )}
       </HStack>
     </div>
