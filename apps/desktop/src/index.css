@@ -1,14 +1,11 @@
 @layer reset, theme, base, astryx-base, astryx-theme, components, utilities;
 
-@import "@astryxdesign/theme-neutral/fonts.css";
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/preflight.css" layer(base);
 @import "@astryxdesign/core/reset.css";
 @import "@astryxdesign/core/astryx.css";
 @import "@astryxdesign/theme-neutral/theme.css";
-@import "@astryxdesign/theme-stone/theme.css";
-@import "@astryxdesign/theme-matcha/theme.css";
-@import "@astryxdesign/theme-butter/theme.css";
+@import "./apple-theme.css";
 @import "@astryxdesign/core/tailwind-theme.css";
 @import "tailwindcss/utilities.css" layer(utilities);
 
@@ -19,6 +16,10 @@
     height: 100%;
     margin: 0;
     padding: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "PingFang SC",
+      "Hiragino Sans GB", "Helvetica Neue", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 }
 

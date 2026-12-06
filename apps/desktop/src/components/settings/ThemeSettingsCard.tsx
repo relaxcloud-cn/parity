@@ -40,11 +40,12 @@ export function ThemeSettingsCard({ onChanged }: ThemeSettingsCardProps) {
               外观与工作台主题
             </Text>
           </HStack>
-          <Badge variant="neutral" label="Astryx 官方主题 · 即时生效" />
+          <Badge variant="neutral" label="Apple 风格 · 即时生效" />
         </HStack>
 
         <Text size="sm" color="secondary">
-          使用 Meta Astryx 设计系统内置主题与明暗模式，全局配色、边框与对比度自动适配。
+          采用 macOS Apple 视觉规范（SF Pro
+          字体、通透浅灰画布与柔和发丝线边框），支持浅色、深色与跟随系统。
         </Text>
 
         <VStack gap={1.5}>
@@ -66,7 +67,7 @@ export function ThemeSettingsCard({ onChanged }: ThemeSettingsCardProps) {
 
         <VStack gap={1.5}>
           <Text size="xsm" weight="medium" color="secondary">
-            主题色板
+            配色方案
           </Text>
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
             {THEME_PRESETS.map((preset) => {
@@ -84,15 +85,26 @@ export function ThemeSettingsCard({ onChanged }: ThemeSettingsCardProps) {
                     elevation={active ? "low" : "none"}
                   >
                     <HStack justify="between" align="start" gap={2}>
-                      <VStack gap={0.5}>
-                        <Text size="sm" weight="semibold">
-                          {preset.name}
-                        </Text>
+                      <VStack gap={1}>
+                        <HStack align="center" gap={2}>
+                          <Text size="sm" weight="semibold">
+                            {preset.name}
+                          </Text>
+                          <HStack align="center" gap={1}>
+                            {preset.swatches.map((hex) => (
+                              <span
+                                key={hex}
+                                style={{ backgroundColor: hex }}
+                                className="h-2.5 w-2.5 rounded-full border border-border"
+                              />
+                            ))}
+                          </HStack>
+                        </HStack>
                         <Text size="xsm" color="secondary">
                           {preset.tagline}
                         </Text>
                       </VStack>
-                      {active && <Check className="h-4 w-4 shrink-0 text-primary" />}
+                      {active && <Check className="h-4 w-4 shrink-0 text-accent" />}
                     </HStack>
                   </Card>
                 </button>

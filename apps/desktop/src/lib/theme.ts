@@ -1,47 +1,42 @@
-import type { DefinedTheme } from "@astryxdesign/core/theme";
-import { butterTheme } from "@astryxdesign/theme-butter/built";
-import { matchaTheme } from "@astryxdesign/theme-matcha/built";
-import { neutralTheme } from "@astryxdesign/theme-neutral/built";
-import { stoneTheme } from "@astryxdesign/theme-stone/built";
 import { create } from "zustand";
 
-export type ThemeId = "neutral" | "stone" | "matcha" | "butter";
+export type ThemeId = "classic" | "graphite" | "warm" | "sage";
 export type ColorMode = "light" | "dark" | "system";
 
 export interface ThemePreset {
   id: ThemeId;
   name: string;
   tagline: string;
-  theme: DefinedTheme;
+  swatches: [string, string, string];
 }
 
-const THEME_STORAGE_KEY = "invoice_agent_astryx_theme";
-const MODE_STORAGE_KEY = "invoice_agent_astryx_mode";
+const THEME_STORAGE_KEY = "invoice_agent_apple_theme";
+const MODE_STORAGE_KEY = "invoice_agent_apple_mode";
 
 export const THEME_PRESETS: ThemePreset[] = [
   {
-    id: "neutral",
-    name: "极简中性",
-    tagline: "Astryx Neutral · 清晰高对比，适合高频票据核验",
-    theme: neutralTheme,
+    id: "classic",
+    name: "Apple 经典蓝",
+    tagline: "macOS 系统蓝与纯净冷灰 · 通透克制",
+    swatches: ["#f5f5f7", "#ffffff", "#0071e3"],
   },
   {
-    id: "stone",
-    name: "温润暖石",
-    tagline: "Astryx Stone · 柔和石质灰度，长时间审阅护眼",
-    theme: stoneTheme,
+    id: "graphite",
+    name: "Apple 石墨极简",
+    tagline: "macOS Graphite 沉稳石墨 · 极简专注",
+    swatches: ["#f4f4f6", "#ffffff", "#1d1d1f"],
   },
   {
-    id: "matcha",
-    name: "清雅抹茶",
-    tagline: "Astryx Matcha · 低饱和松青调，沉静专注",
-    theme: matchaTheme,
+    id: "warm",
+    name: "Apple 暖纸质感",
+    tagline: "温润米白与深墨黑 · 柔和护眼",
+    swatches: ["#f6f4ef", "#fffefb", "#2c2a26"],
   },
   {
-    id: "butter",
-    name: "暖光奶油",
-    tagline: "Astryx Butter · 温润纸感与靛蓝点缀",
-    theme: butterTheme,
+    id: "sage",
+    name: "Apple 青瓷护眼",
+    tagline: "淡雾青灰与松石青绿 · 长时间对账舒适",
+    swatches: ["#f2f6f4", "#ffffff", "#0f766e"],
   },
 ];
 
@@ -62,7 +57,7 @@ export function getStoredTheme(): ThemeId {
   } catch {
     // ignore storage errors
   }
-  return "neutral";
+  return "classic";
 }
 
 export function getStoredColorMode(): ColorMode {
@@ -80,12 +75,16 @@ export function getStoredColorMode(): ColorMode {
 export function getThemePreset(id: ThemeId): ThemePreset {
   return (
     THEME_PRESETS.find((t) => t.id === id) ?? {
-      id: "neutral",
-      name: "极简中性",
-      tagline: "Astryx Neutral · 清晰高对比，适合高频票据核验",
-      theme: neutralTheme,
+      id: "classic",
+      name: "Apple 经典蓝",
+      tagline: "macOS 系统蓝与纯净冷灰 · 通透克制",
+      swatches: ["#f5f5f7", "#ffffff", "#0071e3"],
     }
   );
+}
+
+export function syncApplePresetAttribute(id: ThemeId): void {
+  document.documentElement.dataset.applePreset = id;
 }
 
 interface ThemeStoreState {
@@ -95,10 +94,14 @@ interface ThemeStoreState {
   setColorMode: (mode: ColorMode) => void;
 }
 
+const initialTheme = getStoredTheme();
+syncApplePresetAttribute(initialTheme);
+
 export const useThemeStore = create<ThemeStoreState>((set) => ({
-  themeId: getStoredTheme(),
+  themeId: initialTheme,
   colorMode: getStoredColorMode(),
   setThemeId: (themeId) => {
+    syncApplePresetAttribute(themeId);
     try {
       window.localStorage.setItem(THEME_STORAGE_KEY, themeId);
     } catch {
