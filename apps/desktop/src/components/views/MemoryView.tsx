@@ -329,8 +329,8 @@ export function MemoryView() {
       <HabitCoachChat
         hasLlm={Boolean(desktopStatus?.hasLlm)}
         memoriesCount={memories.length}
-        suggestionsCount={suggestions.length}
         justOnboarded={justOnboarded}
+        onSaveHabit={saveMemoryRule}
         onSyncMemories={setMemories}
         onSyncSuggestions={setSuggestions}
         onTriggerDiscover={() => void handleDiscoverNow()}

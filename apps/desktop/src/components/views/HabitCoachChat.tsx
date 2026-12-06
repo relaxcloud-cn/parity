@@ -1,6 +1,9 @@
-import { ArrowUp, Loader2, RotateCcw, Sparkles } from "lucide-react";
+import { ArrowUp, ClipboardList, Loader2, RotateCcw, Sparkles } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { MemoryEntry } from "../../types/agui";
+import { HabitOnboardingCard, type HabitSurveyItem } from "./HabitOnboardingCard";
+
+const SKIP_STORAGE_KEY = "invoice_agent_habit_survey_skipped";
 
 export interface HabitSuggestionItem {
   key: string;
@@ -19,8 +22,8 @@ interface ChatMsg {
 interface HabitCoachChatProps {
   hasLlm: boolean;
   memoriesCount: number;
-  suggestionsCount: number;
   justOnboarded: boolean;
+  onSaveHabit: (key: string, content: string) => Promise<boolean>;
   onSyncMemories: (memories: MemoryEntry[]) => void;
   onSyncSuggestions: (suggestions: HabitSuggestionItem[]) => void;
   onTriggerDiscover: () => void;
@@ -29,7 +32,6 @@ interface HabitCoachChatProps {
 function buildInitialGreeting(
   hasLlm: boolean,
   memoriesCount: number,
-  suggestionsCount: number,
   justOnboarded: boolean,
 ): string {
   if (!hasLlm) {
@@ -37,11 +39,7 @@ function buildInitialGreeting(
   }
   if (memoriesCount === 0) {
     const prefix = justOnboarded ? "大模型已经接好啦 🎉 " : "欢迎来到报销习惯！";
-    const sugHint =
-      suggestionsCount > 0
-        ? "\n\n左侧我已经从历史票据里先猜了几条，你也可以直接在这里告诉我怎么改。"
-        : "";
-    return `${prefix}为了以后审票更懂你、不用每次反复确认，花 30 秒告诉我这 3 件事就行（随便说一两句也行）：\n\n1. 常驻哪个城市？公司和住处大概在哪个片区或地铁站附近？\n2. 最近常去哪出差，一般对应什么客户或项目？\n3. 加班打车（比如晚上几点后）或餐饮招待，平时怎么报销？${sugHint}`;
+    return `${prefix}你可以直接填写下方这张 30 秒小问卷（全部选填，不想答的留空或点跳过就行），也可以直接在这里跟我聊天交代。`;
   }
   return "这里是专属「习惯调教对话」（不影响工作台审票会话）。你可以直接让我新增、合并、修改或删除左侧的任意一条习惯，比如纠正办公地/住处、补充项目编号，改完立即热生效。";
 }
@@ -49,17 +47,25 @@ function buildInitialGreeting(
 export function HabitCoachChat({
   hasLlm,
   memoriesCount,
-  suggestionsCount,
   justOnboarded,
+  onSaveHabit,
   onSyncMemories,
   onSyncSuggestions,
   onTriggerDiscover,
 }: HabitCoachChatProps) {
+  const [showSurvey, setShowSurvey] = useState(() => {
+    if (justOnboarded) return true;
+    try {
+      return memoriesCount === 0 && window.localStorage.getItem(SKIP_STORAGE_KEY) !== "1";
+    } catch {
+      return memoriesCount === 0;
+    }
+  });
   const [messages, setMessages] = useState<ChatMsg[]>(() => [
     {
       id: "welcome",
       role: "assistant",
-      content: buildInitialGreeting(hasLlm, memoriesCount, suggestionsCount, justOnboarded),
+      content: buildInitialGreeting(hasLlm, memoriesCount, justOnboarded),
     },
   ]);
   const [draft, setDraft] = useState("");
@@ -73,13 +79,13 @@ export function HabitCoachChat({
           {
             id: "welcome",
             role: "assistant",
-            content: buildInitialGreeting(hasLlm, memoriesCount, suggestionsCount, justOnboarded),
+            content: buildInitialGreeting(hasLlm, memoriesCount, justOnboarded),
           },
         ];
       }
       return prev;
     });
-  }, [hasLlm, memoriesCount, suggestionsCount, justOnboarded]);
+  }, [hasLlm, memoriesCount, justOnboarded]);
 
   const scrollKey = `${messages.length}:${sending ? "1" : "0"}`;
   useEffect(() => {
@@ -143,12 +149,51 @@ export function HabitCoachChat({
     }
   };
 
+  const handleSurveySubmit = async (items: HabitSurveyItem[]) => {
+    let saved = 0;
+    for (const item of items) {
+      if (await onSaveHabit(item.key, item.content)) saved += 1;
+    }
+    try {
+      window.localStorage.setItem(SKIP_STORAGE_KEY, "1");
+    } catch {
+      // ignore
+    }
+    setShowSurvey(false);
+    setMessages((prev) => [
+      ...prev,
+      {
+        id: `survey_ok_${Date.now()}`,
+        role: "assistant",
+        content: `已记住你刚填的 ${saved} 条报销习惯并同步到左侧，以后审票会自动套用。随时可以直接在这里跟我说怎么微调～`,
+      },
+    ]);
+  };
+
+  const handleSurveySkip = () => {
+    try {
+      window.localStorage.setItem(SKIP_STORAGE_KEY, "1");
+    } catch {
+      // ignore
+    }
+    setShowSurvey(false);
+    setMessages((prev) => [
+      ...prev,
+      {
+        id: `survey_skip_${Date.now()}`,
+        role: "assistant",
+        content:
+          "好的，先跳过啦～后续审票时助理也会从你的历史票据里自动提炼习惯，你点一下「记住」就行；想填问卷随时点右上角图标重新打开。",
+      },
+    ]);
+  };
+
   const handleReset = () => {
     setMessages([
       {
         id: "welcome",
         role: "assistant",
-        content: buildInitialGreeting(hasLlm, memoriesCount, suggestionsCount, false),
+        content: buildInitialGreeting(hasLlm, memoriesCount, false),
       },
     ]);
   };
@@ -178,16 +223,29 @@ export function HabitCoachChat({
             <div className="text-[10.5px] text-[#86868b]">独立对话 · 实时同步左侧习惯</div>
           </div>
         </div>
-        {messages.length > 1 && (
-          <button
-            type="button"
-            onClick={handleReset}
-            title="重新开始对话"
-            className="rounded-full p-1.5 text-[#86868b] hover:bg-black/[0.05] hover:text-[#1d1d1f]"
-          >
-            <RotateCcw className="h-3.5 w-3.5" />
-          </button>
-        )}
+        <div className="flex items-center gap-1">
+          {hasLlm && !showSurvey && (
+            <button
+              type="button"
+              onClick={() => setShowSurvey(true)}
+              title="打开快速初始化问卷"
+              className="inline-flex items-center gap-1 rounded-full border border-black/[0.08] bg-white px-2.5 py-1 text-[11px] font-medium text-[#424245] hover:bg-[#f5f5f7]"
+            >
+              <ClipboardList className="h-3 w-3 text-[#0071e3]" />
+              快速问卷
+            </button>
+          )}
+          {messages.length > 1 && (
+            <button
+              type="button"
+              onClick={handleReset}
+              title="重新开始对话"
+              className="rounded-full p-1.5 text-[#86868b] hover:bg-black/[0.05] hover:text-[#1d1d1f]"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="flex-1 space-y-3 overflow-y-auto px-4 py-4">
@@ -204,6 +262,10 @@ export function HabitCoachChat({
             </div>
           </div>
         ))}
+
+        {hasLlm && showSurvey && (
+          <HabitOnboardingCard onSubmit={handleSurveySubmit} onSkip={handleSurveySkip} />
+        )}
 
         {sending && (
           <div className="flex justify-start">
