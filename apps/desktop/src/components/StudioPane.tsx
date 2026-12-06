@@ -19,7 +19,6 @@ export function StudioPane() {
   const {
     invoices,
     config,
-    selectedInvoiceId,
     previewMode,
     setPreviewMode,
     sheetTab,
@@ -31,7 +30,6 @@ export function StudioPane() {
     useShallow((s) => ({
       invoices: s.invoices,
       config: s.config,
-      selectedInvoiceId: s.selectedInvoiceId,
       previewMode: s.previewMode,
       setPreviewMode: s.setPreviewMode,
       sheetTab: s.sheetTab,
@@ -43,8 +41,6 @@ export function StudioPane() {
   );
 
   const [approvalModalOpen, setApprovalModalOpen] = useState(false);
-  const activeInvoices = invoices.filter((i) => i.status !== "skipped_duplicate");
-  const current = invoices.find((i) => i.id === selectedInvoiceId) ?? activeInvoices[0];
   const matched = invoices.filter(
     (i) =>
       i.role !== "uninvoiced_expense" &&
@@ -93,11 +89,11 @@ export function StudioPane() {
 
         {previewMode === "invoice" ? (
           <div className="no-print flex-1 overflow-y-auto p-3.5">
-            <InvoiceInspectorPanel current={current} />
+            <InvoiceInspectorPanel />
           </div>
         ) : (
           <div className="print-reset flex flex-1 flex-col overflow-hidden">
-            <div className="no-print flex flex-wrap items-center justify-between gap-1.5 border-b border-black/[0.05] bg-[#fbfbfd] px-3 py-2">
+            <div className="no-print flex flex-wrap items-center justify-between gap-1.5 border-b border-black/[0.05] bg-[#f8fafc] px-3 py-2">
               <div className="flex rounded-full bg-black/[0.05] p-0.5 text-[11px]">
                 {MINI_TABS.map((t) => (
                   <button
@@ -118,7 +114,7 @@ export function StudioPane() {
                 <button
                   type="button"
                   onClick={() => setPrintModalOpen(true)}
-                  className="apple-ease inline-flex items-center gap-1 rounded-full border border-black/[0.08] bg-white px-2.5 py-1 text-[11px] font-medium text-[#1d1d1f] hover:bg-[#f5f5f7]"
+                  className="apple-ease inline-flex items-center gap-1 rounded-full border border-black/[0.08] bg-white px-2.5 py-1 text-[11px] font-medium text-[#1d1d1f] hover:bg-[#f1f4f8]"
                 >
                   <Eye className="h-3 w-3 text-[#6e6e73]" />
                   打印预览
@@ -126,7 +122,7 @@ export function StudioPane() {
                 <button
                   type="button"
                   onClick={() => window.print()}
-                  className="apple-ease inline-flex items-center gap-1 rounded-full bg-[#0071e3] px-2.5 py-1 text-[11px] font-medium text-white hover:bg-[#0077ed] active:scale-[0.97]"
+                  className="apple-ease inline-flex items-center gap-1 rounded-full bg-[#3b5bdb] px-2.5 py-1 text-[11px] font-medium text-white hover:bg-[#364fc7] active:scale-[0.97]"
                 >
                   <Printer className="h-3 w-3" />
                   打印成册
@@ -134,7 +130,7 @@ export function StudioPane() {
               </div>
             </div>
 
-            <div className="print-reset flex-1 overflow-auto bg-[#fbfbfd] p-3">
+            <div className="print-reset flex-1 overflow-auto bg-[#f8fafc] p-3">
               <div className="print-reset min-w-[540px] rounded-xl border border-black/[0.06] bg-white shadow-xs">
                 <EditableReimbursementSheet tab={sheetTab} invoices={matched} config={config} />
               </div>
@@ -144,7 +140,7 @@ export function StudioPane() {
             </div>
 
             {(xlsxFile || zipFile) && (
-              <div className="no-print flex items-center justify-between gap-2 border-t border-black/[0.05] bg-[#fbfbfd] px-3.5 py-1.5 text-[11px] text-[#86868b]">
+              <div className="no-print flex items-center justify-between gap-2 border-t border-black/[0.05] bg-[#f8fafc] px-3.5 py-1.5 text-[11px] text-[#86868b]">
                 <span>本批次归档导出</span>
                 <div className="flex items-center gap-1">
                   {xlsxFile && (

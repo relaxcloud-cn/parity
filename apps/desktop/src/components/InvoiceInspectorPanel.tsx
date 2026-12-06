@@ -11,9 +11,9 @@ const CATEGORY_SEGMENTS: { key: Exclude<InvoiceCategory, "needs_review">; label:
 ];
 
 const STATUS_SEGMENTS: { key: InvoiceStatus; label: string; activeText: string }[] = [
-  { key: "confirmed", label: "可报销", activeText: "text-[#1d7a36]" },
+  { key: "confirmed", label: "可报销", activeText: "text-[#15803d]" },
   { key: "pending", label: "待核验", activeText: "text-[#1d1d1f]" },
-  { key: "skipped_duplicate", label: "排除", activeText: "text-[#b25000]" },
+  { key: "skipped_duplicate", label: "排除", activeText: "text-[#b45309]" },
 ];
 
 const ROLE_SEGMENTS: { key: InvoiceRole; label: string }[] = [
@@ -26,7 +26,14 @@ function inspectorSyncKey(cur: InvoiceRow | undefined): string {
   return cur ? `${cur.id}|${cur.projectName ?? ""}|${cur.description}` : "";
 }
 
-export function InvoiceInspectorPanel({ current }: { current: InvoiceRow | undefined }) {
+export function InvoiceInspectorPanel() {
+  const current = useWorkbenchStore((s) => {
+    if (s.selectedInvoiceId) {
+      const hit = s.invoices.find((i) => i.id === s.selectedInvoiceId);
+      if (hit) return hit;
+    }
+    return s.invoices.find((i) => i.status !== "skipped_duplicate");
+  });
   if (!current) {
     return (
       <div className="mt-6 rounded-2xl border border-dashed border-black/[0.08] p-6 text-center text-[12px] text-[#86868b]">
@@ -93,14 +100,14 @@ function InvoiceInspectorBody({ current }: { current: InvoiceRow }) {
                 ¥{current.amountYuan}
               </span>
               {savedFlash && (
-                <span className="inline-flex items-center gap-0.5 text-[11px] font-medium text-[#1d7a36]">
+                <span className="inline-flex items-center gap-0.5 text-[11px] font-medium text-[#15803d]">
                   <Check className="h-3 w-3" />
                   已保存
                 </span>
               )}
             </div>
             {current.role === "substitute" && current.ticketFaceYuan && (
-              <div className="mt-0.5 text-[11px] text-[#5856d6]">
+              <div className="mt-0.5 text-[11px] text-[#4f46e5]">
                 替票票面 ¥{current.ticketFaceYuan}
                 {current.actualPaidYuan ? ` · 原实付 ¥${current.actualPaidYuan}` : ""}
               </div>
@@ -109,7 +116,7 @@ function InvoiceInspectorBody({ current }: { current: InvoiceRow }) {
           <button
             type="button"
             onClick={() => openOriginalPreview(current.id)}
-            className="apple-ease inline-flex shrink-0 items-center gap-1.5 rounded-full border border-black/[0.08] bg-[#f5f5f7] px-3 py-1.5 text-[11.5px] font-medium text-[#1d1d1f] hover:border-[#0071e3]/35 hover:bg-[#0071e3]/[0.07] hover:text-[#0071e3] active:scale-[0.97]"
+            className="apple-ease inline-flex shrink-0 items-center gap-1.5 rounded-full border border-black/[0.08] bg-[#f1f4f8] px-3 py-1.5 text-[11.5px] font-medium text-[#1d1d1f] hover:border-[#3b5bdb]/35 hover:bg-[#3b5bdb]/[0.07] hover:text-[#3b5bdb] active:scale-[0.97]"
           >
             <Eye className="h-3.5 w-3.5" />
             原件
@@ -124,7 +131,7 @@ function InvoiceInspectorBody({ current }: { current: InvoiceRow }) {
             </span>
           )}
           {current.hasItinerary && (
-            <span className="rounded-full bg-[#34c759]/12 px-1.5 py-0.5 text-[10px] font-medium text-[#1d7a36]">
+            <span className="rounded-full bg-[#16a34a]/12 px-1.5 py-0.5 text-[10px] font-medium text-[#15803d]">
               含行程单
             </span>
           )}
@@ -136,7 +143,7 @@ function InvoiceInspectorBody({ current }: { current: InvoiceRow }) {
           <div className="mb-1.5 flex items-center justify-between">
             <span className="text-[11px] font-medium text-[#6e6e73]">报销分类</span>
             {current.category === "needs_review" && (
-              <span className="text-[10.5px] font-medium text-[#b25000]">待归类</span>
+              <span className="text-[10.5px] font-medium text-[#b45309]">待归类</span>
             )}
           </div>
           <div className="grid grid-cols-3 rounded-[10px] bg-black/[0.05] p-0.5">
@@ -167,7 +174,7 @@ function InvoiceInspectorBody({ current }: { current: InvoiceRow }) {
               <button
                 type="button"
                 onClick={() => void patchInvoice({ id: current.id, status: "confirmed" })}
-                className="text-[10.5px] font-medium text-[#5856d6] hover:underline"
+                className="text-[10.5px] font-medium text-[#4f46e5] hover:underline"
               >
                 已提交 · 改回可报销
               </button>
@@ -203,7 +210,7 @@ function InvoiceInspectorBody({ current }: { current: InvoiceRow }) {
               if (dirty) void handleSaveText();
             }}
             placeholder="如：通用出差 / XX项目"
-            className="w-full rounded-[10px] border border-transparent bg-[#f5f5f7] px-3 py-1.5 text-[12px] text-[#1d1d1f] outline-none placeholder:text-[#a1a1a6] focus:border-[#0071e3]/45 focus:bg-white"
+            className="w-full rounded-[10px] border border-transparent bg-[#f1f4f8] px-3 py-1.5 text-[12px] text-[#1d1d1f] outline-none placeholder:text-[#a1a1a6] focus:border-[#3b5bdb]/45 focus:bg-white"
           />
         </label>
 
@@ -216,7 +223,7 @@ function InvoiceInspectorBody({ current }: { current: InvoiceRow }) {
             onBlur={() => {
               if (dirty) void handleSaveText();
             }}
-            className="w-full resize-none rounded-[10px] border border-transparent bg-[#f5f5f7] px-3 py-2 text-[12px] leading-relaxed text-[#1d1d1f] outline-none focus:border-[#0071e3]/45 focus:bg-white"
+            className="w-full resize-none rounded-[10px] border border-transparent bg-[#f1f4f8] px-3 py-2 text-[12px] leading-relaxed text-[#1d1d1f] outline-none focus:border-[#3b5bdb]/45 focus:bg-white"
           />
         </label>
 
@@ -224,7 +231,7 @@ function InvoiceInspectorBody({ current }: { current: InvoiceRow }) {
           <button
             type="button"
             onClick={() => void handleSaveText()}
-            className="apple-ease inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-[#0071e3] py-1.5 text-[12px] font-medium text-white hover:bg-[#0077ed] active:scale-[0.98]"
+            className="apple-ease inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-[#3b5bdb] py-1.5 text-[12px] font-medium text-white hover:bg-[#364fc7] active:scale-[0.98]"
           >
             <Save className="h-3.5 w-3.5" />
             保存修改

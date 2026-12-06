@@ -1,16 +1,21 @@
 import { ChevronDown, ChevronRight, RotateCcw } from "lucide-react";
-import { useState } from "react";
+import { memo, useState } from "react";
+import { useWorkbenchStore } from "../lib/useWorkbenchStore";
 import type { InvoiceRow } from "../types/agui";
 
 interface Props {
   items: InvoiceRow[];
-  selectedId: string | null;
   onSelect: (id: string) => void;
   onRestore: (id: string) => void;
 }
 
-export function ExcludedInvoicesDrawer({ items, selectedId, onSelect, onRestore }: Props) {
+export const ExcludedInvoicesDrawer = memo(function ExcludedInvoicesDrawer({
+  items,
+  onSelect,
+  onRestore,
+}: Props) {
   const [open, setOpen] = useState(false);
+  const selectedId = useWorkbenchStore((s) => (open ? s.selectedInvoiceId : null));
   if (items.length === 0) return null;
 
   return (
@@ -40,7 +45,7 @@ export function ExcludedInvoicesDrawer({ items, selectedId, onSelect, onRestore 
                 key={row.id}
                 className={`group rounded-[12px] border px-3 py-2 opacity-75 transition hover:opacity-100 ${
                   selected
-                    ? "border-[#0071e3]/30 bg-[#0071e3]/[0.05] opacity-100"
+                    ? "border-[#3b5bdb]/30 bg-[#3b5bdb]/[0.05] opacity-100"
                     : "border-transparent bg-black/[0.02] hover:bg-black/[0.04]"
                 }`}
               >
@@ -62,7 +67,7 @@ export function ExcludedInvoicesDrawer({ items, selectedId, onSelect, onRestore 
                         e.stopPropagation();
                         onRestore(row.id);
                       }}
-                      className="inline-flex items-center gap-1 rounded-full bg-white px-2 py-0.5 text-[10px] font-medium text-[#424245] opacity-0 ring-1 ring-black/[0.08] transition group-hover:opacity-100 hover:text-[#0071e3]"
+                      className="inline-flex items-center gap-1 rounded-full bg-white px-2 py-0.5 text-[10px] font-medium text-[#424245] opacity-0 ring-1 ring-black/[0.08] transition group-hover:opacity-100 hover:text-[#3b5bdb]"
                     >
                       <RotateCcw className="h-2.5 w-2.5" />
                       恢复报销
@@ -76,4 +81,4 @@ export function ExcludedInvoicesDrawer({ items, selectedId, onSelect, onRestore 
       )}
     </div>
   );
-}
+});
