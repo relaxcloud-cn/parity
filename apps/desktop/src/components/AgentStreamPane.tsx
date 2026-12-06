@@ -171,10 +171,10 @@ export function AgentStreamPane() {
       );
     } else if (action === "compact_session") {
       if (running) {
-        flashNotice("核验任务执行中，请等待完成后再精简上下文");
+        flashNotice("核验任务执行中，请等待完成后再精简对话记录");
         return;
       }
-      setActionNotice("正在精简当前对话上下文…");
+      setActionNotice("正在精简当前对话记录…");
       void compactActiveSession().then(async (res) => {
         if (res.error) {
           flashNotice(res.error, 4500);
@@ -184,7 +184,7 @@ export function AgentStreamPane() {
           await hydrateFromBackend();
           const saved = Math.max(0, res.tokensBefore - res.tokensAfter);
           const pct = res.tokensBefore > 0 ? Math.round((saved / res.tokensBefore) * 100) : 0;
-          flashNotice(`已精简对话上下文，释放约 ${pct}% 容量，所有已核验票据已保留`, 4500);
+          flashNotice(`已精简对话记录，释放约 ${pct}% 空间，所有已核验票据已保留`, 4500);
         } else {
           flashNotice("当前对话较精简，暂无需压缩");
         }

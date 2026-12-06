@@ -21,7 +21,7 @@ export const SLASH_COMMANDS: SlashCommand[] = [
   {
     command: "/精简",
     aliases: ["compact", "压缩", "整理"],
-    label: "精简对话上下文",
+    label: "精简对话记录",
     description: "保留已核验票据与关键结论，压缩历史对话以释放容量",
     action: "compact_session",
   },
@@ -140,7 +140,7 @@ export async function compactActiveSession(): Promise<CompactSessionResult> {
         compacted: false,
         tokensBefore: 0,
         tokensAfter: 0,
-        error: data.error ?? "精简上下文失败",
+        error: data.error ?? "精简对话记录失败",
       };
     }
     return {
@@ -153,7 +153,7 @@ export async function compactActiveSession(): Promise<CompactSessionResult> {
       compacted: false,
       tokensBefore: 0,
       tokensAfter: 0,
-      error: "网络请求失败，无法精简上下文",
+      error: "网络请求失败，无法精简对话记录",
     };
   }
 }

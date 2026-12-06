@@ -59,7 +59,7 @@ function CardActions({
         <button
           type="button"
           onClick={onToggleFocus}
-          title={focused ? "取消右侧助手引用" : "引用到右侧助手上下文"}
+          title={focused ? "取消助手参考" : "设为右侧助手参考"}
           className={`transition-colors inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium ${
             focused
               ? "bg-accent-bg text-white"

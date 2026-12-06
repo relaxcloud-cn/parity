@@ -189,13 +189,13 @@ export function AgentTopologyPanel({
         <div>
           <div className="flex items-center gap-2">
             <h2 className="text-[14px] font-semibold tracking-[-0.01em] text-primary">
-              智能协同与引擎链路
+              智能协作概览
             </h2>
             <span className="rounded-full bg-muted px-2 py-0.5 text-[10.5px] font-medium text-secondary">
-              {agents.length} 位协同角色在线
+              {agents.length} 位助手在线
             </span>
           </div>
-          <p className="mt-0.5 text-[12px] text-secondary">多角色协同与服务引擎实时运行状态</p>
+          <p className="mt-0.5 text-[12px] text-secondary">多助手协作与服务实时运行状态</p>
         </div>
 
         <div className="flex items-center gap-2">

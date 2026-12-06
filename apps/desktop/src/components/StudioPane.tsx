@@ -178,7 +178,7 @@ export function StudioPane() {
           <StudioDeliveryBar
             onOpenApprovalPreview={() => {
               void startPrompt(
-                "请加载 feishu-approval-splitting 剧本，先查询飞书审批模板定义与我的历史报销习惯，把当前批次已确认票据智能拆单填报，并通过 approval_confirm 卡片展示多单预览供我核对提交。",
+                "请结合公司飞书报销模板与我的历史报销习惯，把当前批次已确认票据自动拆单填报，并生成多单预览供我核对提交。",
               );
             }}
           />

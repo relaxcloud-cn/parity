@@ -118,21 +118,21 @@ export function FeishuAuthCard({ card, onAction }: Props) {
             <VStack gap={2}>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <TextInput
-                  label="飞书 App ID"
+                  label="飞书应用编号"
                   isLabelHidden
                   size="sm"
                   value={appId}
                   onChange={setAppId}
-                  placeholder="飞书 App ID（cli_xxx）"
+                  placeholder="飞书应用编号（cli_xxx）"
                 />
                 <TextInput
-                  label="飞书 App Secret"
+                  label="飞书应用密钥"
                   isLabelHidden
                   type="password"
                   size="sm"
                   value={appSecret}
                   onChange={setAppSecret}
-                  placeholder="飞书 App Secret"
+                  placeholder="飞书应用密钥"
                 />
               </div>
               <HStack justify="end">

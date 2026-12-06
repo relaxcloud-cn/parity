@@ -365,9 +365,9 @@ fn build_service_channels(
         ("standby", "按需授权")
     };
     let ocr_status = if status.vision_support == "unsupported" {
-        ("ready", "离线识别已启用")
+        ("ready", "OCR 引擎已启用")
     } else {
-        ("standby", "视觉引擎直读")
+        ("standby", "OCR 引擎待命")
     };
 
     vec![
@@ -391,8 +391,8 @@ fn build_service_channels(
         },
         ServiceChannelTelemetry {
             id: "ocr_engine".to_string(),
-            name: "票面文字识别引擎".to_string(),
-            subtitle: "图片与扫描件离线解析保障".to_string(),
+            name: "OCR 引擎".to_string(),
+            subtitle: "图片与扫描件离线解析".to_string(),
             status: ocr_status.0.to_string(),
             status_label: ocr_status.1.to_string(),
         },
