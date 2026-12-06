@@ -246,7 +246,7 @@ pub async fn post_card_action(
         }
 
         if !handled && let Some(runtime) = state.runtime.read().ok().and_then(|g| g.clone()) {
-            session.max_steps = session.max_steps.max(60);
+            session.max_steps = session.max_steps.max(crate::agents::MAIN_AGENT_MAX_STEPS);
             if apply_duplicate_card_decision(&state, &mut action)
                 || apply_classify_card_decision(&state, &mut action)
             {

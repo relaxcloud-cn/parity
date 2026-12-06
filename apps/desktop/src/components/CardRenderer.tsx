@@ -119,7 +119,9 @@ export function CardRenderer({ card, state, resolutionLabel, onAction, onInspect
         <DuplicateAlertCard card={card} onAction={onAction} onInspectInvoice={onInspectInvoice} />
       );
     case "classify_confirm":
-      return <ClassifyConfirmCard card={card} onAction={onAction} />;
+      return (
+        <ClassifyConfirmCard card={card} onAction={onAction} onInspectInvoice={onInspectInvoice} />
+      );
     case "print_packet":
       return <PrintPacketCard card={card} onAction={onAction} />;
     case "approval_confirm":

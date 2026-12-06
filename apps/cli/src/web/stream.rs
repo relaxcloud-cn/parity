@@ -10,7 +10,7 @@ use invoice_agent::agui::{AgUiEvent, EventSink};
 use invoice_agent::llm::{Message, Role};
 use invoice_agent::openai::{OpenAiCompatibleLlm, OpenAiConfig};
 use invoice_agent::runtime::{AgentRuntime, AgentSession};
-use invoice_agent::skills::{PromptCapabilities, build_progressive_system_prompt_with_caps};
+use invoice_agent::skills::PromptCapabilities;
 use invoice_agent::steering::SteeringHandle;
 use invoice_agent::telemetry::TelemetrySink;
 use invoice_agent::tool::ToolRegistry;
@@ -267,7 +267,8 @@ pub(crate) fn refresh_session_system_prompt(state: &ServerState, session: &mut A
         has_feishu_mail: status.has_mail_source,
         has_feishu_approval: status.has_feishu_approval,
     };
-    let fresh = build_progressive_system_prompt_with_caps(&memories, &state.skill_catalog, caps);
+    let fresh =
+        crate::agents::build_reimbursement_agent_prompt(&memories, &state.skill_catalog, caps);
     if let Some(first) = session.messages.first_mut()
         && first.role == Role::System
     {
@@ -319,7 +320,7 @@ pub async fn post_turn(State(state): State<ServerState>, Json(req): Json<TurnReq
                 &state.ocr_engine,
             )
             .await;
-            session.max_steps = session.max_steps.max(60);
+            session.max_steps = session.max_steps.max(crate::agents::MAIN_AGENT_MAX_STEPS);
             let res = runtime
                 .start_turn_with_images(&mut session, agent_prompt, image_paths, &sink)
                 .await;

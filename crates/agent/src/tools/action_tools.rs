@@ -20,11 +20,14 @@ impl AgentTool for ShowCardTool {
         ToolSpec {
             name: "show_card".to_string(),
             description: "发射 AG-UI 可点击交互卡片并挂起等待用户决策。\
-                重要：有多张疑似重复票或待归类票时，必须用 items 数组合并到 1 张卡片中一次性给用户批量确认，禁止逐笔弹卡。\
+                重要规则：\
+                (A) 调用本工具前，先用 1 句正式、精炼的财务综述交代全局结论（例如“共核验 7 份票据：排除 4 份重复，余 3 份待确认归类，合计 ¥754.10”），严禁输出长篇表格、口语感叹或过渡废话；\
+                (B) 有多张疑似重复票或待归类票时，必须用 items 数组合并到 1 张卡片中一次性给用户批量确认，禁止逐笔弹卡；\
+                (C) 当未连接飞书邮箱或审批服务且用户明确要求同步/提单时，可发射 feishu_auth 卡片引导扫码授权。\
                 card_type 取值及 payload 必填字段：\
                 1) approval_confirm: { \"totalYuan\": \"221.90\", \"items\": [{ \"id\": \"<invoice_uuid>\", \"title\": \"日期 · 商户 · 摘要\", \"amountYuan\": \"100.00\" }] }；\
                 2) duplicate_alert: 批量 { \"items\": [{ \"invoiceId\", \"title\", \"candidateDate\", \"candidateSummary\", \"matchedApprovalId\", \"matchedTitle\", \"matchedReason\" }] }（单笔可平铺同字段）；\
-                3) classify_confirm: 批量 { \"items\": [{ \"invoiceId\", \"suggestedCategory\": \"daily|travel|entertainment\", \"date\", \"vendor\", \"amountYuan\", \"description\" }] }（单笔可平铺同字段）；\
+                3) classify_confirm: 批量 { \"items\": [{ \"invoiceId\", \"suggestedCategory\": \"daily|travel|entertainment\", \"projectName\": \"可选，差旅必填\", \"date\", \"vendor\", \"amountYuan\", \"description\" }] }（单笔可平铺同字段）；\
                 4) print_packet: { \"totalYuan\", \"dailyCount\", \"travelCount\", \"entertainmentCount\" }；\
                 5) batch_kickoff: { \"startDate\", \"endDate\", \"source\": \"mail|local\", \"defaultFolder\", \"focusCategory\" }；\
                 6) feishu_auth: { \"failedTool\", \"scopeLabel\", \"reason\", \"errorCode\", \"autoStartQr\": true }；\

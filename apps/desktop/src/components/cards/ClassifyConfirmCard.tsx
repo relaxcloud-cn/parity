@@ -1,11 +1,13 @@
-import { Tag } from "lucide-react";
+import { Eye, Tag } from "lucide-react";
 import { useState } from "react";
 import { extractClassifyItems } from "../../lib/cardParsers";
+import { useWorkbenchStore } from "../../lib/useWorkbenchStore";
 import type { AgUiCard, CardAction, InvoiceCategory } from "../../types/agui";
 
 interface Props {
   card: AgUiCard;
   onAction: (action: CardAction, label: string) => void;
+  onInspectInvoice?: (id: string) => void;
 }
 
 const CATEGORIES: { value: InvoiceCategory; label: string }[] = [
@@ -14,8 +16,14 @@ const CATEGORIES: { value: InvoiceCategory; label: string }[] = [
   { value: "entertainment", label: "业务招待" },
 ];
 
-export function ClassifyConfirmCard({ card, onAction }: Props) {
+export function ClassifyConfirmCard({ card, onAction, onInspectInvoice }: Props) {
+  const { openOriginalPreview } = useWorkbenchStore();
   const items = extractClassifyItems(card);
+  const inspect = (id: string) => {
+    if (!id) return;
+    onInspectInvoice?.(id);
+    openOriginalPreview([id]);
+  };
   const isBatch = items.length > 1;
   const [selected, setSelected] = useState<Record<string, InvoiceCategory>>(() =>
     Object.fromEntries(items.map((it) => [it.key, it.suggested])),
@@ -23,12 +31,23 @@ export function ClassifyConfirmCard({ card, onAction }: Props) {
   const [projects, setProjects] = useState<Record<string, string>>(() =>
     Object.fromEntries(items.map((it) => [it.key, it.projectName])),
   );
-  const [location, setLocation] = useState("");
-  const [purpose, setPurpose] = useState("");
+  const [ent, setEnt] = useState({ location: "", purpose: "" });
 
   const single = items[0];
   const singleCat = single ? (selected[single.key] ?? "daily") : "daily";
   const singleLabel = CATEGORIES.find((c) => c.value === singleCat)?.label ?? "已确认";
+
+  const submitSingle = () => {
+    if (!single) return;
+    onAction(
+      {
+        card_id: card.card_id,
+        action: "confirm_classify",
+        payload: { invoiceId: single.invoiceId, category: singleCat, ...ent },
+      },
+      `已归入${singleLabel}`,
+    );
+  };
 
   const submitBatch = () => {
     const resolved = items.map((it) => {
@@ -83,14 +102,14 @@ export function ClassifyConfirmCard({ card, onAction }: Props) {
           {singleCat === "entertainment" && (
             <div className="mt-3 grid grid-cols-2 gap-2">
               <input
-                value={location}
-                onChange={(e) => setLocation(e.target.value)}
+                value={ent.location}
+                onChange={(e) => setEnt((p) => ({ ...p, location: e.target.value }))}
                 placeholder="招待地点"
                 className="rounded-xl border border-black/[0.09] bg-[#f5f5f7]/70 px-3 py-2 text-[12px] outline-none focus:border-[#0071e3]/50 focus:bg-white"
               />
               <input
-                value={purpose}
-                onChange={(e) => setPurpose(e.target.value)}
+                value={ent.purpose}
+                onChange={(e) => setEnt((p) => ({ ...p, purpose: e.target.value }))}
                 placeholder="招待事由"
                 className="rounded-xl border border-black/[0.09] bg-[#f5f5f7]/70 px-3 py-2 text-[12px] outline-none focus:border-[#0071e3]/50 focus:bg-white"
               />
@@ -99,21 +118,7 @@ export function ClassifyConfirmCard({ card, onAction }: Props) {
           <div className="mt-3.5">
             <button
               type="button"
-              onClick={() =>
-                onAction(
-                  {
-                    card_id: card.card_id,
-                    action: "confirm_classify",
-                    payload: {
-                      invoiceId: single.invoiceId,
-                      category: singleCat,
-                      location,
-                      purpose,
-                    },
-                  },
-                  `已归入${singleLabel}`,
-                )
-              }
+              onClick={submitSingle}
               className="apple-ease rounded-full bg-[#0071e3] px-4 py-1.5 text-[12px] font-medium text-white hover:bg-[#0077ed]"
             >
               确认归类并入账
@@ -129,10 +134,26 @@ export function ClassifyConfirmCard({ card, onAction }: Props) {
                 <div key={it.key} className="space-y-1.5 px-3 py-2.5 text-[12px]">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex min-w-0 items-center gap-2">
-                      <span className="truncate font-medium text-[#1d1d1f]">{it.vendor}</span>
+                      <button
+                        type="button"
+                        onClick={() => it.invoiceId && onInspectInvoice?.(it.invoiceId)}
+                        className="truncate text-left font-medium text-[#1d1d1f] hover:text-[#0071e3]"
+                      >
+                        {it.vendor}
+                      </button>
                       <span className="apple-num shrink-0 font-semibold text-[#1d1d1f]">
                         ¥{it.amountYuan}
                       </span>
+                      {it.invoiceId && (
+                        <button
+                          type="button"
+                          onClick={() => inspect(it.invoiceId)}
+                          className="inline-flex shrink-0 items-center gap-0.5 text-[10.5px] font-medium text-[#0071e3] hover:underline"
+                        >
+                          <Eye className="h-3 w-3" />
+                          原件
+                        </button>
+                      )}
                     </div>
                     <div className="flex shrink-0 rounded-full bg-black/[0.06] p-0.5 text-[10.5px]">
                       {CATEGORIES.map((c) => (

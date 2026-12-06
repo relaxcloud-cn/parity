@@ -34,6 +34,48 @@ export const TOOL_LABELS: Record<string, string> = {
   show_card: "生成确认单",
 };
 
+const TOOL_STAGE_MAP: Record<string, string> = {
+  mail_list_accounts: "检索票据",
+  mail_search: "检索票据",
+  mail_read: "检索票据",
+  fetch_url: "检索票据",
+  inspect_file: "解析原件",
+  read_artifact: "解析原件",
+  ocr_image: "解析原件",
+  dedup_check: "防重核验",
+  approval_history_query: "防重核验",
+  approval_history_sync: "防重核验",
+  fx_convert: "商户与汇率核验",
+  web_search: "商户与汇率核验",
+  ledger_query: "台账入账",
+  ledger_upsert: "台账入账",
+  substitute_pair: "台账入账",
+  render_print_packet: "生成报销单据",
+  approval_submit: "生成报销单据",
+  approval_template_inspect: "生成报销单据",
+  show_card: "生成确认单",
+  memory_save: "更新报销规则",
+  propose_habit_changes: "更新报销规则",
+  save_habit: "更新报销规则",
+  delete_habit: "更新报销规则",
+  dismiss_suggestion: "更新报销规则",
+};
+
+export function summarizeBusinessStages(tools: ToolTimelineItem[]): string[] {
+  const stages: string[] = [];
+  for (const t of tools) {
+    const s = TOOL_STAGE_MAP[t.toolName];
+    if (s && !stages.includes(s)) stages.push(s);
+  }
+  if (stages.length === 0) {
+    for (const t of tools) {
+      const fallback = TOOL_LABELS[t.toolName] ?? "票据处理";
+      if (!stages.includes(fallback)) stages.push(fallback);
+    }
+  }
+  return stages;
+}
+
 const SKILL_LABELS: Record<string, string> = {
   "reconcile-and-pack": "全量对账与打包",
   "railway-12306": "12306 铁路客票",

@@ -1,6 +1,6 @@
 import { Check, ChevronDown, ChevronRight, Loader2, Sparkles } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { TOOL_LABELS, type ToolTimelineItem } from "../lib/toolDisplay";
+import { TOOL_LABELS, type ToolTimelineItem, summarizeBusinessStages } from "../lib/toolDisplay";
 import { MarkdownContent } from "./MarkdownContent";
 
 interface AggregatedStep {
@@ -58,24 +58,19 @@ function buildActiveTitle(tools: ToolTimelineItem[], elapsedSec: number): string
     return runningTool.detail ? `正在${label}（${runningTool.detail}）…` : `正在${label}…`;
   }
   if (elapsedSec >= 10) {
-    return `模型深度推理中（已等待 ${Math.floor(elapsedSec)}s，可随时点击停止）`;
+    return `正在深入分析票据（已用时 ${Math.floor(elapsedSec)}s）…`;
   }
-  return tools.length === 0 ? "正在理解需求并规划核验步骤…" : "正在汇总核验结论…";
+  return tools.length === 0 ? "正在规划核验流程…" : "正在汇总核验结论…";
 }
 
 function buildCompletedTitle(tools: ToolTimelineItem[], thoughtCount: number): string {
   if (tools.length === 0) {
-    return thoughtCount > 0 ? "核验思考与分析过程" : "已完成核验";
+    return thoughtCount > 0 ? "核验分析过程" : "已完成核验";
   }
-  const uniqueLabels: string[] = [];
-  for (const t of tools) {
-    const label = TOOL_LABELS[t.toolName] ?? "票据处理";
-    if (!uniqueLabels.includes(label)) uniqueLabels.push(label);
-  }
-  const preview = uniqueLabels.slice(0, 3).join("、");
-  const suffix = uniqueLabels.length > 3 ? " 等" : "";
-  const thoughtNote = thoughtCount > 0 ? " · 含思考过程" : "";
-  return `已完成 ${tools.length} 步核验（${preview}${suffix}）${thoughtNote}`;
+  const stages = summarizeBusinessStages(tools);
+  const preview = stages.slice(0, 4).join(" · ");
+  const suffix = stages.length > 4 ? " 等" : "";
+  return `已完成：${preview}${suffix}`;
 }
 
 function buildHeaderTitle(
