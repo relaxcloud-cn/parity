@@ -1,0 +1,24 @@
+name: Feature Request
+description: Suggest a new feature, connector, or workflow improvement
+title: "[Feat]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: 痛点或使用场景 / Problem statement
+      placeholder: 描述你希望解决的报销、解析、连接器或交互场景。
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 期望方案 / Proposed solution
+      placeholder: 你希望 Parity 如何支持该能力？
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: 备选方案或补充参考 / Additional context
+      placeholder: 可选：相关协议、文档链接或交互草图（请确保不含隐私信息）。

@@ -1,0 +1,40 @@
+name: Bug Report
+description: Report a bug or unexpected behavior in Parity
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **隐私提醒**：请勿在日志、截图或附件中包含真实发票、个人姓名、公司税号或 API 密钥。
+  - type: textarea
+    id: description
+    attributes:
+      label: 问题描述 / What happened?
+      placeholder: 清晰描述你遇到的问题以及预期行为。
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: 复现步骤 / Steps to reproduce
+      placeholder: |
+        1. ...
+        2. ...
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: 操作系统 / OS
+      options:
+        - macOS
+        - Linux
+        - Windows
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: 脱敏日志或错误输出 / Sanitized logs
+      render: shell
