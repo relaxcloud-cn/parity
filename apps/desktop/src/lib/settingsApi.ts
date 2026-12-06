@@ -1,7 +1,9 @@
 import type { DesktopStatus } from "../types/agui";
 import type {
+  DiscoveredModel,
   FeishuAuthPollResponse,
   FeishuAuthStartResponse,
+  LlmDiscoverResponse,
   SettingsPayload,
   UpdateSettingsRequest,
 } from "../types/settings";
@@ -73,4 +75,22 @@ export async function disconnectFeishu(): Promise<{ status: DesktopStatus }> {
     method: "POST",
   });
   return parseJsonOrThrow<{ status: DesktopStatus }>(res);
+}
+
+export async function discoverLocalLlmGateways(): Promise<LlmDiscoverResponse> {
+  const res = await fetch("/api/llm/discover");
+  return parseJsonOrThrow<LlmDiscoverResponse>(res);
+}
+
+export async function fetchRemoteModels(
+  apiBase: string,
+  apiKey?: string,
+): Promise<DiscoveredModel[]> {
+  const res = await fetch("/api/llm/models", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ apiBase, ...(apiKey ? { apiKey } : {}) }),
+  });
+  const data = await parseJsonOrThrow<{ models: DiscoveredModel[] }>(res);
+  return data.models ?? [];
 }

@@ -80,6 +80,11 @@ impl AgentRuntime {
         self
     }
 
+    /// 供旁路后台子智能体复用底层 LLM 客户端（不共享主会话上下文）
+    pub fn llm_client(&self) -> Arc<dyn LlmClient> {
+        Arc::clone(&self.llm)
+    }
+
     pub async fn start_turn(
         &self,
         session: &mut AgentSession,

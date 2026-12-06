@@ -88,24 +88,28 @@ function DiscoveryNote({
 export function MemoryView() {
   const { memories, saveMemoryRule, deleteMemoryRule } = useWorkbenchStore();
   const [suggestions, setSuggestions] = useState<RuleSuggestion[]>([]);
-  const [dismissed, setDismissed] = useState<Set<string>>(new Set());
+  const [discovering, setDiscovering] = useState(false);
   const [loading, setLoading] = useState(false);
   const [quickNote, setQuickNote] = useState("");
   const [editingKey, setEditingKey] = useState<string | null>(null);
   const [editingVal, setEditingVal] = useState("");
 
-  const fetchSuggestions = useCallback(async () => {
-    setLoading(true);
+  const fetchSuggestions = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const resp = await fetch("/api/memories/suggestions");
       if (resp.ok) {
-        const data = (await resp.json()) as { suggestions?: RuleSuggestion[] };
+        const data = (await resp.json()) as {
+          suggestions?: RuleSuggestion[];
+          discovering?: boolean;
+        };
         setSuggestions(Array.isArray(data.suggestions) ? data.suggestions : []);
+        setDiscovering(Boolean(data.discovering));
       }
     } catch {
       // Offline / demo mode
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, []);
 
@@ -113,12 +117,38 @@ export function MemoryView() {
     void fetchSuggestions();
   }, [fetchSuggestions]);
 
-  const visibleSuggestions = suggestions.filter((s) => !dismissed.has(s.key));
+  useEffect(() => {
+    if (!discovering) return;
+    const timer = window.setInterval(() => {
+      void fetchSuggestions(true);
+    }, 2500);
+    return () => window.clearInterval(timer);
+  }, [discovering, fetchSuggestions]);
+
+  const handleDiscoverNow = async () => {
+    setDiscovering(true);
+    try {
+      await fetch("/api/memories/discover", { method: "POST" });
+    } catch {
+      setDiscovering(false);
+    }
+  };
 
   const handleRemember = async (key: string, content: string) => {
     const ok = await saveMemoryRule(key, content);
     if (ok) {
       setSuggestions((prev) => prev.filter((s) => s.key !== key));
+    }
+  };
+
+  const handleIgnore = async (key: string) => {
+    setSuggestions((prev) => prev.filter((s) => s.key !== key));
+    try {
+      await fetch(`/api/memories/suggestions/${encodeURIComponent(key)}/dismiss`, {
+        method: "POST",
+      });
+    } catch {
+      // Ignore offline
     }
   };
 
@@ -155,29 +185,33 @@ export function MemoryView() {
           </div>
           <button
             type="button"
-            disabled={loading}
-            onClick={() => {
-              setDismissed(new Set());
-              void fetchSuggestions();
-            }}
+            disabled={loading || discovering}
+            onClick={() => void handleDiscoverNow()}
             className="apple-ease inline-flex items-center gap-1.5 rounded-full border border-black/[0.08] bg-white px-3.5 py-1.5 text-[12px] font-medium text-[#424245] hover:bg-[#f5f5f7] active:scale-[0.98] disabled:opacity-50"
           >
-            <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
-            从历史票据发现
+            <RefreshCw className={`h-3.5 w-3.5 ${loading || discovering ? "animate-spin" : ""}`} />
+            {discovering ? "后台提炼中…" : "重新提炼习惯"}
           </button>
         </div>
 
-        {visibleSuggestions.length > 0 && (
+        {discovering && suggestions.length === 0 && (
+          <div className="flex items-center gap-2.5 rounded-2xl border border-[#0071e3]/15 bg-[#f7faff] px-5 py-3.5 text-[12.5px] text-[#424245]">
+            <Sparkles className="h-4 w-4 shrink-0 animate-pulse text-[#0071e3]" />
+            后台助理正在结合你的历史行程与公开企业地标提炼报销习惯，不影响工作台正常使用…
+          </div>
+        )}
+
+        {suggestions.length > 0 && (
           <section className="space-y-3">
             <div className="text-[12px] font-medium text-[#6e6e73]">
-              助理从历史票据新发现了 {visibleSuggestions.length} 条习惯，要记住吗？
+              助理从历史票据新发现了 {suggestions.length} 条习惯，要记住吗？
             </div>
-            {visibleSuggestions.map((item) => (
+            {suggestions.map((item) => (
               <DiscoveryNote
                 key={item.key}
                 item={item}
                 onRemember={handleRemember}
-                onIgnore={(k) => setDismissed((prev) => new Set(prev).add(k))}
+                onIgnore={(k) => void handleIgnore(k)}
               />
             ))}
           </section>

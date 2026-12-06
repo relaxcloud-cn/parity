@@ -8,7 +8,7 @@ use chrono::{DateTime, Utc};
 use rusqlite::{Connection, OptionalExtension, params};
 use uuid::Uuid;
 
-pub use events_and_memory::LedgerEvent;
+pub use events_and_memory::{HabitSuggestionRecord, LedgerEvent};
 pub use sessions::{WorkbenchSessionRecord, WorkbenchSessionSummary};
 pub use usage::{DailyUsageBucket, UsageRunRecord};
 
@@ -69,6 +69,16 @@ CREATE TABLE IF NOT EXISTS sync_cursors (
 CREATE TABLE IF NOT EXISTS agent_memories (
     key TEXT PRIMARY KEY,
     content TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS habit_suggestions (
+    key TEXT PRIMARY KEY,
+    label TEXT NOT NULL,
+    suggested_content TEXT NOT NULL,
+    evidence TEXT NOT NULL,
+    source_count INTEGER NOT NULL DEFAULT 1,
+    status TEXT NOT NULL DEFAULT 'pending',
     updated_at TEXT NOT NULL
 );
 

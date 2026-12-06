@@ -21,6 +21,7 @@ export const TOOL_LABELS: Record<string, string> = {
   config_update: "保存报销档案配置",
   load_skill: "按需加载专业核验剧本",
   run_skill_script: "运行确定性核验脚本",
+  web_search: "查证公开地标与企业地址",
   show_card: "生成核验确认项",
 };
 
@@ -88,6 +89,7 @@ const ARG_SUMMARIZERS: Record<string, (args: Record<string, unknown>) => string 
   render_print_packet: (args) =>
     strArg(args, "output_dir") || strArg(args, "report_date") || undefined,
   fetch_url: summarizeFetchUrl,
+  web_search: (args) => strArg(args, "query") || undefined,
 };
 
 export function summarizeToolArgs(

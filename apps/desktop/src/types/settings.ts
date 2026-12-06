@@ -67,3 +67,21 @@ export interface FeishuAuthPollResponse {
   message?: string;
   status?: DesktopStatus;
 }
+
+export interface DiscoveredModel {
+  id: string;
+  ownedBy?: string;
+}
+
+export interface DiscoveredGateway {
+  id: string;
+  name: string;
+  apiBase: string;
+  defaultApiKey: string;
+  version?: string;
+  models: DiscoveredModel[];
+}
+
+export interface LlmDiscoverResponse {
+  gateways: DiscoveredGateway[];
+}

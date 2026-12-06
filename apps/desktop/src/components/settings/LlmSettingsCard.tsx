@@ -1,8 +1,18 @@
-import { ChevronDown, ChevronUp, Cpu, Database, Loader2, RefreshCw, Save } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronUp,
+  Cpu,
+  Database,
+  ListFilter,
+  Loader2,
+  RefreshCw,
+  Save,
+} from "lucide-react";
 import { useEffect, useState } from "react";
-import { updateSettings } from "../../lib/settingsApi";
+import { fetchRemoteModels, updateSettings } from "../../lib/settingsApi";
 import type { DesktopStatus } from "../../types/agui";
-import type { LlmSettings, SettingsPayload } from "../../types/settings";
+import type { DiscoveredModel, LlmSettings, SettingsPayload } from "../../types/settings";
+import { LocalGatewayBanner } from "./LocalGatewayBanner";
 
 interface LlmSettingsCardProps {
   status: DesktopStatus | null;
@@ -26,6 +36,8 @@ export function LlmSettingsCard({
   const [apiKey, setApiKey] = useState("");
   const [showConfig, setShowConfig] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [remoteModels, setRemoteModels] = useState<DiscoveredModel[]>([]);
+  const [loadingModels, setLoadingModels] = useState(false);
 
   useEffect(() => {
     setApiBase(llm.apiBase);
@@ -46,6 +58,23 @@ export function LlmSettingsCard({
       onNotice("error", err instanceof Error ? err.message : "保存引擎配置失败");
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleFetchModels = async () => {
+    setLoadingModels(true);
+    try {
+      const list = await fetchRemoteModels(apiBase, apiKey || undefined);
+      setRemoteModels(list);
+      if (list.length === 0) {
+        onNotice("error", "该地址未返回可用模型列表");
+      } else {
+        onNotice("success", `已拉取 ${list.length} 个可用模型，可直接选择`);
+      }
+    } catch (err) {
+      onNotice("error", err instanceof Error ? err.message : "拉取模型列表失败");
+    } finally {
+      setLoadingModels(false);
     }
   };
 
@@ -93,6 +122,14 @@ export function LlmSettingsCard({
         </div>
       </div>
 
+      <LocalGatewayBanner
+        currentApiBase={llm.apiBase}
+        currentModel={llm.model}
+        disabled={disabled}
+        onUpdated={onUpdated}
+        onNotice={onNotice}
+      />
+
       <div className="mt-3 flex items-center justify-between">
         <span className="text-[11.5px] text-[#86868b]">
           所有票据与台账数据仅保存在本机，不上传第三方云盘。
@@ -107,7 +144,7 @@ export function LlmSettingsCard({
           ) : (
             <ChevronDown className="h-3.5 w-3.5" />
           )}
-          {showConfig ? "收起引擎配置" : "修改引擎配置"}
+          {showConfig ? "收起手动配置" : "手动配置 / 远程接口"}
         </button>
       </div>
 
@@ -121,20 +158,43 @@ export function LlmSettingsCard({
                 value={apiBase}
                 disabled={disabled}
                 onChange={(e) => setApiBase(e.target.value)}
-                placeholder="请输入兼容服务地址"
+                placeholder="请输入 OpenAI 兼容服务地址"
                 className="mt-1 w-full rounded-xl border border-black/[0.09] bg-[#f5f5f7]/60 px-3 py-1.5 text-[12px] text-[#1d1d1f] outline-none focus:border-[#0071e3] focus:bg-white"
               />
             </label>
             <label className="block">
-              <span className="text-[11px] font-medium text-[#6e6e73]">核验模型</span>
+              <span className="flex items-center justify-between text-[11px] font-medium text-[#6e6e73]">
+                <span>核验模型</span>
+                <button
+                  type="button"
+                  disabled={disabled || loadingModels || !apiBase.trim()}
+                  onClick={() => void handleFetchModels()}
+                  className="inline-flex items-center gap-0.5 text-[10.5px] text-[#0071e3] hover:underline disabled:opacity-40"
+                >
+                  {loadingModels ? (
+                    <Loader2 className="h-2.5 w-2.5 animate-spin" />
+                  ) : (
+                    <ListFilter className="h-2.5 w-2.5" />
+                  )}
+                  拉取列表
+                </button>
+              </span>
               <input
                 type="text"
+                list="remote-llm-models"
                 value={model}
                 disabled={disabled}
                 onChange={(e) => setModel(e.target.value)}
                 placeholder="例如 gpt-4o-mini"
                 className="mt-1 w-full rounded-xl border border-black/[0.09] bg-[#f5f5f7]/60 px-3 py-1.5 text-[12px] text-[#1d1d1f] outline-none focus:border-[#0071e3] focus:bg-white"
               />
+              {remoteModels.length > 0 && (
+                <datalist id="remote-llm-models">
+                  {remoteModels.map((m) => (
+                    <option key={m.id} value={m.id} />
+                  ))}
+                </datalist>
+              )}
             </label>
           </div>
           <label className="block">

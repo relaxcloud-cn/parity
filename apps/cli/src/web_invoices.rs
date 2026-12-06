@@ -10,7 +10,7 @@ use uuid::Uuid;
 
 use crate::web_batch::{snapshot_batch_invoices, snapshot_reimbursed_ledger, snapshot_sessions};
 use crate::web_server::ServerState;
-use crate::web_session::snapshot_memories;
+use crate::web_session::{snapshot_memories, update_invoices_reimbursement_status};
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -132,6 +132,26 @@ pub async fn post_invoice_update(
 }
 
 #[derive(Debug, Deserialize)]
+pub struct UpdateInvoiceStatusRequest {
+    pub ids: Vec<String>,
+    pub status: InvoiceStatus,
+}
+
+pub async fn post_invoice_status(
+    State(state): State<ServerState>,
+    Json(req): Json<UpdateInvoiceStatusRequest>,
+) -> Result<Json<Value>, StatusCode> {
+    let _ = update_invoices_reimbursement_status(&state.ledger, &req.ids, req.status)
+        .map_err(|_| StatusCode::BAD_REQUEST)?;
+    let thread_id = state.active.lock().await.session.thread_id.clone();
+    Ok(Json(json!({
+        "invoices": snapshot_batch_invoices(&state.ledger, &thread_id),
+        "reimbursedLedger": snapshot_reimbursed_ledger(&state.ledger),
+        "sessions": snapshot_sessions(&state.ledger),
+    })))
+}
+
+#[derive(Debug, Deserialize)]
 pub struct UpsertMemoryRequest {
     pub key: String,
     pub content: String,
@@ -157,6 +177,7 @@ pub async fn post_memory_upsert(
             updated_at: Utc::now(),
         })
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let _ = guard.set_habit_suggestion_status(key, "accepted");
     drop(guard);
     Ok(Json(json!({
         "memories": snapshot_memories(&state.ledger),

@@ -243,4 +243,6 @@ pub async fn commit_session_after_run(
     }
     drop(active);
     state.run_hub.finish(&thread_id);
+    // 旁路异步提炼报销习惯：独立上下文、不阻塞主会话、指纹未变时不重复消耗 Token
+    crate::web_habit_agent::trigger_background_habit_distillation(state.clone(), false);
 }

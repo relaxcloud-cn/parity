@@ -30,15 +30,20 @@ use crate::web_batch::{
     ReimbursedRecordDto, SessionSummaryDto, post_delete_session, post_fx_convert,
     post_rename_session, snapshot_batch_invoices, snapshot_reimbursed_ledger, snapshot_sessions,
 };
+use crate::web_habit_agent::HabitDistillerState;
 use crate::web_hub::{RunHub, get_session_stream};
-use crate::web_invoices::{delete_memory_entry, post_invoice_update, post_memory_upsert};
+use crate::web_invoices::{
+    delete_memory_entry, post_invoice_status, post_invoice_update, post_memory_upsert,
+};
 use crate::web_kickoff::build_batch_kickoff;
+use crate::web_llm_discover::{get_llm_discover, post_llm_models};
 use crate::web_print::post_invoice_print_pages;
-use crate::web_rules::get_memory_suggestions;
+use crate::web_rules::{
+    get_memory_suggestions, post_discover_habits, post_dismiss_habit_suggestion,
+};
 use crate::web_session::{
     ArtifactFileDto, InvoiceRowDto, default_batch_title, list_print_artifacts, persist_session,
     resolve_artifact_path, seed_onboarding_timeline, snapshot_memories,
-    update_invoices_reimbursement_status,
 };
 use crate::web_stream::{
     build_runtime_and_status, post_card_action, post_turn, post_turn_abort, post_turn_steer,
@@ -115,6 +120,7 @@ pub struct ServerState {
     pub live_run: Arc<Mutex<LiveRunSnapshot>>,
     pub run_hub: RunHub,
     pub steering: SteeringHandle,
+    pub habit_distiller: Arc<HabitDistillerState>,
     pub pending_feishu_auth: Arc<tokio::sync::Mutex<Option<PendingDeviceAuth>>>,
 }
 
@@ -335,26 +341,6 @@ async fn get_artifact(AxumPath(rel_path): AxumPath<String>) -> Response {
     resp
 }
 
-#[derive(Debug, Deserialize)]
-struct UpdateInvoiceStatusRequest {
-    ids: Vec<String>,
-    status: invoice_core::model::InvoiceStatus,
-}
-
-async fn post_invoice_status(
-    State(state): State<ServerState>,
-    Json(req): Json<UpdateInvoiceStatusRequest>,
-) -> Result<Json<Value>, StatusCode> {
-    let _ = update_invoices_reimbursement_status(&state.ledger, &req.ids, req.status)
-        .map_err(|_| StatusCode::BAD_REQUEST)?;
-    let thread_id = state.active.lock().await.session.thread_id.clone();
-    Ok(Json(serde_json::json!({
-        "invoices": snapshot_batch_invoices(&state.ledger, &thread_id),
-        "reimbursedLedger": snapshot_reimbursed_ledger(&state.ledger),
-        "sessions": snapshot_sessions(&state.ledger),
-    })))
-}
-
 async fn health() -> impl IntoResponse {
     (StatusCode::OK, "ok")
 }
@@ -451,10 +437,20 @@ pub async fn run_web_server(
         live_run: Arc::new(Mutex::new(LiveRunSnapshot::default())),
         run_hub: RunHub::new(),
         steering,
+        habit_distiller: Arc::new(HabitDistillerState::new()),
         pending_feishu_auth: Arc::new(tokio::sync::Mutex::new(None)),
     };
 
-    let app = Router::new()
+    let app = build_router(state);
+
+    let listener = tokio::net::TcpListener::bind(&wcfg.addr).await?;
+    println!("Invoice Agent HTTP API listening on http://{}", wcfg.addr);
+    axum::serve(listener, app).await?;
+    Ok(())
+}
+
+fn build_router(state: ServerState) -> Router {
+    Router::new()
         .route("/api/health", get(health))
         .route("/api/workbench", get(get_workbench))
         .route("/api/usage", get(get_usage_overview))
@@ -473,6 +469,11 @@ pub async fn run_web_server(
         .route("/api/invoices/print-pages", post(post_invoice_print_pages))
         .route("/api/memories", post(post_memory_upsert))
         .route("/api/memories/suggestions", get(get_memory_suggestions))
+        .route("/api/memories/discover", post(post_discover_habits))
+        .route(
+            "/api/memories/suggestions/{key}/dismiss",
+            post(post_dismiss_habit_suggestion),
+        )
         .route("/api/memories/{key}", delete(delete_memory_entry))
         .route(
             "/api/uploads",
@@ -480,13 +481,10 @@ pub async fn run_web_server(
         )
         .route("/api/artifacts/{*path}", get(get_artifact))
         .route("/api/settings", get(get_settings).put(put_settings))
+        .route("/api/llm/discover", get(get_llm_discover))
+        .route("/api/llm/models", post(post_llm_models))
         .route("/api/feishu/auth/start", post(start_feishu_auth))
         .route("/api/feishu/auth/poll", get(poll_feishu_auth))
         .route("/api/feishu/auth/disconnect", post(disconnect_feishu))
-        .with_state(state);
-
-    let listener = tokio::net::TcpListener::bind(&wcfg.addr).await?;
-    println!("Invoice Agent HTTP API listening on http://{}", wcfg.addr);
-    axum::serve(listener, app).await?;
-    Ok(())
+        .with_state(state)
 }

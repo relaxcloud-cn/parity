@@ -17,6 +17,19 @@ pub struct LedgerEvent {
     pub created_at: DateTime<Utc>,
 }
 
+/// 旁路智能体提炼的待确认报销习惯建议（持久化在本地 SQLite，不污染主会话）
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HabitSuggestionRecord {
+    pub key: String,
+    pub label: String,
+    pub suggested_content: String,
+    pub evidence: String,
+    pub source_count: usize,
+    pub status: String,
+    pub updated_at: DateTime<Utc>,
+}
+
 impl Ledger {
     pub fn append_event(&self, event: &LedgerEvent) -> Result<(), CoreError> {
         self.conn.execute(
@@ -151,5 +164,106 @@ impl Ledger {
             });
         }
         Ok(memories)
+    }
+
+    /// 替换当前所有待审批（pending）习惯建议，同时保留用户已忽略（dismissed）或已采纳（accepted）的记录
+    pub fn replace_pending_habit_suggestions(
+        &self,
+        items: &[HabitSuggestionRecord],
+    ) -> Result<(), CoreError> {
+        self.conn
+            .execute("DELETE FROM habit_suggestions WHERE status = 'pending'", [])?;
+        for item in items {
+            let existing_status: Option<String> = self
+                .conn
+                .query_row(
+                    "SELECT status FROM habit_suggestions WHERE key = ?1",
+                    params![item.key],
+                    |row| row.get(0),
+                )
+                .optional()?;
+            if matches!(existing_status.as_deref(), Some("dismissed" | "accepted")) {
+                continue;
+            }
+            let count_i64 = i64::try_from(item.source_count).unwrap_or(1);
+            self.conn.execute(
+                "INSERT INTO habit_suggestions
+                 (key, label, suggested_content, evidence, source_count, status, updated_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5, 'pending', ?6)
+                 ON CONFLICT(key) DO UPDATE SET
+                    label = excluded.label,
+                    suggested_content = excluded.suggested_content,
+                    evidence = excluded.evidence,
+                    source_count = excluded.source_count,
+                    status = 'pending',
+                    updated_at = excluded.updated_at",
+                params![
+                    item.key,
+                    item.label,
+                    item.suggested_content,
+                    item.evidence,
+                    count_i64,
+                    item.updated_at.to_rfc3339()
+                ],
+            )?;
+        }
+        Ok(())
+    }
+
+    pub fn list_pending_habit_suggestions(&self) -> Result<Vec<HabitSuggestionRecord>, CoreError> {
+        let mut stmt = self.conn.prepare(
+            "SELECT key, label, suggested_content, evidence, source_count, status, updated_at
+             FROM habit_suggestions
+             WHERE status = 'pending'
+             ORDER BY source_count DESC, updated_at DESC",
+        )?;
+        let rows = stmt.query_map([], |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, String>(2)?,
+                row.get::<_, String>(3)?,
+                row.get::<_, i64>(4)?,
+                row.get::<_, String>(5)?,
+                row.get::<_, String>(6)?,
+            ))
+        })?;
+        let mut out = Vec::new();
+        for row in rows {
+            let (key, label, suggested_content, evidence, count_i64, status, ts_str) = row?;
+            let updated_at = DateTime::parse_from_rfc3339(&ts_str)
+                .map_err(|e| CoreError::InvalidData(format!("invalid suggestion timestamp: {e}")))?
+                .with_timezone(&Utc);
+            out.push(HabitSuggestionRecord {
+                key,
+                label,
+                suggested_content,
+                evidence,
+                source_count: usize::try_from(count_i64).unwrap_or(1),
+                status,
+                updated_at,
+            });
+        }
+        Ok(out)
+    }
+
+    pub fn list_dismissed_habit_keys(&self) -> Result<Vec<String>, CoreError> {
+        let mut stmt = self.conn.prepare(
+            "SELECT key FROM habit_suggestions WHERE status = 'dismissed' ORDER BY key ASC",
+        )?;
+        let rows = stmt.query_map([], |row| row.get::<_, String>(0))?;
+        let mut out = Vec::new();
+        for row in rows {
+            out.push(row?);
+        }
+        Ok(out)
+    }
+
+    pub fn set_habit_suggestion_status(&self, key: &str, status: &str) -> Result<bool, CoreError> {
+        let rows = self.conn.execute(
+            "UPDATE habit_suggestions SET status = ?2, updated_at = ?3 WHERE key = ?1",
+            params![key, status, Utc::now().to_rfc3339()],
+        )?;
+        Ok(rows > 0)
     }
 }
