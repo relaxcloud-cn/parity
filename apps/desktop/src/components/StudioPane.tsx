@@ -1,4 +1,4 @@
-import { Download, Eye, FileText, Printer, Send } from "lucide-react";
+import { Download, Eye, FileText, Printer } from "lucide-react";
 import { useState } from "react";
 import { type SheetTab, useWorkbenchStore } from "../lib/useWorkbenchStore";
 import { ApprovalPreviewModal } from "./ApprovalPreviewModal";
@@ -30,7 +30,6 @@ export function StudioPane() {
 
   const [approvalModalOpen, setApprovalModalOpen] = useState(false);
   const current = invoices.find((i) => i.id === selectedInvoiceId) ?? invoices[0];
-  const hasConfirmed = invoices.some((i) => i.status === "confirmed");
   const matched = invoices.filter(
     (i) =>
       i.role !== "uninvoiced_expense" &&
@@ -116,16 +115,6 @@ export function StudioPane() {
                   <Printer className="h-3 w-3" />
                   打印成册
                 </button>
-                {hasConfirmed && (
-                  <button
-                    type="button"
-                    onClick={() => setApprovalModalOpen(true)}
-                    className="apple-ease inline-flex items-center gap-1 rounded-full bg-[#1d7a36] px-2.5 py-1 text-[11px] font-medium text-white hover:bg-[#196b2f] active:scale-[0.97]"
-                  >
-                    <Send className="h-3 w-3" />
-                    提交审批
-                  </button>
-                )}
               </div>
             </div>
 
@@ -141,27 +130,30 @@ export function StudioPane() {
         )}
 
         {(xlsxFile || zipFile) && (
-          <div className="no-print flex items-center gap-2 border-t border-black/[0.05] bg-[#fbfbfd] px-3.5 py-2.5">
-            {xlsxFile && (
-              <a
-                href={xlsxFile.url}
-                download={xlsxFile.name}
-                className="apple-ease inline-flex flex-1 items-center justify-center gap-1.5 rounded-full border border-black/[0.09] bg-white py-1.5 text-[11.5px] font-medium text-[#1d1d1f] hover:bg-[#f5f5f7]"
-              >
-                <Download className="h-3.5 w-3.5 text-[#1d7a36]" />
-                导出明细表
-              </a>
-            )}
-            {zipFile && (
-              <a
-                href={zipFile.url}
-                download={zipFile.name}
-                className="apple-ease inline-flex flex-1 items-center justify-center gap-1.5 rounded-full border border-black/[0.09] bg-white py-1.5 text-[11.5px] font-medium text-[#1d1d1f] hover:bg-[#f5f5f7]"
-              >
-                <Download className="h-3.5 w-3.5 text-[#0071e3]" />
-                导出归档包
-              </a>
-            )}
+          <div className="no-print flex items-center justify-between gap-2 border-t border-black/[0.05] bg-[#fbfbfd] px-3.5 py-1.5 text-[11px] text-[#86868b]">
+            <span>归档导出</span>
+            <div className="flex items-center gap-1">
+              {xlsxFile && (
+                <a
+                  href={xlsxFile.url}
+                  download={xlsxFile.name}
+                  className="apple-ease inline-flex items-center gap-1 rounded-md px-2 py-1 text-[#6e6e73] hover:bg-black/[0.04] hover:text-[#1d1d1f]"
+                >
+                  <Download className="h-3 w-3 text-[#86868b]" />
+                  明细表
+                </a>
+              )}
+              {zipFile && (
+                <a
+                  href={zipFile.url}
+                  download={zipFile.name}
+                  className="apple-ease inline-flex items-center gap-1 rounded-md px-2 py-1 text-[#6e6e73] hover:bg-black/[0.04] hover:text-[#1d1d1f]"
+                >
+                  <Download className="h-3 w-3 text-[#86868b]" />
+                  归档包
+                </a>
+              )}
+            </div>
           </div>
         )}
 
