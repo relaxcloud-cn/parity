@@ -1,4 +1,3 @@
-import { Badge } from "@astryxdesign/core/Badge";
 import { Card } from "@astryxdesign/core/Card";
 import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import { HStack, VStack } from "@astryxdesign/core/Stack";
@@ -33,19 +32,15 @@ export function ThemeSettingsCard({ onChanged }: ThemeSettingsCardProps) {
   return (
     <Card padding={4}>
       <VStack gap={4}>
-        <HStack justify="between" align="center" gap={2}>
-          <HStack align="center" gap={2}>
-            <Palette className="h-4 w-4 text-secondary" />
-            <Text size="base" weight="semibold">
-              外观与工作台主题
-            </Text>
-          </HStack>
-          <Badge variant="neutral" label="Apple 风格 · 即时生效" />
+        <HStack align="center" gap={2}>
+          <Palette className="h-4 w-4 text-secondary" />
+          <Text size="base" weight="semibold">
+            外观与主题
+          </Text>
         </HStack>
 
         <Text size="sm" color="secondary">
-          采用 macOS Apple 视觉规范（SF Pro
-          字体、通透浅灰画布与柔和发丝线边框），支持浅色、深色与跟随系统。
+          自定义工作台的明暗模式与视觉氛围，选择后即时应用。
         </Text>
 
         <VStack gap={1.5}>

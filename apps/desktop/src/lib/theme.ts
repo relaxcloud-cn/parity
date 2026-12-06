@@ -25,36 +25,36 @@ const MODE_STORAGE_KEY = "invoice_agent_apple_mode";
 export const THEME_PRESETS: ThemePreset[] = [
   {
     id: "classic",
-    name: "Apple 经典蓝",
-    tagline: "macOS 系统蓝与纯净冷灰 · 通透克制",
+    name: "晴空经典",
+    tagline: "通透克制，日常首选",
     theme: appleClassicTheme,
     swatches: ["#f5f5f7", "#ffffff", "#0071e3"],
   },
   {
     id: "graphite",
-    name: "Apple 石墨极简",
-    tagline: "macOS Graphite 沉稳石墨 · 极简专注",
+    name: "沉稳石墨",
+    tagline: "低饱和极简，专注沉浸",
     theme: appleGraphiteTheme,
     swatches: ["#f4f4f6", "#ffffff", "#1d1d1f"],
   },
   {
     id: "warm",
-    name: "Apple 暖纸质感",
-    tagline: "温润米白与深墨黑 · 柔和护眼",
+    name: "温润暖纸",
+    tagline: "柔和米白，久看舒适",
     theme: appleWarmTheme,
     swatches: ["#f6f4ef", "#fffefb", "#2c2a26"],
   },
   {
     id: "sage",
-    name: "Apple 青瓷护眼",
-    tagline: "淡雾青灰与松石青绿 · 长时间对账舒适",
+    name: "青瓷松绿",
+    tagline: "清雅宁静，轻松对账",
     theme: appleSageTheme,
     swatches: ["#f2f6f4", "#ffffff", "#0f766e"],
   },
   {
     id: "p5r",
-    name: "P5R 怪盗红黑",
-    tagline: "Persona 5 Royal 鲜血绯红、纯黑漫画硬框与皇家黄",
+    name: "怪盗红黑 · P5R",
+    tagline: "绯红暗墨与皇家金，高反差舞台感",
     theme: p5rRoyalTheme,
     swatches: ["#e60012", "#0d0d0d", "#ffe600"],
   },
@@ -96,8 +96,8 @@ export function getThemePreset(id: ThemeId): ThemePreset {
   return (
     THEME_PRESETS.find((t) => t.id === id) ?? {
       id: "classic",
-      name: "Apple 经典蓝",
-      tagline: "macOS 系统蓝与纯净冷灰 · 通透克制",
+      name: "晴空经典",
+      tagline: "通透克制，日常首选",
       theme: appleClassicTheme,
       swatches: ["#f5f5f7", "#ffffff", "#0071e3"],
     }
