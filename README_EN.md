@@ -47,6 +47,7 @@ Monthly expense reimbursement is repetitive and error-prone: hunting for PDFs, O
 |---|---|
 | **Multi-Source Ingestion** | Feishu Mail, generic IMAP, and local drag-and-drop. Built-in 12306 OFD/PDF parsing, ride-hailing invoice + itinerary pairing, cloud short-link fetching (with headless SPA fallback), and VLM fallback. |
 | **Dual-Layer Deduplication** | Combines invoice-number primary keys with business-fingerprint matching (travel date + train number + route + fare) against historical approvals to catch cross-period re-issued tickets. |
+| **Substitute Invoice Verification** | Handles domestic uninvoiced expenses (parking, small purchases, payment screenshots) by strictly isolating normal invoices, uninvoiced expenses, and the substitute pool so regular invoices are never misappropriated. Substitute invoices still pass buyer tax-ID and dedup checks, supporting multi-ticket allocation and AG-UI card confirmation (actual-paid by default or ticket-face, preserving original expense purpose). |
 | **AG-UI Desktop Workbench** | Cross-platform Tauri v2 app (Linux / macOS / Windows) featuring a 3-pane workbench and Meta Astryx multi-theme support (Apple HIG themes + P5R editorial theme). |
 | **Print-Ready PDF Engine** | Renders standard reimbursement cover sheets with zero LibreOffice dependency and imposes invoices + itineraries 2-up on A4 pages in exact binding order. |
 | **Pluggable Connectors & Skills** | Decoupled `InvoiceSource` and `ApprovalProvider` traits, 10 built-in domain skills, and a headless CLI ready for scripts or external agents. |
