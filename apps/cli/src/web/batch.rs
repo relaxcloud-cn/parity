@@ -78,6 +78,7 @@ fn resolve_viewable_file_url(raw_path: &str) -> Option<String> {
 }
 
 fn to_invoice_row(inv: &Invoice) -> InvoiceRowDto {
+    let sub = inv.substitute_meta.as_ref();
     InvoiceRowDto {
         id: inv.id.to_string(),
         service_date: inv
@@ -95,6 +96,11 @@ fn to_invoice_row(inv: &Invoice) -> InvoiceRowDto {
             .as_ref()
             .and_then(|m| m.itinerary_pdf_path.as_ref())
             .is_some(),
+        role: inv.role,
+        ticket_face_yuan: sub.and_then(|m| m.ticket_face_cents).map(format_cents_yuan),
+        actual_paid_yuan: sub.and_then(|m| m.actual_paid_cents).map(format_cents_yuan),
+        substitute_amount_mode: sub.map(|m| m.amount_mode),
+        substitute_linked: sub.is_some_and(|m| !m.target_expense_ids.is_empty()),
     }
 }
 

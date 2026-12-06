@@ -53,6 +53,13 @@ function extractClipboardFiles(items: DataTransferItemList): File[] {
   return files;
 }
 
+function formatSubmittedPrompt(text: string, markAsSubstitute: boolean, hasFiles: boolean): string {
+  if (!markAsSubstitute || !hasFiles) return text;
+  const tag =
+    "【用户指定以下附件为替票（role=substitute），仅用于冲抵无票支出，请勿混作正常报销票】";
+  return text ? `${tag}\n${text}` : tag;
+}
+
 export function ChatComposer({
   running,
   uploading,
@@ -71,6 +78,7 @@ export function ChatComposer({
   onOpenUsage,
 }: ChatComposerProps) {
   const [input, setInput] = useState("");
+  const [markAsSubstitute, setMarkAsSubstitute] = useState(false);
   const [menuDismissed, setMenuDismissed] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(0);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -123,9 +131,15 @@ export function ChatComposer({
       return;
     }
     const attachmentsToSend = [...pendingAttachments];
+    const taggedPrompt = formatSubmittedPrompt(
+      text,
+      markAsSubstitute,
+      attachmentsToSend.length > 0,
+    );
     clearInput();
+    setMarkAsSubstitute(false);
     onClearAttachments();
-    await onSubmitPrompt(text, attachmentsToSend);
+    await onSubmitPrompt(taggedPrompt, attachmentsToSend);
   };
 
   const handleMenuKey = (key: string): boolean => {
@@ -198,6 +212,8 @@ export function ChatComposer({
             attachments={pendingAttachments}
             visionUnsupported={visionUnsupported}
             llmModel={llmModel}
+            markAsSubstitute={markAsSubstitute}
+            onToggleSubstitute={setMarkAsSubstitute}
             onRemove={onRemoveAttachment}
           />
 

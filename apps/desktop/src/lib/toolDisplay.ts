@@ -9,6 +9,7 @@ export const TOOL_LABELS: Record<string, string> = {
   fx_convert: "查询实时汇率并折算",
   ledger_query: "查询本地台账",
   ledger_upsert: "登记票据台账",
+  substitute_pair: "绑定替票冲抵",
   approval_history_query: "检索历史审批底库",
   approval_history_sync: "同步历史审批底库",
   approval_template_inspect: "读取飞书审批模板",

@@ -9,13 +9,18 @@ export type CardType =
   | "classify_confirm"
   | "print_packet"
   | "approval_confirm"
-  | "habit_change_proposal";
+  | "habit_change_proposal"
+  | "substitute_match";
 
 export type NavSection = "batches" | "workbench" | "approvals" | "memory" | "usage" | "settings";
 
 export type CardState = "pending" | "submitting" | "resolved" | "dismissed";
 
 export type InvoiceCategory = "daily" | "travel" | "entertainment" | "needs_review";
+
+export type InvoiceRole = "normal" | "uninvoiced_expense" | "substitute";
+
+export type SubstituteAmountMode = "actual_paid" | "ticket_face";
 
 export type InvoiceStatus =
   | "pending"
@@ -77,6 +82,11 @@ export interface InvoiceRow {
   status: InvoiceStatus;
   invoiceNumber?: string;
   hasItinerary?: boolean;
+  role?: InvoiceRole;
+  ticketFaceYuan?: string;
+  actualPaidYuan?: string;
+  substituteAmountMode?: SubstituteAmountMode;
+  substituteLinked?: boolean;
 }
 
 export interface DesktopStatus {

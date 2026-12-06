@@ -56,6 +56,20 @@ function matchesFilter(row: InvoiceRow, filter: LedgerFilter): boolean {
   return row.status === "pending" || row.status === "needs_input";
 }
 
+function rolePill(row: InvoiceRow): { label: string; cls: string } | null {
+  if (row.role === "substitute") {
+    return row.substituteLinked
+      ? { label: "替票冲抵", cls: "bg-[#5856d6]/12 text-[#4240b3]" }
+      : { label: "替票", cls: "bg-[#5856d6]/10 text-[#5856d6]" };
+  }
+  if (row.role === "uninvoiced_expense") {
+    return row.substituteLinked
+      ? { label: "已配替票", cls: "bg-black/[0.06] text-[#6e6e73]" }
+      : { label: "无票待替", cls: "bg-[#ff9500]/15 text-[#9a4b00]" };
+  }
+  return null;
+}
+
 export function SourcesPane() {
   const {
     invoices,
@@ -68,7 +82,8 @@ export function SourcesPane() {
   } = useWorkbenchStore();
   const visible = invoices.filter((r) => matchesFilter(r, filter));
   const readyCount = invoices.filter(
-    (r) => r.status === "confirmed" || r.status === "submitted",
+    (r) =>
+      r.role !== "uninvoiced_expense" && (r.status === "confirmed" || r.status === "submitted"),
   ).length;
 
   return (
@@ -127,11 +142,21 @@ export function SourcesPane() {
                 className="w-full text-left"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="flex min-w-0 items-center gap-2">
+                  <span className="flex min-w-0 items-center gap-1.5">
                     <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${meta.dot}`} />
                     <span className="truncate text-[12.5px] font-medium text-[#1d1d1f]">
                       {row.vendor}
                     </span>
+                    {(() => {
+                      const pill = rolePill(row);
+                      return pill ? (
+                        <span
+                          className={`shrink-0 rounded-full px-1.5 py-0.5 text-[9.5px] font-medium ${pill.cls}`}
+                        >
+                          {pill.label}
+                        </span>
+                      ) : null;
+                    })()}
                   </span>
                   <span className="apple-num shrink-0 text-[13px] font-semibold text-[#1d1d1f]">
                     ¥{row.amountYuan}

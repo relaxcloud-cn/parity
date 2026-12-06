@@ -148,6 +148,7 @@ export function applyInvoicePatch(
     projectName?: string;
     description?: string;
     vendor?: string;
+    role?: InvoiceRow["role"];
   },
 ): InvoiceRow {
   if (row.id !== patch.id) return row;
@@ -160,6 +161,7 @@ export function applyInvoicePatch(
     status: patch.status ?? row.status,
     description: patch.description ?? row.description,
     vendor: patch.vendor ?? row.vendor,
+    ...(patch.role !== undefined ? { role: patch.role } : {}),
     ...(nextProject ? { projectName: nextProject } : {}),
   };
 }

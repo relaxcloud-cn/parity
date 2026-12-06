@@ -9,6 +9,7 @@ pub mod ledger_tools;
 pub mod mail_tools;
 pub mod search_tools;
 pub mod skill_tools;
+pub mod substitute_tools;
 
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -30,6 +31,7 @@ use ledger_tools::{DedupCheckTool, LedgerQueryTool, MemorySaveTool};
 use mail_tools::{MailReadTool, MailSearchTool};
 use search_tools::WebSearchTool;
 use skill_tools::{LoadSkillTool, RunSkillScriptTool};
+use substitute_tools::SubstitutePairTool;
 
 /// 注册全套内置 Agent-Native 原子工具（按已启用的外部连接器按需挂载）
 pub fn register_builtin_tools(
@@ -46,6 +48,7 @@ pub fn register_builtin_tools(
         Arc::clone(&ledger),
         config.clone(),
     )));
+    registry.register(Arc::new(SubstitutePairTool::new(Arc::clone(&ledger))));
     registry.register(Arc::new(DedupCheckTool::new(Arc::clone(&ledger))));
     registry.register(Arc::new(FxConvertTool::new(Arc::clone(&ledger))));
     registry.register(Arc::new(MemorySaveTool::new(Arc::clone(&ledger))));

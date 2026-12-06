@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex};
 use async_trait::async_trait;
 use chrono::Utc;
 use invoice_core::db::Ledger;
-use invoice_core::model::{AppConfig, InvoiceStatus};
+use invoice_core::model::{AppConfig, InvoiceRole, InvoiceStatus};
 use invoice_core::verifier::verify_invoice;
 use invoice_export::excel::build_summary_xlsx_bytes;
 use invoice_export::html_sheets::render_printable_html;
@@ -174,7 +174,7 @@ impl AgentTool for RenderPrintPacketTool {
             .and_then(Value::as_str)
             .map_or_else(|| Utc::now().format("%Y-%m-%d").to_string(), String::from);
 
-        let invoices = {
+        let invoices: Vec<_> = {
             let guard = self.ledger.lock().map_err(|_| AgentError::ToolExecution {
                 tool: "render_print_packet".to_string(),
                 message: "ledger lock poisoned".to_string(),
@@ -187,7 +187,10 @@ impl AgentTool for RenderPrintPacketTool {
                 tool: "render_print_packet".to_string(),
                 message: e.to_string(),
             })?
-        };
+        }
+        .into_iter()
+        .filter(|inv| inv.role != InvoiceRole::UninvoicedExpense)
+        .collect();
 
         std::fs::create_dir_all(&out_dir).map_err(|e| AgentError::ToolExecution {
             tool: "render_print_packet".to_string(),

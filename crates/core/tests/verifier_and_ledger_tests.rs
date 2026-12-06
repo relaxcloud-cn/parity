@@ -54,6 +54,8 @@ fn sample_didi_invoice() -> Invoice {
             itinerary_pdf_path: Some("didi_itinerary.pdf".to_string()),
         }),
         entertainment_meta: None,
+        role: invoice_core::model::InvoiceRole::Normal,
+        substitute_meta: None,
         approval_instance_id: None,
         created_at: fixed_ts(),
     }

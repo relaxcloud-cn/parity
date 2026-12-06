@@ -28,7 +28,10 @@ export function StudioPane() {
 
   const current = invoices.find((i) => i.id === selectedInvoiceId) ?? invoices[0];
   const matched = invoices.filter(
-    (i) => i.category === sheetTab && (i.status === "confirmed" || i.status === "submitted"),
+    (i) =>
+      i.role !== "uninvoiced_expense" &&
+      i.category === sheetTab &&
+      (i.status === "confirmed" || i.status === "submitted"),
   );
   const xlsxFile = artifacts.find((a) => a.kind === "xlsx");
   const zipFile = artifacts.find((a) => a.kind === "zip");

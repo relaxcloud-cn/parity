@@ -3,6 +3,7 @@ import type {
   AgUiEvent,
   CardAction,
   InvoiceCategory,
+  InvoiceRole,
   InvoiceRow,
   InvoiceStatus,
   UploadedAttachment,
@@ -272,6 +273,7 @@ export interface InvoiceUpdatePatch {
   projectName?: string;
   description?: string;
   vendor?: string;
+  role?: InvoiceRole;
 }
 
 export interface PrintAttachmentPage {

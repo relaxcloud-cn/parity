@@ -88,6 +88,43 @@ pub struct EntertainmentMeta {
     pub sub_type: String,
 }
 
+/// 票据角色（严格隔离正常报销票与替票，防止混票）
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum InvoiceRole {
+    /// 本来就要报销的正常发票 / 海外收据（绝不被自动用于替票凑单）
+    #[default]
+    Normal,
+    /// 无发票的实付支出（待找替票冲抵，不直接计入贴票单/审批汇总金额）
+    UninvoicedExpense,
+    /// 专门用于顶替无票支出的替票
+    Substitute,
+}
+
+/// 替票报销金额口径（替票票面允许大于原实付金额）
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SubstituteAmountMode {
+    /// 默认按原实际支付金额填报
+    #[default]
+    ActualPaid,
+    /// 按替票票面金额填报
+    TicketFace,
+}
+
+/// 替票冲抵元数据（记录无票支出与替票的映射、原消费事由及票面/实付金额）
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct SubstituteMeta {
+    #[serde(default)]
+    pub target_expense_ids: Vec<String>,
+    pub original_purpose: Option<String>,
+    pub actual_paid_cents: Option<i64>,
+    pub ticket_face_cents: Option<i64>,
+    #[serde(default)]
+    pub amount_mode: SubstituteAmountMode,
+    pub payment_proof_path: Option<String>,
+}
+
 /// 核心发票领域对象
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Invoice {
@@ -95,6 +132,9 @@ pub struct Invoice {
     /// 所属报销批次 ID（对应 `workbench_sessions.thread_id`，按批次隔离导入票据）
     #[serde(default)]
     pub batch_id: Option<String>,
+    /// 票据角色：正常报销票 / 无票待替票支出 / 替票
+    #[serde(default)]
+    pub role: InvoiceRole,
     /// 来源标识（如 `feishu_mail:<message_id>` 或 `local_file:<sha256>`）
     pub source_ref: String,
     pub vendor_kind: InvoiceVendorKind,
@@ -125,6 +165,8 @@ pub struct Invoice {
     pub rail_meta: Option<RailTicketMeta>,
     pub taxi_meta: Option<TaxiItineraryMeta>,
     pub entertainment_meta: Option<EntertainmentMeta>,
+    #[serde(default)]
+    pub substitute_meta: Option<SubstituteMeta>,
     /// 提交后的审批单号（如飞书 `instance_code`）
     pub approval_instance_id: Option<String>,
     pub created_at: DateTime<Utc>,

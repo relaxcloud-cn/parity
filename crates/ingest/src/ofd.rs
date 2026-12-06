@@ -217,6 +217,8 @@ fn build_invoice_from_fields(
         rail_meta,
         taxi_meta: None,
         entertainment_meta: None,
+        role: invoice_core::model::InvoiceRole::Normal,
+        substitute_meta: None,
         approval_instance_id: None,
         created_at: now,
     };

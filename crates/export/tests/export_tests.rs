@@ -60,6 +60,8 @@ fn make_daily_taxi(day: u32, cents: i64) -> Invoice {
             itinerary_pdf_path: Some(format!("itinerary_{day}.pdf")),
         }),
         entertainment_meta: None,
+        role: invoice_core::model::InvoiceRole::Normal,
+        substitute_meta: None,
         approval_instance_id: None,
         created_at: fixed_ts(),
     }

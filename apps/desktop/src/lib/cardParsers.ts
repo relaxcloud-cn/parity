@@ -110,3 +110,46 @@ export function extractClassifyItems(card: AgUiCard): ClassifyCardItem[] {
   }
   return [parseClassifyItem(card.payload, 0)];
 }
+
+export interface SubstituteCandidateItem {
+  id: string;
+  vendor: string;
+  date: string;
+  invoiceNumber?: string;
+  faceYuan: string;
+  faceCents: number;
+}
+
+export function parseCentsField(raw: unknown, yuanFallback: string): number {
+  if (typeof raw === "number" && Number.isFinite(raw)) return Math.round(raw);
+  const n = Number.parseFloat(yuanFallback);
+  return Number.isFinite(n) ? Math.round(n * 100) : 0;
+}
+
+export function formatCentsYuan(cents: number): string {
+  return (cents / 100).toFixed(2);
+}
+
+function parseOneSubstituteCandidate(item: unknown): SubstituteCandidateItem | null {
+  if (!item || typeof item !== "object") return null;
+  const r = item as Record<string, unknown>;
+  const id = typeof r.id === "string" ? r.id : "";
+  if (!id) return null;
+  const faceYuan = typeof r.faceYuan === "string" ? r.faceYuan : "0.00";
+  const invoiceNumber = typeof r.invoiceNumber === "string" ? r.invoiceNumber : "";
+  return {
+    id,
+    vendor: typeof r.vendor === "string" ? r.vendor : "未命名替票",
+    date: typeof r.date === "string" ? r.date : "-",
+    ...(invoiceNumber ? { invoiceNumber } : {}),
+    faceYuan,
+    faceCents: parseCentsField(r.faceCents, faceYuan),
+  };
+}
+
+export function extractSubstituteCandidates(raw: unknown): SubstituteCandidateItem[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map(parseOneSubstituteCandidate)
+    .filter((item): item is SubstituteCandidateItem => item !== null);
+}

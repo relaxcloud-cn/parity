@@ -181,6 +181,8 @@ async fn approval_provider_dry_run_never_performs_network_request() {
         rail_meta: None,
         taxi_meta: None,
         entertainment_meta: None,
+        role: invoice_core::model::InvoiceRole::Normal,
+        substitute_meta: None,
         approval_instance_id: None,
         created_at: fixed_ts(),
     };
@@ -220,6 +222,8 @@ fn build_auto_form_json_maps_feishu_widgets_with_exact_cents_and_attachments() {
         rail_meta: None,
         taxi_meta: None,
         entertainment_meta: None,
+        role: invoice_core::model::InvoiceRole::Normal,
+        substitute_meta: None,
         approval_instance_id: None,
         created_at: fixed_ts(),
     };

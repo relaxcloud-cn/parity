@@ -64,6 +64,8 @@ fn sample_duplicate_invoice() -> Invoice {
         rail_meta: None,
         taxi_meta: None,
         entertainment_meta: None,
+        role: invoice_core::model::InvoiceRole::Normal,
+        substitute_meta: None,
         approval_instance_id: None,
         created_at: Utc::now(),
     }

@@ -8,7 +8,8 @@ use invoice_core::dedup::reconcile_invoices;
 use invoice_core::fingerprint::compute_business_fingerprint;
 use invoice_core::model::{
     AppConfig, DedupMatch, EntertainmentMeta, HistoricalApproval, Invoice, InvoiceCategory,
-    InvoiceStatus, InvoiceVendorKind, RailTicketMeta, TaxiItineraryMeta,
+    InvoiceRole, InvoiceStatus, InvoiceVendorKind, RailTicketMeta, SubstituteMeta,
+    TaxiItineraryMeta,
 };
 use invoice_core::verifier::verify_invoice;
 use invoice_ingest::fetcher::fetch_whitelisted_invoice;
@@ -97,6 +98,8 @@ impl LedgerUpsertTool {
 #[derive(Debug, Deserialize)]
 struct UpsertInvoiceArgs {
     id: Option<String>,
+    #[serde(default)]
+    role: Option<InvoiceRole>,
     source_ref: Option<String>,
     #[serde(default)]
     vendor_kind: Option<InvoiceVendorKind>,
@@ -141,6 +144,7 @@ fn build_invoice_from_args(args: Value) -> Result<Invoice, AgentError> {
             .and_then(|s| Uuid::parse_str(s).ok())
             .unwrap_or_else(Uuid::new_v4),
         batch_id: None,
+        role: input.role.unwrap_or_default(),
         source_ref: input
             .source_ref
             .unwrap_or_else(|| "agent_upsert".to_string()),
@@ -164,6 +168,10 @@ fn build_invoice_from_args(args: Value) -> Result<Invoice, AgentError> {
         rail_meta: input.rail_meta,
         taxi_meta: input.taxi_meta,
         entertainment_meta: input.entertainment_meta,
+        substitute_meta: (input.role == Some(InvoiceRole::Substitute)).then(|| SubstituteMeta {
+            ticket_face_cents: Some(input.amount_cents),
+            ..SubstituteMeta::default()
+        }),
         approval_instance_id: None,
         created_at: Utc::now(),
     };
@@ -176,14 +184,19 @@ impl AgentTool for LedgerUpsertTool {
     fn spec(&self) -> ToolSpec {
         ToolSpec {
             name: "ledger_upsert".to_string(),
-            description:
-                "写入或更新发票记录到本地 SQLite 账本，自动计算业务指纹并运行财务 Verifier 校验"
-                    .to_string(),
+            description: "写入或更新发票记录到本地 SQLite 账本，自动计算业务指纹并运行财务 Verifier 校验。\
+                重要：即使将票据标记为 skipped_duplicate（已排除重复），也必须填写或保留完整的 invoice_number、issue_date、service_date、file_path、rail_meta/taxi_meta 与具体消费摘要（车次/起终点/日期/行程明细），严禁把 description 写成“重复票据，用户确认跳过”这类空泛文案覆盖原内容。"
+                .to_string(),
             parameters_schema: json!({
                 "type": "object",
                 "required": ["amount_cents", "seller_name", "description"],
                 "properties": {
                     "id": { "type": "string" },
+                    "role": {
+                        "type": "string",
+                        "enum": ["normal", "uninvoiced_expense", "substitute"],
+                        "description": "票据角色：normal=正常报销发票/海外收据（默认）；uninvoiced_expense=无发票实付支出（待找替票）；substitute=专门用于冲抵无票支出的替票"
+                    },
                     "source_ref": { "type": "string" },
                     "vendor_kind": {
                         "type": "string",
@@ -273,7 +286,7 @@ impl AgentTool for LedgerUpsertTool {
             message: "ledger lock poisoned".to_string(),
         })?;
 
-        merge_existing_in_batch(&guard, &mut inv, has_explicit_id);
+        merge_existing_invoice(&guard, &mut inv, has_explicit_id);
 
         let duplicate_hit = if !allow_duplicate
             && !matches!(
@@ -313,6 +326,10 @@ impl AgentTool for LedgerUpsertTool {
             Some(
                 "该票据命中全局已报销防重底库！必须立即调用 show_card 发射 duplicate_alert 卡片交由用户确认，严禁直接报销或静默跳过。",
             )
+        } else if inv.role == InvoiceRole::UninvoicedExpense {
+            Some(
+                "已登记为无票待替票支出（不计入对外贴票单汇总）。请引导用户上传或指定替票（role=substitute），严禁擅自拿正常报销票冲抵；有了替票后调用 show_card 发射 substitute_match 卡片确认。",
+            )
         } else if inv.category == InvoiceCategory::NeedsReview
             || (inv.category == InvoiceCategory::Travel && inv.project_name.is_none())
         {
@@ -334,31 +351,80 @@ impl AgentTool for LedgerUpsertTool {
     }
 }
 
-fn merge_existing_in_batch(guard: &Ledger, inv: &mut Invoice, has_explicit_id: bool) {
-    if has_explicit_id {
-        return;
+fn is_generic_skip_desc(desc: &str) -> bool {
+    let trimmed = desc.trim();
+    if trimmed.is_empty() {
+        return true;
     }
-    let Some(ref bid) = inv.batch_id else {
+    let short = trimmed.chars().count() <= 24;
+    short
+        && (trimmed.contains("跳过")
+            || trimmed.contains("已排除")
+            || trimmed.contains("重复票据")
+            || trimmed.contains("重复报销"))
+}
+
+fn merge_existing_invoice(guard: &Ledger, inv: &mut Invoice, has_explicit_id: bool) {
+    let prev = if has_explicit_id {
+        guard.get_invoice(inv.id).ok().flatten()
+    } else {
+        inv.batch_id.as_deref().and_then(|bid| {
+            guard
+                .list_invoices_by_batch(bid, None)
+                .ok()?
+                .into_iter()
+                .find(|e| {
+                    (inv.invoice_number.is_some() && e.invoice_number == inv.invoice_number)
+                        || e.business_fingerprint == inv.business_fingerprint
+                })
+        })
+    };
+    let Some(prev) = prev else {
         return;
     };
-    let Ok(existing_list) = guard.list_invoices_by_batch(bid, None) else {
-        return;
-    };
-    if let Some(prev) = existing_list.into_iter().find(|e| {
-        (inv.invoice_number.is_some() && e.invoice_number == inv.invoice_number)
-            || e.business_fingerprint == inv.business_fingerprint
-    }) {
-        inv.id = prev.id;
-        if inv.file_path.trim().is_empty() {
-            inv.file_path = prev.file_path;
-        }
-        if inv.taxi_meta.is_none() {
-            inv.taxi_meta = prev.taxi_meta;
-        }
-        if inv.rail_meta.is_none() {
-            inv.rail_meta = prev.rail_meta;
-        }
+
+    inv.id = prev.id;
+    inv.batch_id = inv.batch_id.take().or(prev.batch_id);
+    if (inv.source_ref.trim().is_empty() || inv.source_ref == "agent_upsert")
+        && !prev.source_ref.trim().is_empty()
+    {
+        inv.source_ref = prev.source_ref;
     }
+    if inv.vendor_kind == InvoiceVendorKind::GenericVat {
+        inv.vendor_kind = prev.vendor_kind;
+    }
+    inv.invoice_number = inv.invoice_number.take().or(prev.invoice_number);
+    inv.invoice_code = inv.invoice_code.take().or(prev.invoice_code);
+    inv.issue_date = inv.issue_date.or(prev.issue_date);
+    inv.service_date = inv.service_date.or(prev.service_date);
+    inv.tax_cents = inv.tax_cents.or(prev.tax_cents);
+    inv.buyer_name = inv.buyer_name.take().or(prev.buyer_name);
+    inv.buyer_tax_id = inv.buyer_tax_id.take().or(prev.buyer_tax_id);
+    inv.item_name = inv.item_name.take().or(prev.item_name);
+    if inv.category == InvoiceCategory::NeedsReview {
+        inv.category = prev.category;
+    }
+    inv.project_name = inv.project_name.take().or(prev.project_name);
+    if inv.file_path.trim().is_empty() {
+        inv.file_path = prev.file_path;
+    }
+    inv.taxi_meta = inv.taxi_meta.take().or(prev.taxi_meta);
+    inv.rail_meta = inv.rail_meta.take().or(prev.rail_meta);
+    inv.entertainment_meta = inv.entertainment_meta.take().or(prev.entertainment_meta);
+    inv.substitute_meta = inv.substitute_meta.take().or(prev.substitute_meta);
+    inv.approval_instance_id = inv
+        .approval_instance_id
+        .take()
+        .or(prev.approval_instance_id);
+    if !prev.description.trim().is_empty()
+        && !is_generic_skip_desc(&prev.description)
+        && (inv.description.trim().is_empty()
+            || (inv.status == InvoiceStatus::SkippedDuplicate
+                && is_generic_skip_desc(&inv.description)))
+    {
+        inv.description = prev.description;
+    }
+    inv.business_fingerprint = compute_business_fingerprint(inv);
 }
 
 fn find_historical_duplicate(guard: &Ledger, inv: &Invoice) -> Option<DedupMatch> {

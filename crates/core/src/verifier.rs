@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::fingerprint::format_yuan_cents;
-use crate::model::{CompanyConfig, Invoice, InvoiceCategory, InvoiceVendorKind};
+use crate::model::{CompanyConfig, Invoice, InvoiceCategory, InvoiceRole, InvoiceVendorKind};
 
 /// 确定性财务校验器发现的问题类别（Proposer + Verifier 模式中的 Verifier）
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -118,6 +118,10 @@ pub fn verify_invoice(
             ),
             blocking: true,
         });
+    }
+
+    if invoice.role == InvoiceRole::UninvoicedExpense {
+        return issues;
     }
 
     if invoice.vendor_kind != InvoiceVendorKind::ForeignReceipt {

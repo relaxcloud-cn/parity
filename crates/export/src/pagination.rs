@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use chrono::NaiveDate;
-use invoice_core::model::{Invoice, InvoiceCategory, InvoiceVendorKind};
+use invoice_core::model::{Invoice, InvoiceCategory, InvoiceRole, InvoiceVendorKind};
 use serde::{Deserialize, Serialize};
 
 /// 严格对应《报销贴票单据模板.xls》的硬性排版容量
@@ -207,12 +207,17 @@ fn build_entertainment_forms(invoices: &[Invoice]) -> Vec<EntertainmentForm> {
         .collect()
 }
 
-/// 按《报销贴票单据模板》规则生成三张表的分页与汇总计划
+/// 按《报销贴票单据模板》规则生成三张表的分页与汇总计划（自动排除无票待冲抵记录，防金额重复）
 pub fn build_reimbursement_plan(invoices: &[Invoice]) -> ReimbursementPlan {
-    let daily_pages = build_daily_pages(invoices);
-    let travel_rows = build_travel_rows(invoices);
-    let entertainment_forms = build_entertainment_forms(invoices);
-    let grand_total_cents = invoices.iter().map(|i| i.amount_cents).sum();
+    let reimbursable: Vec<Invoice> = invoices
+        .iter()
+        .filter(|i| i.role != InvoiceRole::UninvoicedExpense)
+        .cloned()
+        .collect();
+    let daily_pages = build_daily_pages(&reimbursable);
+    let travel_rows = build_travel_rows(&reimbursable);
+    let entertainment_forms = build_entertainment_forms(&reimbursable);
+    let grand_total_cents = reimbursable.iter().map(|i| i.amount_cents).sum();
 
     ReimbursementPlan {
         daily_pages,

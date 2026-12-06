@@ -6,7 +6,10 @@ use invoice_agent::agui::{AgUiCard, AgUiEvent, CardType, EventSink};
 use invoice_agent::runtime::AgentSession;
 use invoice_agent::tools::config_tools::is_placeholder_config;
 use invoice_core::db::{Ledger, WorkbenchSessionRecord};
-use invoice_core::model::{AppConfig, Invoice, InvoiceCategory, InvoiceStatus, MemoryEntry};
+use invoice_core::model::{
+    AppConfig, Invoice, InvoiceCategory, InvoiceRole, InvoiceStatus, MemoryEntry,
+    SubstituteAmountMode,
+};
 use serde::Serialize;
 use serde_json::{Value, json};
 use tokio::sync::mpsc;
@@ -31,6 +34,14 @@ pub struct InvoiceRowDto {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub invoice_number: Option<String>,
     pub has_itinerary: bool,
+    pub role: InvoiceRole,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ticket_face_yuan: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub actual_paid_yuan: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub substitute_amount_mode: Option<SubstituteAmountMode>,
+    pub substitute_linked: bool,
 }
 
 pub fn format_cents_yuan(cents: i64) -> String {
@@ -46,23 +57,35 @@ pub fn snapshot_invoices(ledger: &Arc<Mutex<Ledger>>) -> Vec<InvoiceRowDto> {
         .and_then(|g| g.list_invoices(None).ok())
         .map(|list| {
             list.iter()
-                .map(|inv: &Invoice| InvoiceRowDto {
-                    id: inv.id.to_string(),
-                    service_date: inv
-                        .effective_date()
-                        .map_or_else(|| "-".to_string(), |d| d.to_string()),
-                    vendor: inv.seller_name.clone(),
-                    description: inv.description.clone(),
-                    amount_yuan: format_cents_yuan(inv.amount_cents),
-                    category: inv.category,
-                    project_name: inv.project_name.clone(),
-                    status: inv.status,
-                    invoice_number: inv.invoice_number.clone(),
-                    has_itinerary: inv
-                        .taxi_meta
-                        .as_ref()
-                        .and_then(|m| m.itinerary_pdf_path.as_ref())
-                        .is_some(),
+                .map(|inv: &Invoice| {
+                    let sub = inv.substitute_meta.as_ref();
+                    InvoiceRowDto {
+                        id: inv.id.to_string(),
+                        service_date: inv
+                            .effective_date()
+                            .map_or_else(|| "-".to_string(), |d| d.to_string()),
+                        vendor: inv.seller_name.clone(),
+                        description: inv.description.clone(),
+                        amount_yuan: format_cents_yuan(inv.amount_cents),
+                        category: inv.category,
+                        project_name: inv.project_name.clone(),
+                        status: inv.status,
+                        invoice_number: inv.invoice_number.clone(),
+                        has_itinerary: inv
+                            .taxi_meta
+                            .as_ref()
+                            .and_then(|m| m.itinerary_pdf_path.as_ref())
+                            .is_some(),
+                        role: inv.role,
+                        ticket_face_yuan: sub
+                            .and_then(|m| m.ticket_face_cents)
+                            .map(format_cents_yuan),
+                        actual_paid_yuan: sub
+                            .and_then(|m| m.actual_paid_cents)
+                            .map(format_cents_yuan),
+                        substitute_amount_mode: sub.map(|m| m.amount_mode),
+                        substitute_linked: sub.is_some_and(|m| !m.target_expense_ids.is_empty()),
+                    }
                 })
                 .collect()
         })

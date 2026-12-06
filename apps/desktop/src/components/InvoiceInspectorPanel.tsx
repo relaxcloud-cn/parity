@@ -1,7 +1,13 @@
 import { Check, Eye, FileSpreadsheet, Save, Sparkles } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useWorkbenchStore } from "../lib/useWorkbenchStore";
-import type { InvoiceCategory, InvoiceRow, InvoiceStatus } from "../types/agui";
+import type { InvoiceCategory, InvoiceRole, InvoiceRow, InvoiceStatus } from "../types/agui";
+
+const ROLE_OPTIONS: { key: InvoiceRole; label: string }[] = [
+  { key: "normal", label: "正常报销票" },
+  { key: "substitute", label: "替票" },
+  { key: "uninvoiced_expense", label: "无票支出" },
+];
 
 const CATEGORY_OPTIONS: { key: InvoiceCategory; label: string }[] = [
   { key: "daily", label: "日常费用" },
@@ -78,6 +84,11 @@ export function InvoiceInspectorPanel({ current }: { current: InvoiceRow | undef
     if (ok) flashSaved();
   };
 
+  const handleRole = async (role: InvoiceRole) => {
+    const ok = await updateInvoice({ id: current.id, role });
+    if (ok) flashSaved();
+  };
+
   const handleAskAgent = () => {
     if (running) return;
     void startPrompt(
@@ -96,6 +107,12 @@ export function InvoiceInspectorPanel({ current }: { current: InvoiceRow | undef
             <div className="apple-num mt-1 text-[22px] font-semibold tracking-[-0.02em] text-[#1d1d1f]">
               ¥{current.amountYuan}
             </div>
+            {current.role === "substitute" && current.ticketFaceYuan && (
+              <div className="mt-0.5 text-[11px] text-[#5856d6]">
+                替票票面 ¥{current.ticketFaceYuan}
+                {current.actualPaidYuan ? ` · 原实付 ¥${current.actualPaidYuan}` : ""}
+              </div>
+            )}
           </div>
           {savedFlash && (
             <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#34c759]/12 px-2 py-0.5 text-[11px] font-medium text-[#1d7a36]">
@@ -124,6 +141,29 @@ export function InvoiceInspectorPanel({ current }: { current: InvoiceRow | undef
       </div>
 
       <div className="space-y-3 rounded-[16px] border border-black/[0.06] bg-white p-3.5">
+        <div>
+          <div className="mb-1.5 text-[11px] font-medium text-[#6e6e73]">票据角色（防混票）</div>
+          <div className="grid grid-cols-3 gap-1.5">
+            {ROLE_OPTIONS.map((opt) => {
+              const active = (current.role ?? "normal") === opt.key;
+              return (
+                <button
+                  key={opt.key}
+                  type="button"
+                  onClick={() => void handleRole(opt.key)}
+                  className={`apple-ease rounded-[10px] border px-2 py-1.5 text-[11px] font-medium ${
+                    active
+                      ? "border-[#5856d6]/40 bg-[#5856d6]/10 text-[#4240b3]"
+                      : "border-black/[0.07] bg-[#f5f5f7]/60 text-[#424245] hover:bg-[#f5f5f7]"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
         <div>
           <div className="mb-1.5 text-[11px] font-medium text-[#6e6e73]">报销分类</div>
           <div className="grid grid-cols-2 gap-1.5">

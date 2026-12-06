@@ -18,6 +18,7 @@ pub enum CardType {
     PrintPacket,
     ApprovalConfirm,
     HabitChangeProposal,
+    SubstituteMatch,
 }
 
 /// 发射给前端渲染的交互卡片

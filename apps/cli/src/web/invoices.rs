@@ -3,7 +3,9 @@ use axum::extract::{Path as AxumPath, State};
 use axum::http::StatusCode;
 use chrono::Utc;
 use invoice_core::db::LedgerEvent;
-use invoice_core::model::{HistoricalApproval, InvoiceCategory, InvoiceStatus, MemoryEntry};
+use invoice_core::model::{
+    HistoricalApproval, InvoiceCategory, InvoiceRole, InvoiceStatus, MemoryEntry, SubstituteMeta,
+};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -26,9 +28,20 @@ pub struct UpdateInvoiceRequest {
     pub description: Option<String>,
     #[serde(default)]
     pub vendor: Option<String>,
+    #[serde(default)]
+    pub role: Option<InvoiceRole>,
 }
 
 fn apply_invoice_request_fields(inv: &mut invoice_core::model::Invoice, req: UpdateInvoiceRequest) {
+    if let Some(role) = req.role {
+        inv.role = role;
+        if role == InvoiceRole::Substitute && inv.substitute_meta.is_none() {
+            inv.substitute_meta = Some(SubstituteMeta {
+                ticket_face_cents: Some(inv.amount_cents),
+                ..SubstituteMeta::default()
+            });
+        }
+    }
     if let Some(cat) = req.category {
         inv.category = cat;
     }

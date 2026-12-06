@@ -5,11 +5,15 @@ export function PendingAttachmentsBar({
   attachments,
   visionUnsupported,
   llmModel,
+  markAsSubstitute,
+  onToggleSubstitute,
   onRemove,
 }: {
   attachments: UploadedAttachment[];
   visionUnsupported: boolean;
   llmModel: string;
+  markAsSubstitute: boolean;
+  onToggleSubstitute: (v: boolean) => void;
   onRemove: (path: string) => void;
 }) {
   if (attachments.length === 0) return null;
@@ -46,6 +50,15 @@ export function PendingAttachmentsBar({
           </div>
         ))}
       </div>
+      <label className="inline-flex cursor-pointer items-center gap-1.5 pt-0.5 text-[11px] text-[#6e6e73] hover:text-[#1d1d1f]">
+        <input
+          type="checkbox"
+          checked={markAsSubstitute}
+          onChange={(e) => onToggleSubstitute(e.target.checked)}
+          className="h-3.5 w-3.5 accent-[#5856d6]"
+        />
+        <span>作为替票导入（仅用于冲抵无票支出，不混入正常报销票）</span>
+      </label>
     </div>
   );
 }
