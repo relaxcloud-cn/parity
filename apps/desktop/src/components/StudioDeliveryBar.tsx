@@ -1,4 +1,8 @@
-import { Check, Loader2, Send, Settings } from "lucide-react";
+import { Button } from "@astryxdesign/core/Button";
+import { Divider } from "@astryxdesign/core/Divider";
+import { HStack, VStack } from "@astryxdesign/core/Stack";
+import { Text } from "@astryxdesign/core/Text";
+import { Check, Send, Settings } from "lucide-react";
 import { useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { useWorkbenchStore } from "../lib/useWorkbenchStore";
@@ -29,21 +33,23 @@ export function StudioDeliveryBar({
   if (ready.length === 0) {
     if (invoices.length === 0) return null;
     return (
-      <div className="no-print flex items-center justify-between border-t border-black/[0.06] bg-[#fbfbfd] px-3.5 py-2.5 text-[11.5px] text-[#6e6e73]">
-        <span>
-          {pendingCount > 0
-            ? `还有 ${pendingCount} 笔待核验，确认可报销后可发起审批`
-            : `本批次 ${submittedCount} 笔票据已全部报销`}
-        </span>
-        <button
-          type="button"
-          disabled
-          className="inline-flex items-center gap-1 rounded-full bg-black/[0.06] px-2.5 py-1 text-[11px] font-medium text-[#86868b]"
-        >
-          <Send className="h-3 w-3" />
-          提交审批
-        </button>
-      </div>
+      <>
+        <Divider />
+        <HStack hAlign="between" vAlign="center" paddingInline={4} paddingBlock={2.5} gap={2}>
+          <Text type="supporting" color="secondary">
+            {pendingCount > 0
+              ? `还有 ${pendingCount} 笔待核验，确认可报销后可发起审批`
+              : `本批次 ${submittedCount} 笔票据已全部报销`}
+          </Text>
+          <Button
+            size="sm"
+            variant="secondary"
+            isDisabled
+            icon={<Send size={13} />}
+            label="提交审批"
+          />
+        </HStack>
+      </>
     );
   }
 
@@ -63,60 +69,60 @@ export function StudioDeliveryBar({
   };
 
   return (
-    <div className="no-print border-t border-black/[0.06] bg-white px-3.5 py-2.5">
-      <div className="flex items-center justify-between text-[11.5px]">
-        <span className="text-[#6e6e73]">本批次待报销 · {ready.length} 笔</span>
-        <span className="apple-num font-semibold text-[#1d1d1f]">¥{fmtCents(totalCents)}</span>
-      </div>
-
-      <div className="mt-2 flex items-center gap-2">
-        {hasFeishuApproval ? (
-          <>
-            <button
-              type="button"
-              onClick={onOpenApprovalPreview}
-              className="apple-ease inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-[#0071e3] py-1.5 text-[12px] font-medium text-white shadow-[0_1px_2px_rgba(0,113,227,0.28)] hover:bg-[#0077ed] active:scale-[0.98]"
-            >
-              <Send className="h-3.5 w-3.5" />
-              预览并提交飞书审批
-            </button>
-            <button
-              type="button"
-              disabled={marking}
-              onClick={() => void handleMarkSubmitted()}
-              title="若已在外部系统提单，直接标记本批次已报销并写入全局防重台账"
-              className="apple-ease inline-flex items-center justify-center gap-1 rounded-full border border-black/[0.09] bg-[#f5f5f7] px-3 py-1.5 text-[11.5px] font-medium text-[#424245] hover:bg-black/[0.07] disabled:opacity-45"
-            >
-              <Check className="h-3 w-3 text-[#1d7a36]" />
-              标记已报
-            </button>
-          </>
-        ) : (
-          <>
-            <button
-              type="button"
-              disabled={marking}
-              onClick={() => void handleMarkSubmitted()}
-              className="apple-ease inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-[#1d7a36] py-1.5 text-[12px] font-medium text-white hover:bg-[#196b2f] active:scale-[0.98] disabled:opacity-45"
-            >
-              {marking ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <Check className="h-3.5 w-3.5" />
-              )}
-              标记本批次已报销
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveNav("settings")}
-              className="apple-ease inline-flex items-center justify-center gap-1 rounded-full border border-black/[0.09] bg-white px-3 py-1.5 text-[11.5px] font-medium text-[#0071e3] hover:bg-[#f5f9ff]"
-            >
-              <Settings className="h-3 w-3" />
-              配置飞书审批
-            </button>
-          </>
-        )}
-      </div>
-    </div>
+    <>
+      <Divider />
+      <VStack gap={2} paddingInline={4} paddingBlock={3}>
+        <HStack hAlign="between" vAlign="center">
+          <Text type="supporting" color="secondary">
+            本批次待报销 · {ready.length} 笔
+          </Text>
+          <Text type="label" weight="semibold" hasTabularNumbers>
+            ¥{fmtCents(totalCents)}
+          </Text>
+        </HStack>
+        <HStack gap={2}>
+          {hasFeishuApproval ? (
+            <>
+              <Button
+                variant="primary"
+                size="sm"
+                width="100%"
+                icon={<Send size={14} />}
+                label="预览并提交飞书审批"
+                onClick={onOpenApprovalPreview}
+              />
+              <Button
+                variant="secondary"
+                size="sm"
+                isLoading={marking}
+                icon={<Check size={14} />}
+                label="标记已报"
+                tooltip="若已在外部系统提单，直接标记本批次已报销并写入全局防重台账"
+                onClick={() => void handleMarkSubmitted()}
+              />
+            </>
+          ) : (
+            <>
+              <Button
+                variant="primary"
+                size="sm"
+                width="100%"
+                isLoading={marking}
+                icon={<Check size={14} />}
+                label="标记本批次已报销"
+                onClick={() => void handleMarkSubmitted()}
+              />
+              <Button
+                variant="secondary"
+                size="sm"
+                icon={<Settings size={14} />}
+                label="配置飞书审批"
+                onClick={() => setActiveNav("settings")}
+              />
+            </>
+          )}
+        </HStack>
+      </VStack>
+    </>
   );
 }

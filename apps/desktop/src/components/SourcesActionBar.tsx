@@ -1,4 +1,6 @@
-import { FolderInput, Loader2, RefreshCw } from "lucide-react";
+import { Button } from "@astryxdesign/core/Button";
+import { HStack } from "@astryxdesign/core/Stack";
+import { FolderInput, RefreshCw } from "lucide-react";
 import { useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { UPLOAD_ACCEPT, uploadLocalFiles } from "../lib/uploadApi";
@@ -30,40 +32,36 @@ export function SourcesActionBar() {
   };
 
   return (
-    <div className="flex items-center gap-1.5 border-b border-black/[0.05] px-3.5 py-2">
+    <HStack gap={2} paddingInline={3} paddingBlock={2} vAlign="center">
       <input
         ref={fileInputRef}
         type="file"
         multiple
         accept={UPLOAD_ACCEPT}
         onChange={(e) => void handleFilesSelected(e.target.files)}
-        className="hidden"
+        style={{ display: "none" }}
       />
-      <button
-        type="button"
-        disabled={uploading || running}
+      <Button
+        variant="primary"
+        size="sm"
+        width="100%"
+        isLoading={uploading}
+        isDisabled={running}
+        icon={<FolderInput size={14} />}
+        label={uploading ? "上传中…" : "导入本地票据"}
         onClick={() => fileInputRef.current?.click()}
-        className="apple-ease inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-[#0071e3] py-1.5 text-[11.5px] font-medium text-white shadow-[0_1px_2px_rgba(0,113,227,0.28)] hover:bg-[#0077ed] active:scale-[0.98] disabled:opacity-45"
-      >
-        {uploading ? (
-          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-        ) : (
-          <FolderInput className="h-3.5 w-3.5" />
-        )}
-        {uploading ? "上传中…" : "导入本地票据"}
-      </button>
-
+      />
       {desktopStatus?.hasFeishuMail && (
-        <button
-          type="button"
-          disabled={running}
+        <Button
+          variant="secondary"
+          size="sm"
+          width="100%"
+          isDisabled={running}
+          icon={<RefreshCw size={14} />}
+          label="同步邮箱"
           onClick={() => void startPrompt("同步近 30 日企业邮箱中的发票并执行重复报销核验与归类")}
-          className="apple-ease inline-flex flex-1 items-center justify-center gap-1.5 rounded-full border border-black/[0.08] bg-white py-1.5 text-[11.5px] font-medium text-[#1d1d1f] hover:bg-[#f5f5f7] active:scale-[0.98] disabled:opacity-45"
-        >
-          <RefreshCw className="h-3.5 w-3.5 text-[#6e6e73]" />
-          同步邮箱
-        </button>
+        />
       )}
-    </div>
+    </HStack>
   );
 }

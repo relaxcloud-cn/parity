@@ -1,3 +1,9 @@
+import { Button } from "@astryxdesign/core/Button";
+import { Card } from "@astryxdesign/core/Card";
+import { Divider } from "@astryxdesign/core/Divider";
+import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
+import { HStack, VStack } from "@astryxdesign/core/Stack";
+import { Text } from "@astryxdesign/core/Text";
 import { Download, Eye, FileText, Printer } from "lucide-react";
 import { useState } from "react";
 import { useShallow } from "zustand/react/shallow";
@@ -8,12 +14,6 @@ import { StudioDeliveryBar } from "./StudioDeliveryBar";
 import { EditableReimbursementSheet } from "./sheets/EditableReimbursementSheet";
 import { OriginalAttachmentsPrintSection } from "./sheets/OriginalAttachmentsPrintSection";
 import { PrintPreviewModal } from "./sheets/PrintPreviewModal";
-
-const MINI_TABS: { key: SheetTab; label: string }[] = [
-  { key: "daily", label: "日常" },
-  { key: "travel", label: "差旅" },
-  { key: "entertainment", label: "招待" },
-];
 
 export function StudioPane() {
   const {
@@ -52,125 +52,131 @@ export function StudioPane() {
 
   return (
     <>
-      <aside
-        style={{ contain: "layout style paint" }}
-        className={`apple-surface flex h-full flex-col overflow-hidden rounded-[20px] ${
-          previewMode === "sheet" && !printModalOpen ? "print-reset" : "no-print"
-        }`}
-      >
-        <div className="no-print flex items-center justify-between border-b border-black/[0.05] px-3.5 py-2.5">
-          <div className="grid w-full grid-cols-2 rounded-[11px] bg-black/[0.05] p-0.5">
-            <button
-              type="button"
-              onClick={() => setPreviewMode("invoice")}
-              className={`apple-ease inline-flex items-center justify-center gap-1.5 rounded-[9px] py-1.5 text-[11.5px] font-medium ${
-                previewMode === "invoice"
-                  ? "bg-white text-[#1d1d1f] shadow-[0_1px_2px_rgba(0,0,0,0.08)]"
-                  : "text-[#6e6e73] hover:text-[#1d1d1f]"
-              }`}
+      <Card padding={0} height="100%" elevation="low">
+        <VStack
+          height="100%"
+          style={{ contain: "layout style paint" }}
+          className={previewMode === "sheet" && !printModalOpen ? "print-reset" : "no-print"}
+        >
+          <VStack paddingInline={3} paddingBlock={2.5} className="no-print">
+            <SegmentedControl
+              label="工作区视图"
+              size="sm"
+              layout="fill"
+              value={previewMode}
+              onChange={(val) => setPreviewMode(val as "invoice" | "sheet")}
             >
-              <FileText className="h-3.5 w-3.5" />
-              票据操作
-            </button>
-            <button
-              type="button"
-              onClick={() => setPreviewMode("sheet")}
-              className={`apple-ease inline-flex items-center justify-center gap-1.5 rounded-[9px] py-1.5 text-[11.5px] font-medium ${
-                previewMode === "sheet"
-                  ? "bg-white text-[#1d1d1f] shadow-[0_1px_2px_rgba(0,0,0,0.08)]"
-                  : "text-[#6e6e73] hover:text-[#1d1d1f]"
-              }`}
-            >
-              <Printer className="h-3.5 w-3.5" />
-              贴票单与打印
-            </button>
-          </div>
-        </div>
+              <SegmentedControlItem
+                value="invoice"
+                label="票据操作"
+                icon={<FileText size={14} />}
+              />
+              <SegmentedControlItem
+                value="sheet"
+                label="贴票单与打印"
+                icon={<Printer size={14} />}
+              />
+            </SegmentedControl>
+          </VStack>
 
-        {previewMode === "invoice" ? (
-          <div className="no-print flex-1 overflow-y-auto p-3.5">
-            <InvoiceInspectorPanel />
-          </div>
-        ) : (
-          <div className="print-reset flex flex-1 flex-col overflow-hidden">
-            <div className="no-print flex flex-wrap items-center justify-between gap-1.5 border-b border-black/[0.05] bg-[#f8fafc] px-3 py-2">
-              <div className="flex rounded-full bg-black/[0.05] p-0.5 text-[11px]">
-                {MINI_TABS.map((t) => (
-                  <button
-                    key={t.key}
-                    type="button"
-                    onClick={() => setSheetTab(t.key)}
-                    className={`apple-ease rounded-full px-2.5 py-0.5 font-medium ${
-                      sheetTab === t.key
-                        ? "bg-white text-[#1d1d1f] shadow-[0_1px_2px_rgba(0,0,0,0.08)]"
-                        : "text-[#6e6e73]"
-                    }`}
-                  >
-                    {t.label}
-                  </button>
-                ))}
-              </div>
-              <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() => setPrintModalOpen(true)}
-                  className="apple-ease inline-flex items-center gap-1 rounded-full border border-black/[0.08] bg-white px-2.5 py-1 text-[11px] font-medium text-[#1d1d1f] hover:bg-[#f1f4f8]"
+          <Divider />
+
+          {previewMode === "invoice" ? (
+            <VStack padding={4} isScrollable style={{ flex: 1 }} className="no-print">
+              <InvoiceInspectorPanel />
+            </VStack>
+          ) : (
+            <VStack style={{ flex: 1, minHeight: 0 }} className="print-reset">
+              <HStack
+                hAlign="between"
+                vAlign="center"
+                gap={2}
+                wrap="wrap"
+                paddingInline={3}
+                paddingBlock={2}
+                className="no-print"
+              >
+                <SegmentedControl
+                  label="贴票单分类"
+                  size="sm"
+                  value={sheetTab}
+                  onChange={(val) => setSheetTab(val as SheetTab)}
                 >
-                  <Eye className="h-3 w-3 text-[#6e6e73]" />
-                  打印预览
-                </button>
-                <button
-                  type="button"
-                  onClick={() => window.print()}
-                  className="apple-ease inline-flex items-center gap-1 rounded-full bg-[#3b5bdb] px-2.5 py-1 text-[11px] font-medium text-white hover:bg-[#364fc7] active:scale-[0.97]"
-                >
-                  <Printer className="h-3 w-3" />
-                  打印成册
-                </button>
-              </div>
-            </div>
+                  <SegmentedControlItem value="daily" label="日常" />
+                  <SegmentedControlItem value="travel" label="差旅" />
+                  <SegmentedControlItem value="entertainment" label="招待" />
+                </SegmentedControl>
+                <HStack gap={1.5}>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    icon={<Eye size={13} />}
+                    label="打印预览"
+                    onClick={() => setPrintModalOpen(true)}
+                  />
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    icon={<Printer size={13} />}
+                    label="打印成册"
+                    onClick={() => window.print()}
+                  />
+                </HStack>
+              </HStack>
 
-            <div className="print-reset flex-1 overflow-auto bg-[#f8fafc] p-3">
-              <div className="print-reset min-w-[540px] rounded-xl border border-black/[0.06] bg-white shadow-xs">
-                <EditableReimbursementSheet tab={sheetTab} invoices={matched} config={config} />
-              </div>
-              <div className="print-reset min-w-[540px]">
-                <OriginalAttachmentsPrintSection invoices={matched} layout="2up" compact />
-              </div>
-            </div>
+              <Divider />
 
-            {(xlsxFile || zipFile) && (
-              <div className="no-print flex items-center justify-between gap-2 border-t border-black/[0.05] bg-[#f8fafc] px-3.5 py-1.5 text-[11px] text-[#86868b]">
-                <span>本批次归档导出</span>
-                <div className="flex items-center gap-1">
-                  {xlsxFile && (
-                    <a
-                      href={xlsxFile.url}
-                      download={xlsxFile.name}
-                      className="apple-ease inline-flex items-center gap-1 rounded-md px-2 py-1 text-[#6e6e73] hover:bg-black/[0.04] hover:text-[#1d1d1f]"
-                    >
-                      <Download className="h-3 w-3 text-[#86868b]" />
-                      明细表
-                    </a>
-                  )}
-                  {zipFile && (
-                    <a
-                      href={zipFile.url}
-                      download={zipFile.name}
-                      className="apple-ease inline-flex items-center gap-1 rounded-md px-2 py-1 text-[#6e6e73] hover:bg-black/[0.04] hover:text-[#1d1d1f]"
-                    >
-                      <Download className="h-3 w-3 text-[#86868b]" />
-                      归档包
-                    </a>
-                  )}
+              <VStack padding={3} gap={3} isScrollable style={{ flex: 1 }} className="print-reset">
+                <Card padding={0} style={{ minWidth: 540 }} className="print-reset">
+                  <EditableReimbursementSheet tab={sheetTab} invoices={matched} config={config} />
+                </Card>
+                <div style={{ minWidth: 540 }} className="print-reset">
+                  <OriginalAttachmentsPrintSection invoices={matched} layout="2up" compact />
                 </div>
-              </div>
-            )}
-          </div>
-        )}
+              </VStack>
 
-        <StudioDeliveryBar onOpenApprovalPreview={() => setApprovalModalOpen(true)} />
-      </aside>
+              {(xlsxFile || zipFile) && (
+                <>
+                  <Divider />
+                  <HStack
+                    hAlign="between"
+                    vAlign="center"
+                    paddingInline={3.5}
+                    paddingBlock={1.5}
+                    className="no-print"
+                  >
+                    <Text type="supporting" color="secondary">
+                      本批次归档导出
+                    </Text>
+                    <HStack gap={1}>
+                      {xlsxFile && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          icon={<Download size={13} />}
+                          label="明细表"
+                          href={xlsxFile.url}
+                        />
+                      )}
+                      {zipFile && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          icon={<Download size={13} />}
+                          label="归档包"
+                          href={zipFile.url}
+                        />
+                      )}
+                    </HStack>
+                  </HStack>
+                </>
+              )}
+            </VStack>
+          )}
+
+          <StudioDeliveryBar onOpenApprovalPreview={() => setApprovalModalOpen(true)} />
+        </VStack>
+      </Card>
 
       <PrintPreviewModal />
       <ApprovalPreviewModal open={approvalModalOpen} onClose={() => setApprovalModalOpen(false)} />
