@@ -14,8 +14,8 @@ use invoice_core::model::{HistoricalApproval, Invoice, InvoiceCategory, InvoiceS
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::web_server::ServerState;
-use crate::web_session::{
+use crate::web::server::ServerState;
+use crate::web::session::{
     InvoiceRowDto, default_batch_title, format_cents_yuan, persist_session, snapshot_memories,
 };
 

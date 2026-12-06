@@ -292,6 +292,15 @@ pub trait InvoiceSource: Send + Sync {
     async fn read_message(&self, message_id: &str) -> anyhow::Result<MailDetail>;
 }
 
+/// 外部审批模板结构定义（供 Agent 组装符合公司自定义表单控件的审批单）
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ApprovalFormSchema {
+    pub approval_code: String,
+    pub approval_name: String,
+    pub form_json: String,
+}
+
 /// 审批系统连接器 Trait（飞书审批只是其中一个实现）
 #[async_trait::async_trait]
 pub trait ApprovalProvider: Send + Sync {
@@ -302,4 +311,22 @@ pub trait ApprovalProvider: Send + Sync {
         invoice: &Invoice,
         dry_run: bool,
     ) -> anyhow::Result<String>;
+
+    /// 读取外部审批模板字段定义（默认返回 `None`）
+    async fn fetch_approval_schema(&self) -> anyhow::Result<Option<ApprovalFormSchema>> {
+        Ok(None)
+    }
+
+    /// 批量合并提交多笔发票到同一张审批单（默认降级为首笔提交）
+    async fn submit_batch_approval(
+        &self,
+        invoices: &[Invoice],
+        _form_override_json: Option<&str>,
+        dry_run: bool,
+    ) -> anyhow::Result<String> {
+        let Some(first) = invoices.first() else {
+            anyhow::bail!("no invoices provided for batch approval");
+        };
+        self.submit_invoice_approval(first, dry_run).await
+    }
 }

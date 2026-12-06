@@ -3,7 +3,7 @@ use std::sync::{Arc, Mutex};
 use async_trait::async_trait;
 use chrono::Utc;
 use invoice_core::db::Ledger;
-use invoice_core::model::{ApprovalProvider, InvoiceStatus};
+use invoice_core::model::{ApprovalProvider, HistoricalApproval, InvoiceStatus};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
@@ -246,13 +246,19 @@ impl AgentTool for ApprovalSubmitTool {
     fn spec(&self) -> ToolSpec {
         ToolSpec {
             name: "approval_submit".to_string(),
-            description: "向外部审批系统提交已确认发票（必须持一次性 approval_card_token）"
+            description: "向外部飞书审批系统批量提交已确认发票（自动上传发票附件，必须持一次性 approval_card_token）"
                 .to_string(),
             parameters_schema: json!({
                 "type": "object",
-                "required": ["invoice_id", "approval_card_token"],
+                "required": ["approval_card_token"],
                 "properties": {
-                    "invoice_id": { "type": "string" },
+                    "invoice_ids": {
+                        "type": "array",
+                        "items": { "type": "string" },
+                        "description": "待合并提交的发票 UUID 列表（推荐批量合单提交）"
+                    },
+                    "invoice_id": { "type": "string", "description": "单笔提交时的发票 UUID（兼容旧调用）" },
+                    "form_json": { "type": "string", "description": "可选：按 approval_template_inspect 控件结构映射好的飞书 form JSON 字符串；留空则由后端自动映射并上传附件" },
                     "approval_card_token": { "type": "string" }
                 }
             }),
@@ -266,55 +272,108 @@ impl AgentTool for ApprovalSubmitTool {
         args: Value,
         _ctx: &ToolContext,
     ) -> Result<ToolOutcome, AgentError> {
-        let id_str = args
-            .get("invoice_id")
-            .and_then(Value::as_str)
-            .ok_or_else(|| AgentError::ToolExecution {
-                tool: "approval_submit".to_string(),
-                message: "missing invoice_id".to_string(),
-            })?;
-        let id = Uuid::parse_str(id_str).map_err(|e| AgentError::ToolExecution {
-            tool: "approval_submit".to_string(),
-            message: format!("invalid uuid: {e}"),
-        })?;
+        let ids = extract_submit_invoice_ids(&args)?;
+        let form_override = args.get("form_json").and_then(Value::as_str);
 
-        let mut invoice = {
+        let mut invoices = {
             let guard = self.ledger.lock().map_err(|_| AgentError::ToolExecution {
                 tool: "approval_submit".to_string(),
                 message: "ledger lock poisoned".to_string(),
             })?;
-            guard
-                .get_invoice(id)
-                .map_err(|e| AgentError::ToolExecution {
-                    tool: "approval_submit".to_string(),
-                    message: e.to_string(),
-                })?
-                .ok_or_else(|| AgentError::ToolExecution {
-                    tool: "approval_submit".to_string(),
-                    message: format!("invoice not found: {id}"),
-                })?
+            let mut list = Vec::with_capacity(ids.len());
+            for id in &ids {
+                let inv = guard
+                    .get_invoice(*id)
+                    .map_err(|e| AgentError::ToolExecution {
+                        tool: "approval_submit".to_string(),
+                        message: e.to_string(),
+                    })?
+                    .ok_or_else(|| AgentError::ToolExecution {
+                        tool: "approval_submit".to_string(),
+                        message: format!("invoice not found: {id}"),
+                    })?;
+                list.push(inv);
+            }
+            list
         };
 
         let instance_code = self
             .provider
-            .submit_invoice_approval(&invoice, false)
+            .submit_batch_approval(&invoices, form_override, false)
             .await
             .map_err(|e| AgentError::ToolExecution {
                 tool: "approval_submit".to_string(),
                 message: e.to_string(),
             })?;
 
-        invoice.status = InvoiceStatus::Submitted;
-        invoice.approval_instance_id = Some(instance_code.clone());
+        let now = Utc::now();
+        let total_cents: i64 = invoices.iter().map(|i| i.amount_cents).sum();
         if let Ok(guard) = self.ledger.lock() {
-            let _ = guard.upsert_invoice(&invoice, Utc::now());
+            for inv in &mut invoices {
+                inv.status = InvoiceStatus::Submitted;
+                inv.approval_instance_id = Some(instance_code.clone());
+                let _ = guard.upsert_invoice(inv, now);
+            }
+            let summary = invoices
+                .iter()
+                .map(|i| i.description.as_str())
+                .collect::<Vec<_>>()
+                .join("；");
+            let first_inv_no = (invoices.len() == 1)
+                .then(|| invoices[0].invoice_number.clone())
+                .flatten();
+            let first_fp = (invoices.len() == 1).then(|| invoices[0].business_fingerprint.clone());
+            let _ = guard.upsert_historical_approval(&HistoricalApproval {
+                instance_id: instance_code.clone(),
+                provider: "feishu".to_string(),
+                title: format!("飞书报销审批（共 {} 笔）", invoices.len()),
+                status: "PENDING".to_string(),
+                submitted_at: now,
+                amount_cents: total_cents,
+                invoice_number: first_inv_no,
+                business_fingerprint: first_fp,
+                summary,
+            });
         }
 
         Ok(ToolOutcome::Completed(json!({
-            "invoice_id": id.to_string(),
+            "submitted_count": invoices.len(),
+            "invoice_ids": ids.iter().map(Uuid::to_string).collect::<Vec<_>>(),
+            "total_cents": total_cents,
             "instance_code": instance_code,
         })))
     }
+}
+
+fn extract_submit_invoice_ids(args: &Value) -> Result<Vec<Uuid>, AgentError> {
+    let mut raw_ids: Vec<&str> = Vec::new();
+    if let Some(arr) = args.get("invoice_ids").and_then(Value::as_array) {
+        for v in arr {
+            if let Some(s) = v.as_str() {
+                raw_ids.push(s);
+            }
+        }
+    }
+    if raw_ids.is_empty()
+        && let Some(single) = args.get("invoice_id").and_then(Value::as_str)
+    {
+        raw_ids.push(single);
+    }
+    if raw_ids.is_empty() {
+        return Err(AgentError::ToolExecution {
+            tool: "approval_submit".to_string(),
+            message: "missing invoice_ids or invoice_id".to_string(),
+        });
+    }
+    raw_ids
+        .into_iter()
+        .map(|s| {
+            Uuid::parse_str(s).map_err(|e| AgentError::ToolExecution {
+                tool: "approval_submit".to_string(),
+                message: format!("invalid uuid {s}: {e}"),
+            })
+        })
+        .collect()
 }
 
 #[cfg(test)]

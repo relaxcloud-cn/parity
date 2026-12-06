@@ -1,6 +1,7 @@
 import { Download, Eye, FileText, Printer } from "lucide-react";
 import { type SheetTab, useWorkbenchStore } from "../lib/useWorkbenchStore";
 import { InvoiceInspectorPanel } from "./InvoiceInspectorPanel";
+import { StudioDeliveryBar } from "./StudioDeliveryBar";
 import { EditableReimbursementSheet } from "./sheets/EditableReimbursementSheet";
 import { OriginalAttachmentsPrintSection } from "./sheets/OriginalAttachmentsPrintSection";
 import { PrintPreviewModal } from "./sheets/PrintPreviewModal";
@@ -146,6 +147,8 @@ export function StudioPane() {
             )}
           </div>
         )}
+
+        <StudioDeliveryBar />
       </aside>
 
       <PrintPreviewModal />

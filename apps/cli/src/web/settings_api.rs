@@ -13,7 +13,7 @@ use crate::feishu_cli::{
 use crate::settings_store::{
     DesktopStatus, SettingsPayload, UpdateSettingsRequest, apply_settings_update,
 };
-use crate::web_server::ServerState;
+use crate::web::server::ServerState;
 
 #[derive(Debug, Clone)]
 pub struct PendingDeviceAuth {

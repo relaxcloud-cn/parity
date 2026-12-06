@@ -37,7 +37,7 @@ quick-xml = "0.37"
 regex = "1"
 rust_xlsxwriter = "0.82"
 clap = { version = "4", features = ["derive"] }
-reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "multipart", "rustls-tls"] }
 
 invoice-core = { path = "crates/core" }
 invoice-agent = { path = "crates/agent" }

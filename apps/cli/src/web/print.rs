@@ -9,8 +9,8 @@ use invoice_core::model::Invoice;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::web_server::ServerState;
-use crate::web_session::format_cents_yuan;
+use crate::web::server::ServerState;
+use crate::web::session::format_cents_yuan;
 
 #[derive(Debug, Deserialize)]
 pub struct PrintPagesRequest {

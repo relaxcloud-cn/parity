@@ -7,7 +7,7 @@ use invoice_agent::agui::AgUiEvent;
 use invoice_core::db::{DailyUsageBucket, Ledger, UsageRunRecord};
 use serde::Serialize;
 
-use crate::web_server::ServerState;
+use crate::web::server::ServerState;
 
 #[derive(Debug, Clone, Default, Serialize)]
 #[serde(rename_all = "camelCase")]

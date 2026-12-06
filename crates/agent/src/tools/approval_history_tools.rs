@@ -220,3 +220,80 @@ impl AgentTool for ApprovalHistorySyncTool {
         })))
     }
 }
+
+/// 读取企业飞书审批模板的自定义控件结构（用于提交前按公司真实表单字段精确组装审批单）
+pub struct ApprovalTemplateInspectTool {
+    provider: Option<Arc<dyn ApprovalProvider>>,
+}
+
+impl std::fmt::Debug for ApprovalTemplateInspectTool {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ApprovalTemplateInspectTool")
+            .field("provider", &self.provider.as_ref().map(|p| p.name()))
+            .finish()
+    }
+}
+
+impl ApprovalTemplateInspectTool {
+    pub fn new_optional(provider: Option<Arc<dyn ApprovalProvider>>) -> Self {
+        Self { provider }
+    }
+}
+
+#[async_trait]
+impl AgentTool for ApprovalTemplateInspectTool {
+    fn spec(&self) -> ToolSpec {
+        ToolSpec {
+            name: "approval_template_inspect".to_string(),
+            description: "读取公司飞书报销审批模板的表单控件结构（widget id、类型、必填项），用于组装真实审批单并弹出确认卡".to_string(),
+            parameters_schema: json!({ "type": "object" }),
+            permission: ToolPermission::ExternalRead,
+        }
+    }
+
+    async fn execute(
+        &self,
+        tool_call_id: &str,
+        _args: Value,
+        _ctx: &ToolContext,
+    ) -> Result<ToolOutcome, AgentError> {
+        let Some(provider) = &self.provider else {
+            return Ok(ToolOutcome::SuspendForCard(build_feishu_auth_card(
+                tool_call_id,
+                "approval_template_inspect",
+                "读取飞书审批模板",
+                "尚未配置飞书审批模板编号或未授权飞书，请先扫码授权并在偏好设置中填写审批模板编号。",
+                true,
+            )));
+        };
+
+        match provider.fetch_approval_schema().await {
+            Ok(Some(schema)) => Ok(ToolOutcome::Completed(json!({
+                "approval_code": schema.approval_code,
+                "approval_name": schema.approval_name,
+                "form_json": schema.form_json,
+                "hint": "已获取飞书审批模板控件结构。接下来请调用 show_card(card_type=\"approval_confirm\") 弹出逐笔核对确认卡；用户二次确认后调用 approval_submit 批量提交（可传入 invoice_ids 及按此模板映射的 form_json，或留空交由后端自动映射并上传发票附件）。"
+            }))),
+            Ok(None) => Ok(ToolOutcome::Completed(json!({
+                "available": false,
+                "hint": "当前审批连接器未提供自定义模板结构，可直接弹出 approval_confirm 确认卡并由后端自动组装提交。"
+            }))),
+            Err(err) => {
+                let msg = err.to_string();
+                if is_feishu_auth_error(&msg) {
+                    return Ok(ToolOutcome::SuspendForCard(build_feishu_auth_card(
+                        tool_call_id,
+                        "approval_template_inspect",
+                        "读取飞书审批模板",
+                        &msg,
+                        false,
+                    )));
+                }
+                Err(AgentError::ToolExecution {
+                    tool: "approval_template_inspect".to_string(),
+                    message: msg,
+                })
+            }
+        }
+    }
+}

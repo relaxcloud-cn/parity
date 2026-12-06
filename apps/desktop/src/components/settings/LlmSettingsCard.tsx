@@ -13,6 +13,7 @@ import { fetchRemoteModels, updateSettings } from "../../lib/settingsApi";
 import type { DesktopStatus } from "../../types/agui";
 import type { DiscoveredModel, LlmSettings, SettingsPayload } from "../../types/settings";
 import { LocalGatewayBanner } from "./LocalGatewayBanner";
+import { ModelCombobox } from "./ModelCombobox";
 
 interface LlmSettingsCardProps {
   status: DesktopStatus | null;
@@ -125,6 +126,7 @@ export function LlmSettingsCard({
       <LocalGatewayBanner
         currentApiBase={llm.apiBase}
         currentModel={llm.model}
+        hasApiKey={llm.hasApiKey}
         disabled={disabled}
         onUpdated={onUpdated}
         onNotice={onNotice}
@@ -162,7 +164,7 @@ export function LlmSettingsCard({
                 className="mt-1 w-full rounded-xl border border-black/[0.09] bg-[#f5f5f7]/60 px-3 py-1.5 text-[12px] text-[#1d1d1f] outline-none focus:border-[#0071e3] focus:bg-white"
               />
             </label>
-            <label className="block">
+            <div className="block">
               <span className="flex items-center justify-between text-[11px] font-medium text-[#6e6e73]">
                 <span>核验模型</span>
                 <button
@@ -179,23 +181,27 @@ export function LlmSettingsCard({
                   拉取列表
                 </button>
               </span>
-              <input
-                type="text"
-                list="remote-llm-models"
-                value={model}
-                disabled={disabled}
-                onChange={(e) => setModel(e.target.value)}
-                placeholder="例如 gpt-4o-mini"
-                className="mt-1 w-full rounded-xl border border-black/[0.09] bg-[#f5f5f7]/60 px-3 py-1.5 text-[12px] text-[#1d1d1f] outline-none focus:border-[#0071e3] focus:bg-white"
-              />
-              {remoteModels.length > 0 && (
-                <datalist id="remote-llm-models">
-                  {remoteModels.map((m) => (
-                    <option key={m.id} value={m.id} />
-                  ))}
-                </datalist>
+              {remoteModels.length > 0 ? (
+                <div className="mt-1">
+                  <ModelCombobox
+                    models={remoteModels}
+                    value={model}
+                    disabled={disabled}
+                    placeholder="选择远端模型…"
+                    onSelect={setModel}
+                  />
+                </div>
+              ) : (
+                <input
+                  type="text"
+                  value={model}
+                  disabled={disabled}
+                  onChange={(e) => setModel(e.target.value)}
+                  placeholder="例如 gpt-4o-mini"
+                  className="mt-1 w-full rounded-xl border border-black/[0.09] bg-[#f5f5f7]/60 px-3 py-1.5 text-[12px] text-[#1d1d1f] outline-none focus:border-[#0071e3] focus:bg-white"
+                />
               )}
-            </label>
+            </div>
           </div>
           <label className="block">
             <span className="text-[11px] font-medium text-[#6e6e73]">

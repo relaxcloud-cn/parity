@@ -1,19 +1,6 @@
 mod feishu_cli;
-mod settings_api;
 mod settings_store;
-mod web_batch;
-mod web_habit_agent;
-mod web_hub;
-mod web_invoices;
-mod web_kickoff;
-mod web_llm_discover;
-mod web_print;
-mod web_rules;
-mod web_server;
-mod web_session;
-mod web_stream;
-mod web_uploads;
-mod web_usage;
+mod web;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -40,7 +27,7 @@ use invoice_core::verifier::verify_invoice;
 use invoice_ingest::ofd::parse_ofd_bytes;
 
 use feishu_cli::{build_feishu_connectors, env_or_dotenv, load_dotenv_map, run_feishu_login};
-use web_server::{WebServerConfig, run_web_server};
+use web::{WebServerConfig, run_web_server};
 
 #[derive(Parser, Debug)]
 #[command(

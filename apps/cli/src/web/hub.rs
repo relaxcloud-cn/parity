@@ -13,10 +13,12 @@ use tokio::sync::{broadcast, mpsc};
 use tokio_stream::StreamExt;
 use tokio_stream::wrappers::UnboundedReceiverStream;
 
-use crate::web_batch::{snapshot_batch_invoices, snapshot_reimbursed_ledger, snapshot_sessions};
-use crate::web_server::ServerState;
-use crate::web_session::{RecordingSink, list_print_artifacts, persist_session, snapshot_memories};
-use crate::web_usage::update_live_run_from_event;
+use crate::web::batch::{snapshot_batch_invoices, snapshot_reimbursed_ledger, snapshot_sessions};
+use crate::web::server::ServerState;
+use crate::web::session::{
+    RecordingSink, list_print_artifacts, persist_session, snapshot_memories,
+};
+use crate::web::usage::update_live_run_from_event;
 
 const BROADCAST_CAPACITY: usize = 512;
 
@@ -244,5 +246,5 @@ pub async fn commit_session_after_run(
     drop(active);
     state.run_hub.finish(&thread_id);
     // 旁路异步提炼报销习惯：独立上下文、不阻塞主会话、指纹未变时不重复消耗 Token
-    crate::web_habit_agent::trigger_background_habit_distillation(state.clone(), false);
+    crate::web::habit_agent::trigger_background_habit_distillation(state.clone(), false);
 }

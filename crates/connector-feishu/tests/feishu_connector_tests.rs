@@ -193,3 +193,51 @@ async fn approval_provider_dry_run_never_performs_network_request() {
         "dry_run must NEVER issue any HTTP request"
     );
 }
+
+#[test]
+fn build_auto_form_json_maps_feishu_widgets_with_exact_cents_and_attachments() {
+    let inv = Invoice {
+        id: uuid::Uuid::new_v4(),
+        batch_id: Some("batch_1".to_string()),
+        source_ref: "local:1".to_string(),
+        vendor_kind: InvoiceVendorKind::Didi,
+        invoice_number: Some("26112000000012345678".to_string()),
+        invoice_code: None,
+        issue_date: None,
+        service_date: None,
+        amount_cents: 4250,
+        tax_cents: None,
+        seller_name: "示例出行".to_string(),
+        buyer_name: None,
+        buyer_tax_id: None,
+        item_name: None,
+        category: InvoiceCategory::Daily,
+        project_name: None,
+        status: InvoiceStatus::Confirmed,
+        description: "通勤打车".to_string(),
+        file_path: String::new(),
+        business_fingerprint: "fp".to_string(),
+        rail_meta: None,
+        taxi_meta: None,
+        entertainment_meta: None,
+        approval_instance_id: None,
+        created_at: fixed_ts(),
+    };
+    let schema = r#"[
+        {"id":"widget_amt","name":"报销总额","type":"amount"},
+        {"id":"widget_desc","name":"报销明细","type":"textarea"},
+        {"id":"widget_file","name":"发票附件","type":"attachmentV2"}
+    ]"#;
+    let form = invoice_connector_feishu::approval::build_auto_form_json(
+        Some(schema),
+        &[inv],
+        &["FILE_CODE_001".to_string()],
+    );
+    let parsed: serde_json::Value = serde_json::from_str(&form).unwrap();
+    let arr = parsed.as_array().unwrap();
+    assert_eq!(arr.len(), 3);
+    assert_eq!(arr[0]["id"], "widget_amt");
+    assert_eq!(arr[0]["value"], "42.50");
+    assert_eq!(arr[2]["id"], "widget_file");
+    assert_eq!(arr[2]["value"][0], "FILE_CODE_001");
+}

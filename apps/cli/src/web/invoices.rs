@@ -8,9 +8,9 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use uuid::Uuid;
 
-use crate::web_batch::{snapshot_batch_invoices, snapshot_reimbursed_ledger, snapshot_sessions};
-use crate::web_server::ServerState;
-use crate::web_session::{snapshot_memories, update_invoices_reimbursement_status};
+use crate::web::batch::{snapshot_batch_invoices, snapshot_reimbursed_ledger, snapshot_sessions};
+use crate::web::server::ServerState;
+use crate::web::session::{snapshot_memories, update_invoices_reimbursement_status};
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]

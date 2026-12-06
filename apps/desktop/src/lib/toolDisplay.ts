@@ -11,6 +11,7 @@ export const TOOL_LABELS: Record<string, string> = {
   ledger_upsert: "登记票据台账",
   approval_history_query: "检索历史审批底库",
   approval_history_sync: "同步历史审批底库",
+  approval_template_inspect: "读取飞书审批模板",
   inspect_file: "解析票据明细",
   read_artifact: "读取完整票据长文本",
   fetch_url: "获取电子发票文件",

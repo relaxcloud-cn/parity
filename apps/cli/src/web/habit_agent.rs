@@ -12,8 +12,8 @@ use invoice_core::model::{Invoice, InvoiceCategory, MemoryEntry};
 use serde::Deserialize;
 use serde_json::json;
 
-use crate::web_rules::build_fallback_suggestions;
-use crate::web_server::ServerState;
+use crate::web::rules::build_fallback_suggestions;
+use crate::web::server::ServerState;
 
 const HABIT_DISTILLER_SYSTEM_PROMPT: &str = "\
 你是企业差旅与费用报销系统的「旁路习惯提炼专家」，在后台默默分析用户的脱敏历史票据，沉淀高价值的个人报销习惯建议（绝不与用户闲聊）。\n\

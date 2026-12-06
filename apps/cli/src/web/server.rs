@@ -1,5 +1,4 @@
 use std::collections::HashMap;
-use std::path::PathBuf;
 use std::sync::{Arc, Mutex, RwLock};
 
 use axum::body::Body;
@@ -8,20 +7,19 @@ use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{delete, get, post};
 use axum::{Json, Router};
-use chrono::{DateTime, Utc};
-use invoice_agent::runtime::{AgentRuntime, AgentSession};
+use chrono::Utc;
+use invoice_agent::runtime::AgentSession;
 use invoice_agent::skills::{
     PromptCapabilities, SkillSummary, build_progressive_system_prompt_with_caps,
     discover_skill_catalog,
 };
 use invoice_agent::steering::SteeringHandle;
 use invoice_core::db::Ledger;
-use invoice_core::model::{AppConfig, CompanyConfig, MemoryEntry, UserProfile};
+use invoice_core::model::{AppConfig, MemoryEntry};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::feishu_cli::{env_or_dotenv, load_dotenv_map};
-use crate::settings_store::{DesktopStatus, SettingsPayload, build_settings_payload};
+use crate::settings_store::DesktopStatus;
 use crate::web::batch::{
     ReimbursedRecordDto, SessionSummaryDto, post_delete_session, post_fx_convert,
     post_rename_session, snapshot_batch_invoices, snapshot_reimbursed_ledger, snapshot_sessions,
@@ -43,25 +41,14 @@ use crate::web::session::{
     resolve_artifact_path, seed_onboarding_timeline, snapshot_memories,
 };
 use crate::web::settings_api::{
-    PendingDeviceAuth, disconnect_feishu, get_settings, poll_feishu_auth, put_settings,
-    start_feishu_auth,
+    disconnect_feishu, get_settings, poll_feishu_auth, put_settings, start_feishu_auth,
 };
+pub use crate::web::state::{ActiveSessionState, ServerState, WebServerConfig};
 use crate::web::stream::{
     build_runtime_and_status, post_card_action, post_turn, post_turn_abort, post_turn_steer,
 };
 use crate::web::uploads::post_upload_invoice;
 use crate::web::usage::{LiveRunSnapshot, get_usage_overview};
-
-#[derive(Debug, Clone)]
-pub struct WebServerConfig {
-    pub addr: String,
-    pub db_path: PathBuf,
-    pub env_file: PathBuf,
-    pub config_path: PathBuf,
-    pub feishu_token_path: PathBuf,
-    pub skills_dir: PathBuf,
-    pub output_dir: PathBuf,
-}
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -95,126 +82,6 @@ struct NewSessionRequest {
 #[serde(rename_all = "camelCase")]
 struct SelectSessionRequest {
     thread_id: String,
-}
-
-pub struct ActiveSessionState {
-    pub title: String,
-    pub created_at: DateTime<Utc>,
-    pub session: AgentSession,
-    pub timeline: Vec<Value>,
-}
-
-#[derive(Clone)]
-pub struct ServerState {
-    pub ledger: Arc<Mutex<Ledger>>,
-    pub env_file: PathBuf,
-    pub config_path: PathBuf,
-    pub feishu_token_path: PathBuf,
-    pub output_dir: PathBuf,
-    pub db_path_str: String,
-    pub cfg: Arc<RwLock<AppConfig>>,
-    pub dotenv: Arc<RwLock<HashMap<String, String>>>,
-    pub runtime: Arc<RwLock<Option<Arc<AgentRuntime>>>>,
-    pub status: Arc<RwLock<DesktopStatus>>,
-    pub skill_catalog: Arc<Vec<SkillSummary>>,
-    pub active: Arc<tokio::sync::Mutex<ActiveSessionState>>,
-    pub live_run: Arc<Mutex<LiveRunSnapshot>>,
-    pub run_hub: RunHub,
-    pub steering: SteeringHandle,
-    pub habit_distiller: Arc<HabitDistillerState>,
-    pub pending_feishu_auth: Arc<tokio::sync::Mutex<Option<PendingDeviceAuth>>>,
-}
-
-fn empty_app_config() -> AppConfig {
-    AppConfig {
-        profile: UserProfile {
-            name: String::new(),
-            department: String::new(),
-            title: String::new(),
-        },
-        company: CompanyConfig {
-            buyer_name: String::new(),
-            buyer_tax_id: String::new(),
-        },
-        allowed_download_domains: Vec::new(),
-    }
-}
-
-impl ServerState {
-    pub fn current_cfg(&self) -> AppConfig {
-        self.cfg
-            .read()
-            .map_or_else(|_| empty_app_config(), |g| g.clone())
-    }
-
-    pub fn current_model(&self) -> String {
-        let dotenv = self
-            .dotenv
-            .read()
-            .map_or_else(|_| HashMap::new(), |g| g.clone());
-        env_or_dotenv(&dotenv, "OPENAI_MODEL").unwrap_or_else(|| "gpt-4o-mini".to_string())
-    }
-
-    pub fn current_status(&self) -> DesktopStatus {
-        self.status.read().map_or_else(
-            |_| DesktopStatus {
-                has_llm: false,
-                has_feishu_mail: false,
-                has_feishu_approval: false,
-                db_path: self.db_path_str.clone(),
-                llm_model: String::new(),
-                vision_support: "auto".to_string(),
-            },
-            |g| g.clone(),
-        )
-    }
-
-    pub fn snapshot_settings(&self) -> SettingsPayload {
-        let dotenv = self
-            .dotenv
-            .read()
-            .map_or_else(|_| HashMap::new(), |g| g.clone());
-        build_settings_payload(
-            &dotenv,
-            &self.current_cfg(),
-            self.current_status(),
-            &self.feishu_token_path,
-        )
-    }
-
-    pub fn build_current_system_prompt(&self) -> String {
-        let memories = snapshot_memories(&self.ledger);
-        let status = self.current_status();
-        let caps = PromptCapabilities {
-            has_feishu_mail: status.has_feishu_mail,
-            has_feishu_approval: status.has_feishu_approval,
-        };
-        build_progressive_system_prompt_with_caps(&memories, &self.skill_catalog, caps)
-    }
-
-    pub fn reload(&self) {
-        let fresh_dotenv = load_dotenv_map(&self.env_file);
-        if let Ok(mut guard) = self.dotenv.write() {
-            (*guard).clone_from(&fresh_dotenv);
-        }
-        let cfg = self.current_cfg();
-        let (rt, st) = build_runtime_and_status(
-            &fresh_dotenv,
-            &cfg,
-            &self.ledger,
-            &self.config_path,
-            &self.feishu_token_path,
-            &self.output_dir,
-            &self.db_path_str,
-            self.steering.clone(),
-        );
-        if let Ok(mut guard) = self.runtime.write() {
-            *guard = rt;
-        }
-        if let Ok(mut guard) = self.status.write() {
-            *guard = st;
-        }
-    }
 }
 
 async fn get_workbench(State(state): State<ServerState>) -> Json<WorkbenchInitPayload> {

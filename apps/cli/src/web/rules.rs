@@ -8,8 +8,8 @@ use invoice_core::db::HabitSuggestionRecord;
 use invoice_core::model::{Invoice, InvoiceCategory, MemoryEntry};
 use serde_json::{Value, json};
 
-use crate::web_habit_agent::trigger_background_habit_distillation;
-use crate::web_server::ServerState;
+use crate::web::habit_agent::trigger_background_habit_distillation;
+use crate::web::server::ServerState;
 
 fn normalize_station_city(raw: &str) -> String {
     let trimmed = raw.trim().trim_end_matches('站');

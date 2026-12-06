@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 use crate::feishu_cli::env_or_dotenv;
-use crate::web_server::ServerState;
+use crate::web::server::ServerState;
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -224,7 +224,21 @@ pub async fn post_llm_models(
             .into_response();
     };
 
-    match fetch_models_list(&client, base, effective_key.as_deref()).await {
+    let is_local = base.contains("127.0.0.1") || base.contains("localhost");
+    let primary = fetch_models_list(&client, base, effective_key.as_deref()).await;
+    let resolved = if is_local {
+        let anon = fetch_models_list(&client, base, None).await;
+        match (primary, anon) {
+            (Ok(a), Ok(b)) => Ok(if b.len() > a.len() { b } else { a }),
+            (Ok(a), Err(_)) => Ok(a),
+            (Err(_), Ok(b)) => Ok(b),
+            (Err(e), Err(_)) => Err(e),
+        }
+    } else {
+        primary
+    };
+
+    match resolved {
         Ok(models) => Json(json!({ "models": models })).into_response(),
         Err(err) => (StatusCode::BAD_GATEWAY, Json(json!({ "error": err }))).into_response(),
     }
