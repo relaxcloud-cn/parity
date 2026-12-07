@@ -20,28 +20,15 @@ env:
 jobs:
   verify:
     name: Pre-Release Quality Gate
-    runs-on:
-      group: relaxcloud-runners
-      labels: arc-x86-build
-    timeout-minutes: 45
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
       - name: Check size, privacy, and no-custom-css gates
-        shell: bash
         run: |
           ./scripts/check-size.sh
           ./scripts/check-privacy.sh
           ./scripts/check-no-custom-css.sh
-
-      - name: Ensure rustup is installed
-        shell: bash
-        run: |
-          set -euo pipefail
-          if ! command -v rustup >/dev/null; then
-            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | env -u RUSTUP_UPDATE_ROOT sh -s -- --default-toolchain none --no-modify-path -y
-            echo "${CARGO_HOME:-$HOME/.cargo}/bin" >> "${GITHUB_PATH}"
-          fi
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@1.94.0
@@ -52,7 +39,6 @@ jobs:
         uses: Swatinem/rust-cache@v2
 
       - name: Verify Rust formatting, Clippy, and tests
-        shell: bash
         run: |
           cargo fmt --all -- --check
           cargo clippy --workspace --all-targets -- -D warnings
@@ -63,7 +49,6 @@ jobs:
 
       - name: Verify desktop frontend
         working-directory: apps/desktop
-        shell: bash
         run: |
           bun install --frozen-lockfile
           bun run typecheck
@@ -76,84 +61,38 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # macOS：组织自建 Apple Silicon 虚拟机池（Intel 包在其上交叉编译）
           - platform: macos-aarch64
-            os_name: macos
-            runner:
-              group: relaxcloud-macos
-              labels: macos-arm64
+            os: macos-latest
             args: "--target aarch64-apple-darwin"
             rust_target: aarch64-apple-darwin
           - platform: macos-x86_64
-            os_name: macos
-            runner:
-              group: relaxcloud-macos
-              labels: macos-arm64
+            os: macos-latest
             args: "--target x86_64-apple-darwin"
             rust_target: x86_64-apple-darwin
-          # Linux：组织自建 arc-x86-build + ubuntu:22.04 容器，保持 glibc 2.35 基线
           - platform: linux-x86_64
-            os_name: linux
-            runner:
-              group: relaxcloud-runners
-              labels: arc-x86-build
-            container: ubuntu:22.04
+            os: ubuntu-22.04
             args: ""
             rust_target: x86_64-unknown-linux-gnu
-          # Windows：组织暂无 Windows 自建 Runner，使用 GitHub 官方 windows-latest
           - platform: windows-x86_64
-            os_name: windows
-            runner: windows-latest
+            os: windows-latest
             args: ""
             rust_target: x86_64-pc-windows-msvc
-    runs-on: ${{ matrix.runner }}
-    container: ${{ matrix.container }}
-    timeout-minutes: 90
+    runs-on: ${{ matrix.os }}
     steps:
+      - uses: actions/checkout@v4
+
       - name: Install Linux Tauri system dependencies
-        if: matrix.os_name == 'linux'
-        shell: bash
+        if: matrix.os == 'ubuntu-22.04'
         run: |
-          set -euo pipefail
-          apt-get update -qq
-          DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
-            build-essential \
-            ca-certificates \
-            cmake \
-            curl \
-            wget \
-            file \
-            git \
-            unzip \
-            pkg-config \
+          sudo apt-get update
+          sudo apt-get install -y \
             libwebkit2gtk-4.1-dev \
             libappindicator3-dev \
-            libayatana-appindicator3-dev \
             librsvg2-dev \
             patchelf \
             libssl-dev \
-            libgtk-3-dev
-
-      - uses: actions/checkout@v4
-
-      - name: Ensure macOS build tools (cmake)
-        if: matrix.os_name == 'macos'
-        shell: bash
-        run: |
-          set -euo pipefail
-          if ! command -v cmake >/dev/null; then
-            brew install cmake
-          fi
-
-      - name: Ensure rustup is installed (Unix)
-        if: matrix.os_name != 'windows'
-        shell: bash
-        run: |
-          set -euo pipefail
-          if ! command -v rustup >/dev/null; then
-            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | env -u RUSTUP_UPDATE_ROOT sh -s -- --default-toolchain none --no-modify-path -y
-            echo "${CARGO_HOME:-$HOME/.cargo}/bin" >> "${GITHUB_PATH}"
-          fi
+            libgtk-3-dev \
+            libayatana-appindicator3-dev
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
@@ -170,7 +109,6 @@ jobs:
 
       - name: Install frontend dependencies
         working-directory: apps/desktop
-        shell: bash
         run: bun install --frozen-lockfile
 
       - name: Resolve release tag
