@@ -31,6 +31,8 @@ pub struct PrintBookletRequest {
     pub sections: Vec<BookletSection>,
     #[serde(default = "default_true")]
     pub include_originals: bool,
+    #[serde(default = "default_true")]
+    pub save_paper: bool,
 }
 
 const fn default_true() -> bool {
@@ -236,6 +238,7 @@ struct ResolvedSection {
 fn build_booklet_sync(
     sections: &[ResolvedSection],
     include_originals: bool,
+    save_paper: bool,
 ) -> Result<PrintBookletResponse, String> {
     let cache_dir = PathBuf::from("data/preview_cache/booklets");
     std::fs::create_dir_all(&cache_dir).map_err(|e| format!("create cache dir failed: {e}"))?;
@@ -270,7 +273,12 @@ fn build_booklet_sync(
                 }
             }
             let sec_key = format!("{run_id}_s{sec_idx}");
-            pdfs.extend(impose_originals_to_a4(&original_pdfs, &cache_dir, &sec_key));
+            pdfs.extend(impose_originals_to_a4(
+                &original_pdfs,
+                &cache_dir,
+                &sec_key,
+                save_paper,
+            ));
         }
     }
 
@@ -323,15 +331,18 @@ pub async fn post_invoice_print_booklet_pdf(
     };
 
     let include_originals = req.include_originals;
-    let res = tokio::task::spawn_blocking(move || build_booklet_sync(&sections, include_originals))
-        .await
-        .map_err(|e| {
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                format!("join error: {e}"),
-            )
-        })?
-        .map_err(|e| (StatusCode::BAD_GATEWAY, e))?;
+    let save_paper = req.save_paper;
+    let res = tokio::task::spawn_blocking(move || {
+        build_booklet_sync(&sections, include_originals, save_paper)
+    })
+    .await
+    .map_err(|e| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("join error: {e}"),
+        )
+    })?
+    .map_err(|e| (StatusCode::BAD_GATEWAY, e))?;
 
     Ok(Json(res))
 }

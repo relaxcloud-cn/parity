@@ -8,16 +8,49 @@ import { useShallow } from "zustand/react/shallow";
 import { printBookletPdf, printBookletSectionsPdf } from "../../lib/printBooklet";
 import { type SheetTab, useWorkbenchStore } from "../../lib/useWorkbenchStore";
 import { EditableReimbursementSheet } from "./EditableReimbursementSheet";
-import {
-  OriginalAttachmentsPrintSection,
-  type PrintLayoutMode,
-} from "./OriginalAttachmentsPrintSection";
+import { OriginalAttachmentsPrintSection } from "./OriginalAttachmentsPrintSection";
 
 const SHEET_TABS: { key: SheetTab; label: string; sheetName: string }[] = [
   { key: "daily", label: "日常费用", sheetName: "费用报销单" },
   { key: "travel", label: "差旅费用", sheetName: "差旅费报销表" },
   { key: "entertainment", label: "业务招待费", sheetName: "招待费申请表" },
 ];
+
+function SavePaperToggle({
+  enabled,
+  onToggle,
+}: {
+  enabled: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      title={
+        enabled
+          ? "省纸模式已开启：半页电子发票每 2 张无损拼 1 张 A4（对折一刀切）"
+          : "省纸模式已关闭：每笔发票紧跟配套行程单，半页发票贴齐 A4 上半页"
+      }
+      className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[11.5px] font-medium transition-colors ${
+        enabled
+          ? "border-[var(--color-border-green)] bg-[var(--color-success-muted)] text-[var(--color-on-success-muted)]"
+          : "border-border bg-card text-secondary hover:bg-muted hover:text-primary"
+      }`}
+    >
+      <span>省纸模式：{enabled ? "开" : "关"}</span>
+    </button>
+  );
+}
+
+function getPrintButtonLabel(
+  multiCat: boolean,
+  totalCount: number,
+  includeOriginals: boolean,
+): string {
+  if (multiCat) return `全部打印（${totalCount}笔）`;
+  return includeOriginals ? "打印成册" : "仅打报销单";
+}
 
 export function PrintPreviewModal() {
   const {
@@ -28,6 +61,8 @@ export function PrintPreviewModal() {
     setSheetTab,
     printModalOpen,
     setPrintModalOpen,
+    savePaperPrint,
+    setSavePaperPrint,
     startPrompt,
   } = useWorkbenchStore(
     useShallow((s) => ({
@@ -38,11 +73,12 @@ export function PrintPreviewModal() {
       setSheetTab: s.setSheetTab,
       printModalOpen: s.printModalOpen,
       setPrintModalOpen: s.setPrintModalOpen,
+      savePaperPrint: s.savePaperPrint,
+      setSavePaperPrint: s.setSavePaperPrint,
       startPrompt: s.startPrompt,
     })),
   );
   const [includeOriginals, setIncludeOriginals] = useState(true);
-  const [layout, setLayout] = useState<PrintLayoutMode>("2up");
   const [attachmentPages, setAttachmentPages] = useState(0);
   const [printingPdf, setPrintingPdf] = useState(false);
   const sheetRefs = useRef<Record<SheetTab, HTMLDivElement | null>>({
@@ -84,9 +120,11 @@ export function PrintPreviewModal() {
     }));
     if (sections.length === 0) return;
     setPrintingPdf(true);
-    void printBookletSectionsPdf({ sections, includeOriginals }).finally(() =>
-      setPrintingPdf(false),
-    );
+    void printBookletSectionsPdf({
+      sections,
+      includeOriginals,
+      savePaper: savePaperPrint,
+    }).finally(() => setPrintingPdf(false));
   };
 
   return (
@@ -113,15 +151,10 @@ export function PrintPreviewModal() {
           />
 
           {includeOriginals && (
-            <SegmentedControl
-              label="拼版模式"
-              value={layout}
-              onChange={(v) => setLayout(v as PrintLayoutMode)}
-              size="sm"
-            >
-              <SegmentedControlItem value="2up" label="每页两张" />
-              <SegmentedControlItem value="1up" label="每页一张" />
-            </SegmentedControl>
+            <SavePaperToggle
+              enabled={savePaperPrint}
+              onToggle={() => setSavePaperPrint(!savePaperPrint)}
+            />
           )}
 
           <span className="hidden xl:inline">
@@ -174,6 +207,7 @@ export function PrintPreviewModal() {
                   invoiceIds: matched.map((i) => i.id),
                   sheetElement: sheetRefs.current[sheetTab],
                   includeOriginals,
+                  savePaper: savePaperPrint,
                 }).finally(() => setPrintingPdf(false));
               }}
             />
@@ -182,13 +216,11 @@ export function PrintPreviewModal() {
             variant="primary"
             size="sm"
             isLoading={printingPdf}
-            label={
-              nonEmptyTabs.length > 1
-                ? `全部打印（${printableInvoices.length}笔）`
-                : includeOriginals
-                  ? "打印成册"
-                  : "仅打报销单"
-            }
+            label={getPrintButtonLabel(
+              nonEmptyTabs.length > 1,
+              printableInvoices.length,
+              includeOriginals,
+            )}
             icon={<Printer className="h-3.5 w-3.5" />}
             onClick={() => {
               if (nonEmptyTabs.length > 1) {
@@ -200,6 +232,7 @@ export function PrintPreviewModal() {
                 invoiceIds: matched.map((i) => i.id),
                 sheetElement: sheetRefs.current[sheetTab],
                 includeOriginals,
+                savePaper: savePaperPrint,
               }).finally(() => setPrintingPdf(false));
             }}
           />
@@ -232,7 +265,7 @@ export function PrintPreviewModal() {
         {includeOriginals && (
           <OriginalAttachmentsPrintSection
             invoices={matched}
-            layout={layout}
+            layout={savePaperPrint ? "2up" : "1up"}
             onPageCountChange={setAttachmentPages}
           />
         )}

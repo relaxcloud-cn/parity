@@ -46,6 +46,7 @@ export interface WorkbenchStore {
   previewMode: PreviewMode;
   sheetTab: SheetTab;
   printModalOpen: boolean;
+  savePaperPrint: boolean;
   previewOriginalInvoiceIds: string[];
   pendingMentionInvoice: InvoiceRow | null;
   pendingSuggestionCount: number;
@@ -64,6 +65,7 @@ export interface WorkbenchStore {
   setPreviewMode: (mode: PreviewMode) => void;
   setSheetTab: (tab: SheetTab) => void;
   setPrintModalOpen: (open: boolean) => void;
+  setSavePaperPrint: (savePaper: boolean) => void;
   openPrintPreview: () => void;
   openOriginalPreview: (invoiceIds: string | string[]) => void;
   closeOriginalPreview: () => void;
@@ -140,6 +142,7 @@ export const useWorkbenchStore = create<WorkbenchStore>((set, get) => ({
   previewMode: "invoice",
   sheetTab: "daily",
   printModalOpen: false,
+  savePaperPrint: true,
   previewOriginalInvoiceIds: [],
   pendingMentionInvoice: null,
   pendingSuggestionCount: 0,
@@ -178,6 +181,7 @@ export const useWorkbenchStore = create<WorkbenchStore>((set, get) => ({
   setPreviewMode: (previewMode) => set({ previewMode }),
   setSheetTab: (sheetTab) => set({ sheetTab }),
   setPrintModalOpen: (printModalOpen) => set({ printModalOpen }),
+  setSavePaperPrint: (savePaperPrint) => set({ savePaperPrint }),
   openPrintPreview: () =>
     set({ activeNav: "workbench", previewMode: "sheet", printModalOpen: true }),
   openOriginalPreview: (invoiceIds) =>

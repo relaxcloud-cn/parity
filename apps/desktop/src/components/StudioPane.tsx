@@ -25,6 +25,8 @@ export function StudioPane() {
     setSheetTab,
     printModalOpen,
     setPrintModalOpen,
+    savePaperPrint,
+    setSavePaperPrint,
     artifacts,
     startPrompt,
   } = useWorkbenchStore(
@@ -37,6 +39,8 @@ export function StudioPane() {
       setSheetTab: s.setSheetTab,
       printModalOpen: s.printModalOpen,
       setPrintModalOpen: s.setPrintModalOpen,
+      savePaperPrint: s.savePaperPrint,
+      setSavePaperPrint: s.setSavePaperPrint,
       artifacts: s.artifacts,
       startPrompt: s.startPrompt,
     })),
@@ -124,7 +128,23 @@ export function StudioPane() {
                   <SegmentedControlItem value="travel" label="差旅" />
                   <SegmentedControlItem value="entertainment" label="招待" />
                 </SegmentedControl>
-                <HStack gap={1.5}>
+                <HStack gap={1.5} vAlign="center">
+                  <button
+                    type="button"
+                    onClick={() => setSavePaperPrint(!savePaperPrint)}
+                    title={
+                      savePaperPrint
+                        ? "省纸模式已开启：半页电子发票每 2 张无损拼 1 张 A4（对折一刀切）"
+                        : "省纸模式已关闭：每笔发票紧跟配套行程单，半页发票贴齐 A4 上半页"
+                    }
+                    className={`inline-flex h-7 items-center gap-1 rounded-full border px-2.5 text-[11px] font-medium transition-colors ${
+                      savePaperPrint
+                        ? "border-[var(--color-border-green)] bg-[var(--color-success-muted)] text-[var(--color-on-success-muted)]"
+                        : "border-border bg-card text-secondary hover:bg-muted hover:text-primary"
+                    }`}
+                  >
+                    <span>省纸</span>
+                  </button>
                   <Button
                     size="sm"
                     variant="secondary"
@@ -147,6 +167,7 @@ export function StudioPane() {
                           sheetElement: sheetRefs.current[t],
                         })),
                         includeOriginals: true,
+                        savePaper: savePaperPrint,
                       }).finally(() => setPrintingPdf(false));
                     }}
                   />

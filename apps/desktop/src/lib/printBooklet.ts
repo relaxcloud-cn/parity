@@ -27,9 +27,11 @@ function serializeSheetDom(root: HTMLElement | null): string | undefined {
 export async function printBookletSectionsPdf({
   sections,
   includeOriginals = true,
+  savePaper = true,
 }: {
   sections: BookletSectionInput[];
   includeOriginals?: boolean;
+  savePaper?: boolean;
 }): Promise<boolean> {
   if (!isLiveBackend()) {
     window.print();
@@ -49,7 +51,7 @@ export async function printBookletSectionsPdf({
     const resp = await fetch("/api/invoices/print-booklet-pdf", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ sections: payloadSections, includeOriginals }),
+      body: JSON.stringify({ sections: payloadSections, includeOriginals, savePaper }),
     });
     if (!resp.ok) {
       win?.close();
@@ -79,13 +81,16 @@ export async function printBookletPdf({
   invoiceIds,
   sheetElement,
   includeOriginals = true,
+  savePaper = true,
 }: {
   invoiceIds: string[];
   sheetElement: HTMLElement | null;
   includeOriginals?: boolean;
+  savePaper?: boolean;
 }): Promise<boolean> {
   return printBookletSectionsPdf({
     sections: [{ invoiceIds, sheetElement }],
     includeOriginals,
+    savePaper,
   });
 }

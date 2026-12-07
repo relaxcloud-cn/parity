@@ -52,25 +52,25 @@ fn has_pdfjam() -> bool {
             .is_ok_and(|o| o.status.success())
 }
 
-fn place_top_half_a4(input: &Path, output: &Path) -> bool {
+fn place_half_a4_pair(inputs: &[&Path], output: &Path) -> bool {
     if !has_pdfjam() {
         return false;
     }
-    Command::new("pdfjam")
-        .args([
-            "--quiet",
-            "--nup",
-            "1x2",
-            "--a4paper",
-            "--no-landscape",
-            "--delta",
-            "0mm 4mm",
-        ])
-        .arg(input)
-        .arg("-o")
-        .arg(output)
-        .status()
-        .is_ok_and(|s| s.success() && output.is_file())
+    let mut cmd = Command::new("pdfjam");
+    cmd.args([
+        "--quiet",
+        "--nup",
+        "1x2",
+        "--a4paper",
+        "--no-landscape",
+        "--delta",
+        "0mm 4mm",
+    ]);
+    for inp in inputs {
+        cmd.arg(inp);
+    }
+    cmd.arg("-o").arg(output);
+    cmd.status().is_ok_and(|s| s.success() && output.is_file())
 }
 
 fn normalize_single_to_a4(input: &Path, output: &Path) -> bool {
@@ -103,35 +103,68 @@ fn normalize_single_to_a4(input: &Path, output: &Path) -> bool {
         .is_ok_and(|s| s.success() && output.is_file())
 }
 
-/// 严格保持每笔票据「发票原件 + 配套行程单 + 佐证附件」的配对顺序：
-/// - 半页横版电子发票（如 595x409pt）贴齐 A4 上半页居中（A4 对折线处一刀即可裁齐，无需上下裁两刀）；
-/// - 整页 A4 行程单/海外账单保持原样；其他非 A4 尺寸自动无损矢量适配为标准 A4。
+/// 将原始发票 PDF 无损矢量整理为统一 A4 竖版：
+/// - `save_paper = true`（省纸模式，默认）：半页横版电子发票每 2 张无损拼到 1 张 A4（上下各 1 张，对折一刀切开），落单的贴齐 A4 上半页；整页 A4 行程单/海外账单独占整页；
+/// - `save_paper = false`（按单配对）：严格保持「发票原件 → 紧跟配套行程单」顺序，半页发票单独贴齐 A4 上半页方便一刀裁开。
 pub fn impose_originals_to_a4(
     originals: &[PathBuf],
     cache_dir: &Path,
     run_id: &str,
+    save_paper: bool,
 ) -> Vec<PathBuf> {
-    let mut result = Vec::with_capacity(originals.len());
-    for (idx, path) in originals.iter().enumerate() {
-        match parse_pdfinfo(path) {
-            Some(meta) if is_approx_a4_portrait(meta) => result.push(path.clone()),
-            Some(meta) if is_half_a4_landscape(meta) => {
-                let top = cache_dir.join(format!("a4top_{run_id}_{idx}.pdf"));
-                if place_top_half_a4(path, &top) {
-                    result.push(top);
-                } else {
-                    result.push(path.clone());
+    if !save_paper {
+        let mut result = Vec::with_capacity(originals.len());
+        for (idx, path) in originals.iter().enumerate() {
+            match parse_pdfinfo(path) {
+                Some(meta) if is_approx_a4_portrait(meta) => result.push(path.clone()),
+                Some(meta) if is_half_a4_landscape(meta) => {
+                    let top = cache_dir.join(format!("a4top_{run_id}_{idx}.pdf"));
+                    if place_half_a4_pair(&[path.as_path()], &top) {
+                        result.push(top);
+                    } else {
+                        result.push(path.clone());
+                    }
+                }
+                _ => {
+                    let norm = cache_dir.join(format!("a4_{run_id}_{idx}.pdf"));
+                    if normalize_single_to_a4(path, &norm) {
+                        result.push(norm);
+                    } else {
+                        result.push(path.clone());
+                    }
                 }
             }
+        }
+        return result;
+    }
+
+    let mut half_a4: Vec<PathBuf> = Vec::new();
+    let mut full_pages: Vec<PathBuf> = Vec::new();
+    for (idx, path) in originals.iter().enumerate() {
+        match parse_pdfinfo(path) {
+            Some(meta) if is_half_a4_landscape(meta) => half_a4.push(path.clone()),
+            Some(meta) if is_approx_a4_portrait(meta) => full_pages.push(path.clone()),
             _ => {
                 let norm = cache_dir.join(format!("a4_{run_id}_{idx}.pdf"));
                 if normalize_single_to_a4(path, &norm) {
-                    result.push(norm);
+                    full_pages.push(norm);
                 } else {
-                    result.push(path.clone());
+                    full_pages.push(path.clone());
                 }
             }
         }
     }
+
+    let mut result = Vec::with_capacity(half_a4.len().div_ceil(2) + full_pages.len());
+    for (pair_idx, pair) in half_a4.chunks(2).enumerate() {
+        let out = cache_dir.join(format!("2up_{run_id}_{pair_idx}.pdf"));
+        let refs: Vec<&Path> = pair.iter().map(PathBuf::as_path).collect();
+        if place_half_a4_pair(&refs, &out) {
+            result.push(out);
+        } else {
+            result.extend(pair.iter().cloned());
+        }
+    }
+    result.extend(full_pages);
     result
 }
