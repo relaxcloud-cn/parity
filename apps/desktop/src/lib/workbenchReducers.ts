@@ -11,6 +11,7 @@ import type {
   TimelineItem,
   TokenUsage,
 } from "../types/agui";
+import { resolveBackendUrl } from "./backendUrl";
 import { summarizeToolArgs } from "./toolDisplay";
 
 export function applyCardMutation(invoices: InvoiceRow[], action: CardAction): InvoiceRow[] {
@@ -101,7 +102,10 @@ export function applySnapshotPatch(
     patch.memories = snapshot.memories as MemoryEntry[];
   }
   if (Array.isArray(snapshot.artifacts)) {
-    patch.artifacts = snapshot.artifacts as ArtifactFile[];
+    patch.artifacts = (snapshot.artifacts as ArtifactFile[]).map((art) => ({
+      ...art,
+      url: resolveBackendUrl(art.url),
+    }));
   }
   if (snapshot.config && typeof snapshot.config === "object") {
     patch.config = snapshot.config as AppConfigSummary;

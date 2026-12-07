@@ -158,3 +158,47 @@ fn export_generates_valid_xlsx_printable_html_and_zip_archive() {
     assert!(archive.by_name("报销汇总清单.xlsx").is_ok());
     assert!(archive.by_name("报销贴票单据_A4打印版.html").is_ok());
 }
+
+fn write_minimal_pdf(path: &std::path::Path) {
+    use lopdf::{Dictionary, Document, Object, Stream, dictionary};
+    let mut doc = Document::with_version("1.5");
+    let root_pages_id = doc.new_object_id();
+    let content_id = doc.add_object(Stream::new(Dictionary::new(), Vec::new()));
+    let page_id = doc.add_object(dictionary! {
+        "Type" => "Page",
+        "Parent" => root_pages_id,
+        "MediaBox" => vec![0.into(), 0.into(), 595.into(), 842.into()],
+        "Contents" => content_id,
+    });
+    doc.objects.insert(
+        root_pages_id,
+        Object::Dictionary(dictionary! {
+            "Type" => "Pages",
+            "Kids" => vec![page_id.into()],
+            "Count" => 1,
+        }),
+    );
+    let catalog_id = doc.add_object(dictionary! {
+        "Type" => "Catalog",
+        "Pages" => root_pages_id,
+    });
+    doc.trailer.set("Root", catalog_id);
+    doc.save(path).unwrap();
+}
+
+#[test]
+fn merge_pdfs_pure_rust_combines_multiple_pdfs_losslessly() {
+    let dir = std::env::temp_dir().join(format!("parity_pdf_merge_{}", Uuid::new_v4()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let p1 = dir.join("a.pdf");
+    let p2 = dir.join("b.pdf");
+    let out = dir.join("merged.pdf");
+    write_minimal_pdf(&p1);
+    write_minimal_pdf(&p2);
+
+    invoice_export::pdf_impose::merge_pdfs_pure_rust(&[p1, p2], &out).unwrap();
+    let merged = lopdf::Document::load(&out).unwrap();
+    assert_eq!(merged.get_pages().len(), 2);
+
+    let _ = std::fs::remove_dir_all(&dir);
+}

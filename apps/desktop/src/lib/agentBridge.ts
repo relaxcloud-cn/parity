@@ -10,31 +10,28 @@ import type {
   UsageOverviewPayload,
   WorkbenchInitPayload,
 } from "../types/agui";
+import { isTauriRuntime, resolveBackendUrl } from "./backendUrl";
 import { buildFollowupDemoEvents, buildInitialDemoEvents } from "./demoStream";
-
-interface TauriWindow extends Window {
-  __TAURI_INTERNALS__?: unknown;
-}
 
 let httpBackendConnected = false;
 
-export function isTauriRuntime(): boolean {
-  return typeof window !== "undefined" && "__TAURI_INTERNALS__" in (window as TauriWindow);
-}
+export { isTauriRuntime };
 
 export function isLiveBackend(): boolean {
-  return isTauriRuntime() || httpBackendConnected;
+  return httpBackendConnected;
 }
 
 export async function fetchWorkbenchState(): Promise<WorkbenchInitPayload | null> {
-  if (isTauriRuntime()) {
-    const { invoke } = await import("@tauri-apps/api/core");
-    return invoke<WorkbenchInitPayload>("get_workbench_state");
-  }
   try {
     const res = await fetch("/api/workbench");
     if (!res.ok) return null;
     const data = (await res.json()) as WorkbenchInitPayload;
+    if (Array.isArray(data.artifacts)) {
+      data.artifacts = data.artifacts.map((art) => ({
+        ...art,
+        url: resolveBackendUrl(art.url),
+      }));
+    }
     httpBackendConnected = true;
     return data;
   } catch {
@@ -251,13 +248,6 @@ export async function runAgentTurn(
   onEvent: (event: AgUiEvent) => void,
   attachments: UploadedAttachment[] = [],
 ): Promise<void> {
-  if (isTauriRuntime()) {
-    const { Channel, invoke } = await import("@tauri-apps/api/core");
-    const channel = new Channel<AgUiEvent>();
-    channel.onmessage = onEvent;
-    await invoke("start_turn", { prompt, onEvent: channel });
-    return;
-  }
   if (httpBackendConnected) {
     await consumeSseStream("/api/turn", { prompt, attachments }, onEvent);
     return;
@@ -272,13 +262,6 @@ export async function sendCardAction(
   action: CardAction,
   onEvent: (event: AgUiEvent) => void,
 ): Promise<void> {
-  if (isTauriRuntime()) {
-    const { Channel, invoke } = await import("@tauri-apps/api/core");
-    const channel = new Channel<AgUiEvent>();
-    channel.onmessage = onEvent;
-    await invoke("submit_card_action", { action, onEvent: channel });
-    return;
-  }
   if (httpBackendConnected) {
     await consumeSseStream("/api/card-action", action, onEvent);
     return;
@@ -325,7 +308,12 @@ export async function fetchInvoicePrintPages(ids: string[]): Promise<PrintAttach
     });
     if (!res.ok) return [];
     const data = (await res.json()) as { pages?: PrintAttachmentPage[] };
-    return Array.isArray(data.pages) ? data.pages : [];
+    if (!Array.isArray(data.pages)) return [];
+    return data.pages.map((page) => ({
+      ...page,
+      ...(page.imageUrl ? { imageUrl: resolveBackendUrl(page.imageUrl) } : {}),
+      originalUrl: resolveBackendUrl(page.originalUrl),
+    }));
   } catch {
     return [];
   }

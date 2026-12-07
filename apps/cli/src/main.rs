@@ -1,10 +1,3 @@
-mod agents;
-mod atomic_cli;
-mod feishu_cli;
-mod mail_accounts_store;
-mod settings_store;
-mod web;
-
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -22,16 +15,20 @@ use invoice_agent::tools::{
     register_builtin_tools, register_mail_sources, register_ocr_fallback_tools,
 };
 use invoice_agent::truncate::ArtifactStore;
-use invoice_core::db::Ledger;
-use invoice_core::model::{
-    AppConfig, CompanyConfig, UserProfile, default_allowed_download_domains,
+use invoice_cli::agents;
+use invoice_cli::atomic_cli::{
+    AtomicCliEnv, BatchCommand, ToolCommand, run_batch_command, run_tool_command,
 };
+use invoice_cli::feishu_cli::{
+    build_feishu_connectors, env_or_dotenv, load_dotenv_map, run_feishu_login,
+};
+use invoice_cli::load_app_config;
+use invoice_cli::mail_accounts_store;
+use invoice_cli::web::{WebServerConfig, run_web_server};
+use invoice_core::db::Ledger;
+use invoice_core::model::AppConfig;
 use invoice_core::verifier::verify_invoice;
 use invoice_ingest::ofd::parse_ofd_bytes;
-
-use atomic_cli::{AtomicCliEnv, BatchCommand, ToolCommand, run_batch_command, run_tool_command};
-use feishu_cli::{build_feishu_connectors, env_or_dotenv, load_dotenv_map, run_feishu_login};
-use web::{WebServerConfig, run_web_server};
 
 #[derive(Parser, Debug)]
 #[command(
@@ -103,30 +100,6 @@ impl EventSink for StdoutSink {
         if let Ok(line) = serde_json::to_string(&event) {
             println!("{line}");
         }
-    }
-}
-
-fn load_config(path: &Path) -> AppConfig {
-    if let Ok(raw) = std::fs::read_to_string(path)
-        && let Ok(mut cfg) = serde_yaml::from_str::<AppConfig>(&raw)
-    {
-        if cfg.allowed_download_domains.is_empty() {
-            cfg.allowed_download_domains = default_allowed_download_domains();
-        }
-        return cfg;
-    }
-    AppConfig {
-        profile: UserProfile {
-            name: "张三".to_string(),
-            department: "技术部".to_string(),
-            title: "工程师".to_string(),
-        },
-        company: CompanyConfig {
-            buyer_name: "示例科技有限公司".to_string(),
-            buyer_tax_id: "91110000XXXXXXXXXX".to_string(),
-        },
-        allowed_download_domains: default_allowed_download_domains(),
-        workflow: invoice_core::model::WorkflowPreferences::default(),
     }
 }
 
@@ -260,7 +233,7 @@ async fn run_agent(
 async fn main() -> anyhow::Result<()> {
     let cli = Cli::parse();
     let dotenv = load_dotenv_map(&cli.env_file);
-    let cfg = load_config(&cli.config);
+    let cfg = load_app_config(&cli.config);
 
     match &cli.command {
         Command::Inspect { path } => run_inspect(path, &cfg),

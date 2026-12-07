@@ -2,13 +2,28 @@ import { Button } from "@astryxdesign/core/Button";
 import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import { HStack } from "@astryxdesign/core/Stack";
 import { Text } from "@astryxdesign/core/Text";
-import { Download, FileSpreadsheet, Package, Paperclip, Printer, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import {
+  Download,
+  Eye,
+  FileSpreadsheet,
+  Loader2,
+  Package,
+  Paperclip,
+  Pencil,
+  Printer,
+  RefreshCw,
+  X,
+} from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
-import { printBookletPdf, printBookletSectionsPdf } from "../../lib/printBooklet";
+import { isLiveBackend } from "../../lib/agentBridge";
+import {
+  generateBookletSectionsPdf,
+  printBookletPdf,
+  printBookletSectionsPdf,
+} from "../../lib/printBooklet";
 import { type SheetTab, useWorkbenchStore } from "../../lib/useWorkbenchStore";
 import { EditableReimbursementSheet } from "./EditableReimbursementSheet";
-import { OriginalAttachmentsPrintSection } from "./OriginalAttachmentsPrintSection";
 
 const SHEET_TABS: { key: SheetTab; label: string; sheetName: string }[] = [
   { key: "daily", label: "日常费用", sheetName: "费用报销单" },
@@ -16,13 +31,9 @@ const SHEET_TABS: { key: SheetTab; label: string; sheetName: string }[] = [
   { key: "entertainment", label: "业务招待费", sheetName: "招待费申请表" },
 ];
 
-function SavePaperToggle({
-  enabled,
-  onToggle,
-}: {
-  enabled: boolean;
-  onToggle: () => void;
-}) {
+type ModalViewMode = "pdf" | "edit";
+
+function SavePaperToggle({ enabled, onToggle }: { enabled: boolean; onToggle: () => void }) {
   return (
     <button
       type="button"
@@ -52,6 +63,42 @@ function getPrintButtonLabel(
   return includeOriginals ? "打印成册" : "仅打报销单";
 }
 
+function PdfPreviewStage({
+  building,
+  pdfUrl,
+}: {
+  building: boolean;
+  pdfUrl: string | null;
+}) {
+  if (building && !pdfUrl) {
+    return (
+      <div className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-border bg-card text-secondary">
+        <Loader2 className="h-4 w-4 animate-spin text-accent" />
+        <Text size="sm" color="secondary">
+          正在合成真实成册 PDF 预览…
+        </Text>
+      </div>
+    );
+  }
+  if (pdfUrl) {
+    return (
+      <iframe
+        key={pdfUrl}
+        src={pdfUrl}
+        title="成册 PDF 预览"
+        className="h-full min-h-[680px] w-full flex-1 rounded-xl border border-border bg-white shadow-sm"
+      />
+    );
+  }
+  return (
+    <div className="flex flex-1 items-center justify-center rounded-xl border border-border bg-card text-secondary">
+      <Text size="sm" color="secondary">
+        当前无可打印票据，或本地服务未连接（可切换至「编辑报销单」查看）。
+      </Text>
+    </div>
+  );
+}
+
 export function PrintPreviewModal() {
   const {
     invoices,
@@ -78,14 +125,59 @@ export function PrintPreviewModal() {
       startPrompt: s.startPrompt,
     })),
   );
+  const [viewMode, setViewMode] = useState<ModalViewMode>("pdf");
   const [includeOriginals, setIncludeOriginals] = useState(true);
-  const [attachmentPages, setAttachmentPages] = useState(0);
+  const [previewPdfUrl, setPreviewPdfUrl] = useState<string | null>(null);
+  const [buildingPreview, setBuildingPreview] = useState(false);
   const [printingPdf, setPrintingPdf] = useState(false);
   const sheetRefs = useRef<Record<SheetTab, HTMLDivElement | null>>({
     daily: null,
     travel: null,
     entertainment: null,
   });
+
+  const printableInvoices = useMemo(
+    () =>
+      invoices.filter(
+        (i) =>
+          i.role !== "uninvoiced_expense" && (i.status === "confirmed" || i.status === "submitted"),
+      ),
+    [invoices],
+  );
+  const byTab = useMemo<Record<SheetTab, typeof invoices>>(
+    () => ({
+      daily: printableInvoices.filter((i) => i.category === "daily"),
+      travel: printableInvoices.filter((i) => i.category === "travel"),
+      entertainment: printableInvoices.filter((i) => i.category === "entertainment"),
+    }),
+    [printableInvoices],
+  );
+  const nonEmptyTabs = useMemo(() => SHEET_TABS.filter((t) => byTab[t.key].length > 0), [byTab]);
+
+  const rebuildPdfPreview = useCallback(async () => {
+    if (!printModalOpen || !isLiveBackend()) return;
+    const tabs =
+      nonEmptyTabs.length > 0 ? nonEmptyTabs : SHEET_TABS.filter((t) => t.key === sheetTab);
+    const sections = tabs.map((t) => ({
+      invoiceIds: byTab[t.key].map((i) => i.id),
+      sheetElement: sheetRefs.current[t.key],
+    }));
+    if (sections.length === 0) {
+      setPreviewPdfUrl(null);
+      return;
+    }
+    setBuildingPreview(true);
+    try {
+      const url = await generateBookletSectionsPdf({
+        sections,
+        includeOriginals,
+        savePaper: savePaperPrint,
+      });
+      setPreviewPdfUrl(url);
+    } finally {
+      setBuildingPreview(false);
+    }
+  }, [printModalOpen, nonEmptyTabs, sheetTab, byTab, includeOriginals, savePaperPrint]);
 
   useEffect(() => {
     if (!printModalOpen) return;
@@ -96,25 +188,27 @@ export function PrintPreviewModal() {
     return () => window.removeEventListener("keydown", onKey);
   }, [printModalOpen, setPrintModalOpen]);
 
+  useEffect(() => {
+    if (!printModalOpen || viewMode !== "pdf") return;
+    const timer = window.setTimeout(() => void rebuildPdfPreview(), 60);
+    return () => window.clearTimeout(timer);
+  }, [printModalOpen, viewMode, rebuildPdfPreview]);
+
   if (!printModalOpen) return null;
 
   const activeMeta = SHEET_TABS.find((t) => t.key === sheetTab) ?? SHEET_TABS[0];
-  const printableInvoices = invoices.filter(
-    (i) =>
-      i.role !== "uninvoiced_expense" && (i.status === "confirmed" || i.status === "submitted"),
-  );
-  const byTab: Record<SheetTab, typeof invoices> = {
-    daily: printableInvoices.filter((i) => i.category === "daily"),
-    travel: printableInvoices.filter((i) => i.category === "travel"),
-    entertainment: printableInvoices.filter((i) => i.category === "entertainment"),
-  };
   const matched = byTab[sheetTab];
-  const nonEmptyTabs = SHEET_TABS.filter((t) => byTab[t.key].length > 0);
   const xlsxFile = artifacts.find((a) => a.kind === "xlsx");
   const zipFile = artifacts.find((a) => a.kind === "zip");
 
   const handlePrintAll = () => {
-    const sections = nonEmptyTabs.map((t) => ({
+    if (viewMode === "pdf" && previewPdfUrl) {
+      window.open(previewPdfUrl, "_blank", "noopener,noreferrer");
+      return;
+    }
+    const tabs =
+      nonEmptyTabs.length > 0 ? nonEmptyTabs : SHEET_TABS.filter((t) => t.key === sheetTab);
+    const sections = tabs.map((t) => ({
       invoiceIds: byTab[t.key].map((i) => i.id),
       sheetElement: sheetRefs.current[t.key],
     }));
@@ -132,20 +226,32 @@ export function PrintPreviewModal() {
       <div className="no-print flex flex-wrap items-center justify-between gap-2.5 border-b border-border bg-surface px-5 py-2.5">
         <HStack wrap="wrap" align="center" gap={2}>
           <SegmentedControl
-            label="贴票单类型"
-            value={sheetTab}
-            onChange={(v) => setSheetTab(v as SheetTab)}
+            label="预览视图"
+            value={viewMode}
+            onChange={(v) => setViewMode(v as ModalViewMode)}
             size="sm"
           >
-            {SHEET_TABS.map((t) => (
-              <SegmentedControlItem key={t.key} value={t.key} label={t.label} />
-            ))}
+            <SegmentedControlItem value="pdf" label="成册 PDF 预览" icon={<Eye size={13} />} />
+            <SegmentedControlItem value="edit" label="编辑报销单" icon={<Pencil size={13} />} />
           </SegmentedControl>
+
+          {viewMode === "edit" && (
+            <SegmentedControl
+              label="贴票单类型"
+              value={sheetTab}
+              onChange={(v) => setSheetTab(v as SheetTab)}
+              size="sm"
+            >
+              {SHEET_TABS.map((t) => (
+                <SegmentedControlItem key={t.key} value={t.key} label={t.label} />
+              ))}
+            </SegmentedControl>
+          )}
 
           <Button
             variant={includeOriginals ? "primary" : "secondary"}
             size="sm"
-            label={`附带原始发票${includeOriginals && attachmentPages > 0 ? ` (${attachmentPages}联)` : ""}`}
+            label="附带原始发票"
             icon={<Paperclip className="h-3.5 w-3.5" />}
             onClick={() => setIncludeOriginals((v) => !v)}
           />
@@ -157,9 +263,22 @@ export function PrintPreviewModal() {
             />
           )}
 
+          {viewMode === "pdf" && (
+            <Button
+              variant="ghost"
+              size="sm"
+              isLoading={buildingPreview}
+              label="刷新预览"
+              icon={<RefreshCw className="h-3.5 w-3.5" />}
+              onClick={() => void rebuildPdfPreview()}
+            />
+          )}
+
           <span className="hidden xl:inline">
             <Text size="xsm" color="secondary">
-              {activeMeta?.sheetName} · 点击单元格可直接编辑
+              {viewMode === "pdf"
+                ? "与最终打印 100% 同一份成册 PDF"
+                : `${activeMeta?.sheetName} · 点击单元格编辑后切回 PDF 预览即可生效`}
             </Text>
           </span>
         </HStack>
@@ -195,7 +314,7 @@ export function PrintPreviewModal() {
               }}
             />
           )}
-          {nonEmptyTabs.length > 1 && (
+          {nonEmptyTabs.length > 1 && viewMode === "edit" && (
             <Button
               variant="secondary"
               size="sm"
@@ -215,26 +334,14 @@ export function PrintPreviewModal() {
           <Button
             variant="primary"
             size="sm"
-            isLoading={printingPdf}
+            isLoading={printingPdf || buildingPreview}
             label={getPrintButtonLabel(
               nonEmptyTabs.length > 1,
               printableInvoices.length,
               includeOriginals,
             )}
             icon={<Printer className="h-3.5 w-3.5" />}
-            onClick={() => {
-              if (nonEmptyTabs.length > 1) {
-                handlePrintAll();
-                return;
-              }
-              setPrintingPdf(true);
-              void printBookletPdf({
-                invoiceIds: matched.map((i) => i.id),
-                sheetElement: sheetRefs.current[sheetTab],
-                includeOriginals,
-                savePaper: savePaperPrint,
-              }).finally(() => setPrintingPdf(false));
-            }}
+            onClick={handlePrintAll}
           />
           <Button
             variant="ghost"
@@ -246,7 +353,7 @@ export function PrintPreviewModal() {
         </HStack>
       </div>
 
-      <div className="print-reset flex-1 overflow-auto bg-muted p-6">
+      <div className="print-reset relative flex-1 overflow-auto bg-muted p-4">
         {SHEET_TABS.map((t) => (
           <div
             key={t.key}
@@ -254,7 +361,7 @@ export function PrintPreviewModal() {
               sheetRefs.current[t.key] = el;
             }}
             className={
-              t.key === sheetTab
+              viewMode === "edit" && t.key === sheetTab
                 ? "paper-sheet print-reset mx-auto max-w-[794px] rounded-xl border border-border bg-white text-black shadow-lg"
                 : "hidden"
             }
@@ -262,12 +369,11 @@ export function PrintPreviewModal() {
             <EditableReimbursementSheet tab={t.key} invoices={byTab[t.key]} config={config} />
           </div>
         ))}
-        {includeOriginals && (
-          <OriginalAttachmentsPrintSection
-            invoices={matched}
-            layout={savePaperPrint ? "2up" : "1up"}
-            onPageCountChange={setAttachmentPages}
-          />
+
+        {viewMode === "pdf" && (
+          <div className="mx-auto flex h-full w-full max-w-[960px] flex-col">
+            <PdfPreviewStage building={buildingPreview} pdfUrl={previewPdfUrl} />
+          </div>
         )}
       </div>
     </div>

@@ -41,6 +41,7 @@ pub fn load_dotenv_map(path: &Path) -> HashMap<String, String> {
 }
 
 /// 优先读进程环境变量，缺失时回退到本地 `.env`
+#[allow(clippy::implicit_hasher)]
 pub fn env_or_dotenv(dotenv: &HashMap<String, String>, key: &str) -> Option<String> {
     std::env::var(key)
         .ok()
@@ -48,6 +49,7 @@ pub fn env_or_dotenv(dotenv: &HashMap<String, String>, key: &str) -> Option<Stri
         .or_else(|| dotenv.get(key).cloned().filter(|s| !s.trim().is_empty()))
 }
 
+#[allow(clippy::implicit_hasher)]
 pub fn load_creds(dotenv: &HashMap<String, String>) -> Option<FeishuCredentials> {
     let app_id = env_or_dotenv(dotenv, "FEISHU_APP_ID")?;
     let app_secret = env_or_dotenv(dotenv, "FEISHU_APP_SECRET")?;
@@ -133,6 +135,7 @@ fn render_qr_terminal(url: &str) -> String {
 }
 
 /// 纯 Rust 飞书 OAuth Device Flow 登录：终端直接显示二维码，手机飞书扫码确认后自动落盘 token（零回调端口）
+#[allow(clippy::implicit_hasher)]
 pub async fn run_feishu_login(
     dotenv: &HashMap<String, String>,
     token_path: &Path,
@@ -179,6 +182,7 @@ pub type FeishuConnectors = (
 );
 
 /// 若本地已配置飞书凭证与 token，则自动装配 `FeishuMailSource` 与 `FeishuApprovalProvider`
+#[allow(clippy::implicit_hasher)]
 pub fn build_feishu_connectors(
     dotenv: &HashMap<String, String>,
     token_path: &Path,

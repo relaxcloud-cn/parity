@@ -349,11 +349,11 @@ fn load_or_init_active_session(
     }
 }
 
-pub async fn run_web_server(
+pub(crate) fn build_server_router(
     wcfg: WebServerConfig,
     dotenv: &HashMap<String, String>,
     cfg: &AppConfig,
-) -> anyhow::Result<()> {
+) -> anyhow::Result<Router> {
     if let Some(parent) = wcfg.db_path.parent()
         && !parent.as_os_str().is_empty()
     {
@@ -407,12 +407,7 @@ pub async fn run_web_server(
         pending_feishu_reg: Arc::new(tokio::sync::Mutex::new(None)),
     };
 
-    let app = build_router(state);
-
-    let listener = tokio::net::TcpListener::bind(&wcfg.addr).await?;
-    println!("Invoice Agent HTTP API listening on http://{}", wcfg.addr);
-    axum::serve(listener, app).await?;
-    Ok(())
+    Ok(build_router(state))
 }
 
 fn build_router(state: ServerState) -> Router {

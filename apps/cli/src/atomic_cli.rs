@@ -66,6 +66,7 @@ pub enum ToolCommand {
     },
 }
 
+#[derive(Debug)]
 pub struct AtomicCliEnv<'a> {
     pub db_path: &'a Path,
     pub config_path: &'a Path,

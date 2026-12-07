@@ -1,4 +1,5 @@
 import type { UploadedAttachment } from "../types/agui";
+import { resolveBackendUrl } from "./backendUrl";
 
 export const UPLOAD_ACCEPT = ".pdf,.ofd,.png,.jpg,.jpeg,.webp,.xml";
 
@@ -14,7 +15,7 @@ export async function uploadSingleFile(file: File): Promise<UploadedAttachment |
     path: data.path,
     filename: data.filename,
     isImage: Boolean(data.isImage),
-    url: data.url ?? `/api/artifacts/${data.path}`,
+    url: resolveBackendUrl(data.url ?? `/api/artifacts/${data.path}`),
     ...(typeof data.sizeBytes === "number" ? { sizeBytes: data.sizeBytes } : {}),
   };
 }

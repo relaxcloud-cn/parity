@@ -1,4 +1,5 @@
-import { isLiveBackend } from "./agentBridge";
+import { isLiveBackend, isTauriRuntime } from "./agentBridge";
+import { resolveBackendUrl } from "./backendUrl";
 
 export interface BookletSectionInput {
   invoiceIds: string[];
@@ -24,6 +25,44 @@ function serializeSheetDom(root: HTMLElement | null): string | undefined {
   return clone.innerHTML;
 }
 
+function buildPayloadSections(sections: BookletSectionInput[]) {
+  return sections
+    .map((sec) => ({
+      ids: sec.invoiceIds,
+      sheetHtml: serializeSheetDom(sec.sheetElement),
+    }))
+    .filter((sec) => sec.ids.length > 0 || Boolean(sec.sheetHtml));
+}
+
+export async function generateBookletSectionsPdf({
+  sections,
+  includeOriginals = true,
+  savePaper = true,
+  openInOs = false,
+}: {
+  sections: BookletSectionInput[];
+  includeOriginals?: boolean;
+  savePaper?: boolean;
+  openInOs?: boolean;
+}): Promise<string | null> {
+  const payloadSections = buildPayloadSections(sections);
+  if (payloadSections.length === 0) return null;
+
+  if (!isLiveBackend()) return null;
+  try {
+    const resp = await fetch("/api/invoices/print-booklet-pdf", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ sections: payloadSections, includeOriginals, savePaper, openInOs }),
+    });
+    if (!resp.ok) return null;
+    const data = (await resp.json()) as { pdfUrl?: string };
+    return data.pdfUrl ? resolveBackendUrl(data.pdfUrl) : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function printBookletSectionsPdf({
   sections,
   includeOriginals = true,
@@ -33,41 +72,40 @@ export async function printBookletSectionsPdf({
   includeOriginals?: boolean;
   savePaper?: boolean;
 }): Promise<boolean> {
+  const payloadSections = buildPayloadSections(sections);
+  if (payloadSections.length === 0) return false;
+
   if (!isLiveBackend()) {
     window.print();
     return false;
   }
 
-  const payloadSections = sections
-    .map((sec) => ({
-      ids: sec.invoiceIds,
-      sheetHtml: serializeSheetDom(sec.sheetElement),
-    }))
-    .filter((sec) => sec.ids.length > 0 || Boolean(sec.sheetHtml));
-  if (payloadSections.length === 0) return false;
-
-  const win = window.open("about:blank", "_blank");
-  try {
-    const resp = await fetch("/api/invoices/print-booklet-pdf", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ sections: payloadSections, includeOriginals, savePaper }),
+  if (isTauriRuntime()) {
+    const pdfUrl = await generateBookletSectionsPdf({
+      sections,
+      includeOriginals,
+      savePaper,
+      openInOs: true,
     });
-    if (!resp.ok) {
-      win?.close();
+    if (!pdfUrl) {
       window.print();
       return false;
     }
-    const data = (await resp.json()) as { pdfUrl?: string };
-    if (!data.pdfUrl) {
+    return true;
+  }
+
+  const win = window.open("about:blank", "_blank");
+  try {
+    const pdfUrl = await generateBookletSectionsPdf({ sections, includeOriginals, savePaper });
+    if (!pdfUrl) {
       win?.close();
       window.print();
       return false;
     }
     if (win) {
-      win.location.href = data.pdfUrl;
+      win.location.href = pdfUrl;
     } else {
-      window.location.href = data.pdfUrl;
+      window.location.href = pdfUrl;
     }
     return true;
   } catch {
