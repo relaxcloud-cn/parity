@@ -61,6 +61,7 @@ fn build_invoice(spec: &TestInv<'_>) -> Invoice {
         taxi_meta: None,
         entertainment_meta: None,
         substitute_meta: None,
+        extra_attachments: Vec::new(),
         approval_instance_id: None,
         created_at,
     }

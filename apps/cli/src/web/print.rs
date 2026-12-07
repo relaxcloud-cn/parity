@@ -267,6 +267,12 @@ pub async fn post_invoice_print_pages(
             {
                 collected.extend(build_doc_pages(inv, itin, "itinerary", "配套行程单"));
             }
+            for (idx, extra) in inv.extra_attachments.iter().enumerate() {
+                if !extra.trim().is_empty() {
+                    let role = format!("extra_{}", idx + 1);
+                    collected.extend(build_doc_pages(inv, extra, &role, "付款截图/佐证"));
+                }
+            }
         }
         collected
     })

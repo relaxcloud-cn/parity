@@ -261,6 +261,7 @@ async fn approval_provider_dry_run_never_performs_network_request() {
         entertainment_meta: None,
         role: invoice_core::model::InvoiceRole::Normal,
         substitute_meta: None,
+        extra_attachments: Vec::new(),
         approval_instance_id: None,
         created_at: fixed_ts(),
     };
@@ -302,6 +303,7 @@ fn build_auto_form_json_maps_feishu_widgets_with_exact_cents_and_attachments() {
         entertainment_meta: None,
         role: invoice_core::model::InvoiceRole::Normal,
         substitute_meta: None,
+        extra_attachments: Vec::new(),
         approval_instance_id: None,
         created_at: fixed_ts(),
     };

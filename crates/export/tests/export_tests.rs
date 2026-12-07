@@ -62,6 +62,7 @@ fn make_daily_taxi(day: u32, cents: i64) -> Invoice {
         entertainment_meta: None,
         role: invoice_core::model::InvoiceRole::Normal,
         substitute_meta: None,
+        extra_attachments: Vec::new(),
         approval_instance_id: None,
         created_at: fixed_ts(),
     }

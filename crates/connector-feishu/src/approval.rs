@@ -289,20 +289,13 @@ impl FeishuApprovalProvider {
         let mut seen = Vec::new();
         let mut codes = Vec::new();
         for inv in invoices {
-            let paths = [
-                Some(inv.file_path.as_str()),
-                inv.taxi_meta
-                    .as_ref()
-                    .and_then(|t| t.itinerary_pdf_path.as_deref()),
-            ];
-            for raw in paths.into_iter().flatten() {
-                let trimmed = raw.trim();
-                if trimmed.is_empty() || seen.iter().any(|p| p == trimmed) {
+            for raw in inv.all_attachment_paths() {
+                if seen.iter().any(|p| p == raw) {
                     continue;
                 }
-                let path = Path::new(trimmed);
+                let path = Path::new(raw);
                 if path.is_file() {
-                    seen.push(trimmed.to_string());
+                    seen.push(raw.to_string());
                     let code = self.upload_attachment(token, path).await?;
                     codes.push(code);
                 }

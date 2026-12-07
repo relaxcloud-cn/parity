@@ -118,6 +118,9 @@ function InvoiceInspectorBody({ current }: { current: InvoiceRow }) {
             </Text>
           )}
           {current.hasItinerary && <Badge variant="success" label="含行程单" />}
+          {(current.extraAttachmentCount ?? 0) > 0 && (
+            <Badge variant="info" label={`含 ${current.extraAttachmentCount} 份补充附件`} />
+          )}
         </HStack>
       </VStack>
 

@@ -98,6 +98,7 @@ fn to_invoice_row(inv: &Invoice) -> InvoiceRowDto {
             .as_ref()
             .and_then(|m| m.itinerary_pdf_path.as_ref())
             .is_some(),
+        extra_attachment_count: inv.extra_attachments.len(),
         role: inv.role,
         ticket_face_yuan: sub.and_then(|m| m.ticket_face_cents).map(format_cents_yuan),
         actual_paid_yuan: sub.and_then(|m| m.actual_paid_cents).map(format_cents_yuan),

@@ -219,6 +219,7 @@ fn build_invoice_from_fields(
         entertainment_meta: None,
         role: invoice_core::model::InvoiceRole::Normal,
         substitute_meta: None,
+        extra_attachments: Vec::new(),
         approval_instance_id: None,
         created_at: now,
     };

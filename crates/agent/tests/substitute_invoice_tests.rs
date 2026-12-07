@@ -49,6 +49,7 @@ fn make_record(
             ticket_face_cents: Some(amount_cents),
             ..SubstituteMeta::default()
         }),
+        extra_attachments: Vec::new(),
         approval_instance_id: None,
         created_at: Utc::now(),
     }

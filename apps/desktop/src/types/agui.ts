@@ -82,6 +82,7 @@ export interface InvoiceRow {
   status: InvoiceStatus;
   invoiceNumber?: string;
   hasItinerary?: boolean;
+  extraAttachmentCount?: number;
   role?: InvoiceRole;
   ticketFaceYuan?: string;
   actualPaidYuan?: string;

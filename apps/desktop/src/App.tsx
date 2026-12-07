@@ -1,12 +1,10 @@
 import { AnimatePresence } from "motion/react";
 import { useEffect } from "react";
 import { useShallow } from "zustand/react/shallow";
-import { AgentStreamPane } from "./components/AgentStreamPane";
 import { NavRail } from "./components/NavRail";
-import { SourcesPane } from "./components/SourcesPane";
-import { StudioPane } from "./components/StudioPane";
 import { TopBar } from "./components/TopBar";
 import { UpdateBanner } from "./components/UpdateBanner";
+import { WorkbenchSplitLayout } from "./components/WorkbenchSplitLayout";
 import { OriginalFilePreviewModal } from "./components/sheets/OriginalFilePreviewModal";
 import { AnimatedContent } from "./components/ui/AnimatedContent";
 import { P5RStageBackdrop } from "./components/ui/P5RStageBackdrop";
@@ -74,13 +72,7 @@ export function App() {
                 className="print-reset h-full"
               >
                 {activeNav === "batches" && <BatchesHomeView />}
-                {activeNav === "workbench" && (
-                  <div className="print-reset grid h-full grid-cols-[29fr_43fr_28fr] gap-3 overflow-hidden">
-                    <SourcesPane />
-                    <AgentStreamPane />
-                    <StudioPane />
-                  </div>
-                )}
+                {activeNav === "workbench" && <WorkbenchSplitLayout />}
                 {activeNav === "approvals" && <ApprovalHistoryView />}
                 {activeNav === "memory" && <MemoryView />}
                 {activeNav === "usage" && <UsageMonitorView />}

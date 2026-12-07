@@ -123,6 +123,8 @@ struct UpsertInvoiceArgs {
     description: String,
     #[serde(default)]
     file_path: String,
+    #[serde(default)]
+    extra_attachments: Vec<String>,
     rail_meta: Option<RailTicketMeta>,
     taxi_meta: Option<TaxiItineraryMeta>,
     entertainment_meta: Option<EntertainmentMeta>,
@@ -166,6 +168,12 @@ fn build_invoice_from_args(args: Value) -> Result<Invoice, AgentError> {
         status: input.status.unwrap_or(InvoiceStatus::Pending),
         description: input.description,
         file_path: input.file_path,
+        extra_attachments: input
+            .extra_attachments
+            .into_iter()
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+            .collect(),
         business_fingerprint: String::new(),
         rail_meta: input.rail_meta,
         taxi_meta: input.taxi_meta,
@@ -181,6 +189,87 @@ fn build_invoice_from_args(args: Value) -> Result<Invoice, AgentError> {
     Ok(inv)
 }
 
+fn ledger_upsert_schema() -> Value {
+    json!({
+        "type": "object",
+        "required": ["amount_cents", "seller_name", "description"],
+        "properties": {
+            "id": { "type": "string" },
+            "role": {
+                "type": "string",
+                "enum": ["normal", "uninvoiced_expense", "substitute"],
+                "description": "票据角色：normal=正常报销发票/海外收据（默认）；uninvoiced_expense=无发票实付支出（待找替票）；substitute=专门用于冲抵无票支出的替票"
+            },
+            "source_ref": { "type": "string" },
+            "vendor_kind": {
+                "type": "string",
+                "enum": ["railway12306", "didi", "nuo_nuo", "generic_vat", "foreign_receipt"],
+                "description": "海外报销收据/水单（无国内税号）请使用 foreign_receipt，并在 description 注明原币种及折算人民币金额"
+            },
+            "invoice_number": { "type": "string" },
+            "issue_date": { "type": "string" },
+            "service_date": { "type": "string" },
+            "amount_cents": { "type": "integer" },
+            "net_amount_cents": { "type": "integer" },
+            "tax_cents": { "type": "integer" },
+            "seller_name": { "type": "string" },
+            "buyer_name": { "type": "string" },
+            "buyer_tax_id": { "type": "string" },
+            "category": { "type": "string", "enum": ["daily", "travel", "entertainment", "needs_review"] },
+            "project_name": { "type": "string" },
+            "status": { "type": "string", "enum": ["pending", "needs_input", "confirmed", "skipped_duplicate", "submitted"] },
+            "description": {
+                "type": "string",
+                "description": "最终用于打印贴票单与提交审批的正式费用事由/摘要（简洁、客观、规范）。若命中 <memory> 中的客户、地标或项目映射，必须写出具体客户/项目名称（如「拜访XX客户市内交通」「XX项目差旅交通」），严禁笼统泛写为「拜访客户」「因公外出」；严禁写入「疑似」「存疑」「可能」「待确认」「请确认」「建议归入」「私人行程」等核验推理措辞（核验疑点仅在 show_card 卡片或对话中说明）。"
+            },
+            "file_path": { "type": "string" },
+            "extra_attachments": {
+                "type": "array",
+                "items": { "type": "string" },
+                "description": "补充佐证附件本地路径数组（如用户上传的海外订阅付款截图、支付宝/信用卡扣款截图、餐饮消费水单等，例如 data/uploads/xxx.png）。更新已有票据时会自动与已有附件合并去重，不会覆盖主原件 file_path。"
+            },
+            "rail_meta": {
+                "type": "object",
+                "description": "12306 铁路电子客票元数据",
+                "properties": {
+                    "ticket_no": { "type": "string" },
+                    "train_no": { "type": "string" },
+                    "from_station": { "type": "string" },
+                    "to_station": { "type": "string" },
+                    "travel_date": { "type": "string", "description": "YYYY-MM-DD" },
+                    "seat_class": { "type": "string" }
+                },
+                "required": ["train_no", "from_station", "to_station", "travel_date"]
+            },
+            "taxi_meta": {
+                "type": "object",
+                "description": "滴滴/网约车配套行程单元数据（vendor_kind=didi 时必填）",
+                "properties": {
+                    "city": { "type": "string" },
+                    "start_time": { "type": "string" },
+                    "origin": { "type": "string" },
+                    "destination": { "type": "string" },
+                    "itinerary_pdf_path": { "type": "string" }
+                },
+                "required": ["origin", "destination"]
+            },
+            "entertainment_meta": {
+                "type": "object",
+                "description": "招待费补充信息",
+                "properties": {
+                    "client_name": { "type": "string" },
+                    "location": { "type": "string" },
+                    "reason": { "type": "string" }
+                }
+            },
+            "allow_duplicate": {
+                "type": "boolean",
+                "description": "仅在用户通过 duplicate_alert 卡片明确确认仍要报销时设为 true"
+            }
+        }
+    })
+}
+
 #[async_trait]
 impl AgentTool for LedgerUpsertTool {
     fn spec(&self) -> ToolSpec {
@@ -189,79 +278,7 @@ impl AgentTool for LedgerUpsertTool {
             description: "写入或更新发票记录到本地 SQLite 账本，自动计算业务指纹并运行财务 Verifier 校验。\
                 重要：即使将票据标记为 skipped_duplicate（已排除重复），也必须填写或保留完整的 invoice_number、issue_date、service_date、file_path、rail_meta/taxi_meta 与具体消费摘要（车次/起终点/日期/行程明细），严禁把 description 写成“重复票据，用户确认跳过”这类空泛文案覆盖原内容。"
                 .to_string(),
-            parameters_schema: json!({
-                "type": "object",
-                "required": ["amount_cents", "seller_name", "description"],
-                "properties": {
-                    "id": { "type": "string" },
-                    "role": {
-                        "type": "string",
-                        "enum": ["normal", "uninvoiced_expense", "substitute"],
-                        "description": "票据角色：normal=正常报销发票/海外收据（默认）；uninvoiced_expense=无发票实付支出（待找替票）；substitute=专门用于冲抵无票支出的替票"
-                    },
-                    "source_ref": { "type": "string" },
-                    "vendor_kind": {
-                        "type": "string",
-                        "enum": ["railway12306", "didi", "nuo_nuo", "generic_vat", "foreign_receipt"],
-                        "description": "海外报销收据/水单（无国内税号）请使用 foreign_receipt，并在 description 注明原币种及折算人民币金额"
-                    },
-                    "invoice_number": { "type": "string" },
-                    "issue_date": { "type": "string" },
-                    "service_date": { "type": "string" },
-                    "amount_cents": { "type": "integer" },
-                    "net_amount_cents": { "type": "integer" },
-                    "tax_cents": { "type": "integer" },
-                    "seller_name": { "type": "string" },
-                    "buyer_name": { "type": "string" },
-                    "buyer_tax_id": { "type": "string" },
-                    "category": { "type": "string", "enum": ["daily", "travel", "entertainment", "needs_review"] },
-                    "project_name": { "type": "string" },
-                    "status": { "type": "string", "enum": ["pending", "needs_input", "confirmed", "skipped_duplicate", "submitted"] },
-                    "description": {
-                        "type": "string",
-                        "description": "最终用于打印贴票单与提交审批的正式费用事由/摘要（简洁、客观、规范）。若命中 <memory> 中的客户、地标或项目映射，必须写出具体客户/项目名称（如「拜访XX客户市内交通」「XX项目差旅交通」），严禁笼统泛写为「拜访客户」「因公外出」；严禁写入「疑似」「存疑」「可能」「待确认」「请确认」「建议归入」「私人行程」等核验推理措辞（核验疑点仅在 show_card 卡片或对话中说明）。"
-                    },
-                    "file_path": { "type": "string" },
-                    "rail_meta": {
-                        "type": "object",
-                        "description": "12306 铁路电子客票元数据",
-                        "properties": {
-                            "ticket_no": { "type": "string" },
-                            "train_no": { "type": "string" },
-                            "from_station": { "type": "string" },
-                            "to_station": { "type": "string" },
-                            "travel_date": { "type": "string", "description": "YYYY-MM-DD" },
-                            "seat_class": { "type": "string" }
-                        },
-                        "required": ["train_no", "from_station", "to_station", "travel_date"]
-                    },
-                    "taxi_meta": {
-                        "type": "object",
-                        "description": "滴滴/网约车配套行程单元数据（vendor_kind=didi 时必填）",
-                        "properties": {
-                            "city": { "type": "string" },
-                            "start_time": { "type": "string" },
-                            "origin": { "type": "string" },
-                            "destination": { "type": "string" },
-                            "itinerary_pdf_path": { "type": "string" }
-                        },
-                        "required": ["origin", "destination"]
-                    },
-                    "entertainment_meta": {
-                        "type": "object",
-                        "description": "招待费补充信息",
-                        "properties": {
-                            "client_name": { "type": "string" },
-                            "location": { "type": "string" },
-                            "reason": { "type": "string" }
-                        }
-                    },
-                    "allow_duplicate": {
-                        "type": "boolean",
-                        "description": "仅在用户通过 duplicate_alert 卡片明确确认仍要报销时设为 true"
-                    }
-                }
-            }),
+            parameters_schema: ledger_upsert_schema(),
             permission: ToolPermission::LocalWrite,
         }
     }

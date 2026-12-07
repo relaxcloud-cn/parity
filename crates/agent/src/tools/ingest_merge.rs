@@ -18,12 +18,28 @@ fn is_generic_skip_desc(desc: &str) -> bool {
             || trimmed.contains("重复报销"))
 }
 
-pub(crate) fn merge_existing_invoice(
+fn merge_attachments(inv: &mut Invoice, prev_file_path: String, prev_extras: Vec<String>) {
+    if inv.file_path.trim().is_empty() {
+        inv.file_path = prev_file_path;
+    }
+    let mut merged_extras = prev_extras;
+    for path in inv.extra_attachments.drain(..) {
+        let trimmed = path.trim();
+        if !trimmed.is_empty()
+            && trimmed != inv.file_path.trim()
+            && !merged_extras.iter().any(|p| p == trimmed)
+        {
+            merged_extras.push(trimmed.to_string());
+        }
+    }
+    inv.extra_attachments = merged_extras;
+}
+
+fn find_previous_invoice(
     guard: &Ledger,
-    inv: &mut Invoice,
+    inv: &Invoice,
     has_explicit_id: bool,
-    has_explicit_status: bool,
-) {
+) -> Option<(Invoice, bool)> {
     let same_batch_prev = if has_explicit_id {
         guard.get_invoice(inv.id).ok().flatten()
     } else {
@@ -38,24 +54,34 @@ pub(crate) fn merge_existing_invoice(
                 })
         })
     };
-    let (prev, adopt_id) = match same_batch_prev {
-        Some(p) => (p, true),
+    match same_batch_prev {
+        Some(p) => Some((p, true)),
         None if inv.status == InvoiceStatus::SkippedDuplicate => {
-            let Some(hist) = guard.list_invoices(None).ok().and_then(|list| {
-                list.into_iter().find(|e| {
-                    e.batch_id != inv.batch_id
-                        && !is_generic_skip_desc(&e.description)
-                        && ((inv.invoice_number.is_some()
-                            && e.invoice_number == inv.invoice_number)
-                            || (e.seller_name == inv.seller_name
-                                && e.amount_cents == inv.amount_cents))
-                })
-            }) else {
-                return;
-            };
-            (hist, false)
+            guard.list_invoices(None).ok().and_then(|list| {
+                list.into_iter()
+                    .find(|e| {
+                        e.batch_id != inv.batch_id
+                            && !is_generic_skip_desc(&e.description)
+                            && ((inv.invoice_number.is_some()
+                                && e.invoice_number == inv.invoice_number)
+                                || (e.seller_name == inv.seller_name
+                                    && e.amount_cents == inv.amount_cents))
+                    })
+                    .map(|hist| (hist, false))
+            })
         }
-        None => return,
+        None => None,
+    }
+}
+
+pub(crate) fn merge_existing_invoice(
+    guard: &Ledger,
+    inv: &mut Invoice,
+    has_explicit_id: bool,
+    has_explicit_status: bool,
+) {
+    let Some((prev, adopt_id)) = find_previous_invoice(guard, inv, has_explicit_id) else {
+        return;
     };
 
     if adopt_id {
@@ -89,9 +115,7 @@ pub(crate) fn merge_existing_invoice(
         inv.category = prev.category;
     }
     inv.project_name = inv.project_name.take().or(prev.project_name);
-    if inv.file_path.trim().is_empty() {
-        inv.file_path = prev.file_path;
-    }
+    merge_attachments(inv, prev.file_path, prev.extra_attachments);
     inv.taxi_meta = inv.taxi_meta.take().or(prev.taxi_meta);
     inv.rail_meta = inv.rail_meta.take().or(prev.rail_meta);
     inv.entertainment_meta = inv.entertainment_meta.take().or(prev.entertainment_meta);

@@ -34,6 +34,7 @@ pub struct InvoiceRowDto {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub invoice_number: Option<String>,
     pub has_itinerary: bool,
+    pub extra_attachment_count: usize,
     pub role: InvoiceRole,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ticket_face_yuan: Option<String>,
@@ -79,6 +80,7 @@ pub fn snapshot_invoices(ledger: &Arc<Mutex<Ledger>>) -> Vec<InvoiceRowDto> {
                             .as_ref()
                             .and_then(|m| m.itinerary_pdf_path.as_ref())
                             .is_some(),
+                        extra_attachment_count: inv.extra_attachments.len(),
                         role: inv.role,
                         ticket_face_yuan: sub
                             .and_then(|m| m.ticket_face_cents)

@@ -1,10 +1,11 @@
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { Divider } from "@astryxdesign/core/Divider";
+import { IconButton } from "@astryxdesign/core/IconButton";
 import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import { HStack, VStack } from "@astryxdesign/core/Stack";
 import { Text } from "@astryxdesign/core/Text";
-import { Download, Eye, FileText, Printer } from "lucide-react";
+import { Download, Eye, FileText, Maximize2, Minimize2, Printer } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { type SheetTab, useWorkbenchStore } from "../lib/useWorkbenchStore";
 import { InvoiceInspectorPanel } from "./InvoiceInspectorPanel";
@@ -13,7 +14,12 @@ import { EditableReimbursementSheet } from "./sheets/EditableReimbursementSheet"
 import { OriginalAttachmentsPrintSection } from "./sheets/OriginalAttachmentsPrintSection";
 import { PrintPreviewModal } from "./sheets/PrintPreviewModal";
 
-export function StudioPane() {
+interface StudioPaneProps {
+  rightExpanded?: boolean;
+  onToggleRightExpand?: () => void;
+}
+
+export function StudioPane({ rightExpanded = false, onToggleRightExpand }: StudioPaneProps = {}) {
   const {
     invoices,
     config,
@@ -57,26 +63,38 @@ export function StudioPane() {
           style={{ contain: "layout style paint" }}
           className={previewMode === "sheet" && !printModalOpen ? "print-reset" : "no-print"}
         >
-          <VStack paddingInline={3} paddingBlock={2} className="no-print">
-            <SegmentedControl
-              label="工作区视图"
-              size="sm"
-              layout="fill"
-              value={previewMode}
-              onChange={(val) => setPreviewMode(val as "invoice" | "sheet")}
-            >
-              <SegmentedControlItem
-                value="invoice"
-                label="票据操作"
-                icon={<FileText size={14} />}
+          <HStack paddingInline={3} paddingBlock={2} gap={1.5} vAlign="center" className="no-print">
+            <div className="min-w-0 flex-1">
+              <SegmentedControl
+                label="工作区视图"
+                size="sm"
+                layout="fill"
+                value={previewMode}
+                onChange={(val) => setPreviewMode(val as "invoice" | "sheet")}
+              >
+                <SegmentedControlItem
+                  value="invoice"
+                  label="票据操作"
+                  icon={<FileText size={14} />}
+                />
+                <SegmentedControlItem
+                  value="sheet"
+                  label="贴票单与打印"
+                  icon={<Printer size={14} />}
+                />
+              </SegmentedControl>
+            </div>
+            {onToggleRightExpand && (
+              <IconButton
+                size="sm"
+                variant="ghost"
+                label={rightExpanded ? "还原右侧宽度" : "展开右侧面板"}
+                tooltip={rightExpanded ? "还原默认宽度" : "展开右侧面板"}
+                icon={rightExpanded ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+                onClick={onToggleRightExpand}
               />
-              <SegmentedControlItem
-                value="sheet"
-                label="贴票单与打印"
-                icon={<Printer size={14} />}
-              />
-            </SegmentedControl>
-          </VStack>
+            )}
+          </HStack>
 
           <Divider />
 

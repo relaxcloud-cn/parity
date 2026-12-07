@@ -36,6 +36,7 @@ export function PacketAttachmentsBar({
     .map((id) => byId.get(id))
     .filter((inv): inv is InvoiceRow => inv !== undefined);
   const itineraryCount = matched.filter((inv) => inv.hasItinerary).length;
+  const extraCount = matched.reduce((sum, inv) => sum + (inv.extraAttachmentCount ?? 0), 0);
 
   return (
     <div className="rounded-xl border border-border bg-muted/40 px-3 py-2.5">
@@ -43,7 +44,8 @@ export function PacketAttachmentsBar({
         <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-secondary">
           <Paperclip className="h-3.5 w-3.5 text-accent" />
           随单上传原件（{invoiceIds.length} 份发票
-          {itineraryCount > 0 ? ` + ${itineraryCount} 份行程单` : ""}）
+          {itineraryCount > 0 ? ` + ${itineraryCount} 份行程单` : ""}
+          {extraCount > 0 ? ` + ${extraCount} 份佐证` : ""}）
         </span>
         <button
           type="button"
@@ -69,6 +71,11 @@ export function PacketAttachmentsBar({
               {inv.hasItinerary && (
                 <span className="shrink-0 rounded bg-[var(--color-accent-muted)] px-1 text-[10px] text-accent">
                   +行程单
+                </span>
+              )}
+              {(inv.extraAttachmentCount ?? 0) > 0 && (
+                <span className="shrink-0 rounded bg-[var(--color-accent-muted)] px-1 text-[10px] text-accent">
+                  +{inv.extraAttachmentCount}佐证
                 </span>
               )}
             </button>

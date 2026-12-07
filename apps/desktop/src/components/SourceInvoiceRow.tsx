@@ -142,6 +142,9 @@ export const SourceInvoiceRow = memo(function SourceInvoiceRow({
               </Text>
 
               <HStack vAlign="center" gap={0.5} style={{ flexShrink: 0 }}>
+                {(row.extraAttachmentCount ?? 0) > 0 && (
+                  <Badge variant="info" label={`+${row.extraAttachmentCount} 附件`} />
+                )}
                 {meta.highlightBadge && <Badge variant={meta.badge} label={meta.label} />}
                 <div
                   onPointerDown={(e) => e.stopPropagation()}

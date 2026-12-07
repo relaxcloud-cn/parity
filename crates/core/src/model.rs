@@ -162,6 +162,9 @@ pub struct Invoice {
     pub description: String,
     /// 发票原件路径（PDF/OFD）
     pub file_path: String,
+    /// 补充佐证附件路径（如订阅付款截图、消费水单/小票等，与原件一并预览、打印与提交飞书审批）
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub extra_attachments: Vec<String>,
     /// 业务指纹（用于跨渠道/补开票去重）
     pub business_fingerprint: String,
     pub rail_meta: Option<RailTicketMeta>,
@@ -188,7 +191,27 @@ impl Invoice {
     /// 发票是否已关联本地原件文件（PDF/OFD/图片）
     #[must_use]
     pub fn has_original_file(&self) -> bool {
-        !self.file_path.trim().is_empty()
+        !self.file_path.trim().is_empty() || !self.extra_attachments.is_empty()
+    }
+
+    /// 收集本票据关联的全部本地文件路径（主原件 + 行程单 + 补充佐证附件，自动去重）
+    #[must_use]
+    pub fn all_attachment_paths(&self) -> Vec<&str> {
+        let mut out: Vec<&str> = Vec::new();
+        let itin = self
+            .taxi_meta
+            .as_ref()
+            .and_then(|t| t.itinerary_pdf_path.as_deref());
+        let candidates = std::iter::once(self.file_path.as_str())
+            .chain(itin)
+            .chain(self.extra_attachments.iter().map(String::as_str));
+        for raw in candidates {
+            let t = raw.trim();
+            if !t.is_empty() && !out.contains(&t) {
+                out.push(t);
+            }
+        }
+        out
     }
 
     /// 从 `source_ref` 或 `description` 中提取云端发票下载链接（如诺诺/百望短链）
