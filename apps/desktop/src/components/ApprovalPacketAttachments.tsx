@@ -1,7 +1,25 @@
 import { Button } from "@astryxdesign/core/Button";
 import { CheckCircle2, Eye, Paperclip, RotateCcw } from "lucide-react";
+import { useEffect, useState } from "react";
+import { type FeishuFieldOptionsMap, fetchFeishuFieldOptions } from "../lib/approvalApi";
 import { useWorkbenchStore } from "../lib/useWorkbenchStore";
 import type { InvoiceRow } from "../types/agui";
+
+export function useFeishuFieldOptions(): FeishuFieldOptionsMap | null {
+  const [schemaOpts, setSchemaOpts] = useState<FeishuFieldOptionsMap | null>(null);
+  useEffect(() => {
+    let alive = true;
+    void fetchFeishuFieldOptions()
+      .then((res) => {
+        if (alive) setSchemaOpts(res);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, []);
+  return schemaOpts;
+}
 
 export function PacketAttachmentsBar({
   invoiceIds,

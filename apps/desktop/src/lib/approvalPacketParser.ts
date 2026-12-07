@@ -1,4 +1,21 @@
-import type { ApprovalPreviewField } from "./approvalApi";
+import type { ApprovalPreviewField, FeishuFieldOptionsMap } from "./approvalApi";
+
+export function mergeFieldOptions(
+  fields: ApprovalPreviewField[],
+  schemaOpts: FeishuFieldOptionsMap | null,
+): ApprovalPreviewField[] {
+  if (!schemaOpts) return fields;
+  return fields.map((f) => {
+    const opts = schemaOpts.options[f.id];
+    const cOpts = schemaOpts.childOptions[f.id];
+    if (!opts && !cOpts) return f;
+    return {
+      ...f,
+      ...(opts ? { options: opts } : {}),
+      ...(cOpts ? { childOptions: cOpts } : {}),
+    };
+  });
+}
 
 export interface AgUiApprovalPacket {
   key: string;

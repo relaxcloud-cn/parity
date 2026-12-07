@@ -5,7 +5,11 @@ import {
   reopenFeishuApproval,
   submitFeishuApproval,
 } from "../lib/approvalApi";
-import { type AgUiApprovalPacket, parseApprovalPackets } from "../lib/approvalPacketParser";
+import {
+  type AgUiApprovalPacket,
+  mergeFieldOptions,
+  parseApprovalPackets,
+} from "../lib/approvalPacketParser";
 import { useWorkbenchStore } from "../lib/useWorkbenchStore";
 import type { AgUiCard, CardAction } from "../types/agui";
 import { ApprovalFieldPreview } from "./ApprovalFieldPreview";
@@ -13,6 +17,7 @@ import {
   PacketAttachmentsBar,
   PacketSubmitBar,
   PacketSubmittedBanner,
+  useFeishuFieldOptions,
 } from "./ApprovalPacketAttachments";
 import { FeishuErrorActionCard } from "./FeishuErrorActionCard";
 import { GlareHover } from "./ui/GlareHover";
@@ -47,10 +52,14 @@ export function ApprovalPacketsDeck({ card, packets, onAction }: Props) {
   const [reopenNotice, setReopenNotice] = useState<string | null>(null);
   const [batchProgress, setBatchProgress] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const schemaOpts = useFeishuFieldOptions();
 
   const safeIdx = activeIdx < packets.length ? activeIdx : 0;
   const active = packets[safeIdx];
-  const activeFields = active ? (fieldEdits[active.key] ?? active.fields) : [];
+  const activeFields = useMemo(
+    () => mergeFieldOptions(active ? (fieldEdits[active.key] ?? active.fields) : [], schemaOpts),
+    [active, fieldEdits, schemaOpts],
+  );
   const activeCode = active ? submittedMap[active.key] : undefined;
   const submittedCount = Object.keys(submittedMap).length;
   const remainingPackets = packets.filter((p) => !submittedMap[p.key]);

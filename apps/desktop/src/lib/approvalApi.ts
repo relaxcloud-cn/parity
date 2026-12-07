@@ -59,6 +59,26 @@ export async function fetchApprovalPreview(invoiceIds?: string[]): Promise<Appro
   return data;
 }
 
+export interface FeishuFieldOptionsMap {
+  options: Record<string, string[]>;
+  childOptions: Record<string, Record<string, string[]>>;
+}
+
+export async function fetchFeishuFieldOptions(
+  invoiceIds?: string[],
+): Promise<FeishuFieldOptionsMap> {
+  const payload = await fetchApprovalPreview(invoiceIds);
+  const options: Record<string, string[]> = {};
+  const childOptions: Record<string, Record<string, string[]>> = {};
+  for (const f of payload.fields) {
+    if (f.options && f.options.length > 0) options[f.id] = f.options;
+    if (f.childOptions && Object.keys(f.childOptions).length > 0) {
+      childOptions[f.id] = f.childOptions;
+    }
+  }
+  return { options, childOptions };
+}
+
 export async function submitFeishuApproval(
   invoiceIds: string[],
   formJson?: string,
