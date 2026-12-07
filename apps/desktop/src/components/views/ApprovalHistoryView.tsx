@@ -38,7 +38,8 @@ export function ApprovalHistoryView() {
   const [selectedMonth, setSelectedMonth] = useState<string | null>(null);
   const [stats, setStats] = useState<LedgerStatsPayload | null>(null);
 
-  const dataVersion = `${reimbursedLedger.length}:${invoices.length}`;
+  const settledSignature = sessions.map((s) => `${s.threadId}:${s.settledAt ?? ""}`).join("|");
+  const dataVersion = `${reimbursedLedger.length}:${invoices.length}:${settledSignature}`;
   const loadStats = useCallback(async () => {
     try {
       const payload = await fetchLedgerStats({ period, dateBasis, month: selectedMonth });
@@ -86,6 +87,15 @@ export function ApprovalHistoryView() {
     } finally {
       setSyncing(false);
     }
+  };
+
+  const handleSettle = async (threadId: string, settled: boolean) => {
+    const ok = await settleSession(threadId, settled);
+    if (ok) {
+      await hydrateFromBackend();
+      await loadStats();
+    }
+    return ok;
   };
 
   const handleRevertToConfirmed = async (id: string) => {
@@ -176,7 +186,7 @@ export function ApprovalHistoryView() {
         />
       )}
 
-      <BatchSettlementPanel sessions={sessions} onSettle={settleSession} onOpenBatch={openBatch} />
+      <BatchSettlementPanel sessions={sessions} onSettle={handleSettle} onOpenBatch={openBatch} />
 
       <div className="border border-border bg-card shadow-xs rounded-[20px] p-5">
         <ReimbursedLedgerTable

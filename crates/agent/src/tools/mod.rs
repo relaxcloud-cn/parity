@@ -1,5 +1,6 @@
 pub mod action_tools;
 pub mod approval_history_tools;
+pub mod approval_reopen_tool;
 pub mod card_binding;
 mod card_normalize;
 pub mod codemode_tool;
@@ -29,6 +30,7 @@ use action_tools::{ApprovalSubmitTool, ShowCardTool};
 use approval_history_tools::{
     ApprovalHistoryQueryTool, ApprovalHistorySyncTool, ApprovalTemplateInspectTool,
 };
+use approval_reopen_tool::ApprovalReopenTool;
 pub use codemode_tool::{CodemodeTool, register_codemode_tool};
 use config_tools::{ConfigGetTool, ConfigUpdateTool};
 use file_tools::{InspectFileTool, RenderPrintPacketTool};
@@ -93,7 +95,13 @@ pub fn register_builtin_tools(
         registry.register(Arc::new(ApprovalTemplateInspectTool::new_optional(Some(
             Arc::clone(&provider),
         ))));
+        registry.register(Arc::new(ApprovalReopenTool::new(
+            Arc::clone(&ledger),
+            Some(Arc::clone(&provider)),
+        )));
         registry.register(Arc::new(ApprovalSubmitTool::new(ledger, provider)));
+    } else {
+        registry.register(Arc::new(ApprovalReopenTool::new(ledger, None)));
     }
 }
 

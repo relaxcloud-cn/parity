@@ -1,4 +1,27 @@
+import type { InvoiceRow } from "../types/agui";
 import type { ApprovalPreviewField, FeishuFieldOptionsMap } from "./approvalApi";
+
+export function deriveSubmittedMap(
+  packets: AgUiApprovalPacket[],
+  invoices: InvoiceRow[],
+  localMap: Record<string, string>,
+): Record<string, string> {
+  const byId = new Map(invoices.map((inv) => [inv.id, inv]));
+  const merged: Record<string, string> = { ...localMap };
+  for (const pkt of packets) {
+    if (merged[pkt.key] || pkt.invoiceIds.length === 0) continue;
+    const matched = pkt.invoiceIds
+      .map((id) => byId.get(id))
+      .filter((inv): inv is InvoiceRow => inv !== undefined);
+    if (
+      matched.length === pkt.invoiceIds.length &&
+      matched.every((i) => i.status === "submitted")
+    ) {
+      merged[pkt.key] = matched.find((i) => i.approvalInstanceId)?.approvalInstanceId ?? "已提交";
+    }
+  }
+  return merged;
+}
 
 export function mergeFieldOptions(
   fields: ApprovalPreviewField[],

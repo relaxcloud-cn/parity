@@ -491,4 +491,9 @@ pub trait ApprovalProvider: Send + Sync {
         };
         self.submit_invoice_approval(first, dry_run).await
     }
+
+    /// 撤回远端审批实例（如飞书审批被打回或填错科目需重提）
+    async fn cancel_approval_instance(&self, _instance_code: &str) -> anyhow::Result<()> {
+        anyhow::bail!("approval provider does not support remote cancel")
+    }
 }

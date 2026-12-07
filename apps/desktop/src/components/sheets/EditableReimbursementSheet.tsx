@@ -14,7 +14,7 @@ interface Props {
 export function EditableReimbursementSheet({ tab, invoices, config }: Props) {
   return (
     <div
-      className="mx-auto w-full max-w-[760px] bg-white p-7 text-[12px] text-black"
+      className="print-reset mx-auto w-full max-w-[760px] bg-white p-7 text-[12px] text-black"
       style={{ fontFamily: '"Songti SC", "SimSun", "STSong", "PingFang SC", serif' }}
     >
       {tab === "daily" && <DailyExpenseSheet invoices={invoices} config={config} />}

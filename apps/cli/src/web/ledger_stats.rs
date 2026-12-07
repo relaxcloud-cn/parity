@@ -5,7 +5,7 @@ use axum::Json;
 use axum::extract::{Query, State};
 use chrono::{Datelike, NaiveDate, Utc};
 use invoice_core::db::Ledger;
-use invoice_core::model::{InvoiceCategory, InvoiceRole, InvoiceStatus};
+use invoice_core::model::{Invoice, InvoiceCategory, InvoiceRole, InvoiceStatus};
 
 use crate::web::ledger_stats_dto::AdvanceAcc;
 pub use crate::web::ledger_stats_dto::{
@@ -180,6 +180,22 @@ fn resolve_window(
     }
 }
 
+pub(crate) fn is_submitted_invoice_in_flight(
+    inv: &Invoice,
+    batch_settled: &HashMap<String, bool>,
+    hist_status: &HashMap<String, String>,
+) -> bool {
+    if let Some(bid) = inv.batch_id.as_deref()
+        && let Some(&settled) = batch_settled.get(bid)
+    {
+        return !settled;
+    }
+    inv.approval_instance_id
+        .as_deref()
+        .and_then(|id| hist_status.get(id))
+        .is_some_and(|st| st == "PENDING")
+}
+
 fn load_entries_and_advance(
     ledger: &Arc<Mutex<Ledger>>,
     date_basis: &str,
@@ -189,11 +205,18 @@ fn load_entries_and_advance(
     };
     let all_invoices = guard.list_invoices(None).unwrap_or_default();
     let historical = guard.list_historical_approvals().unwrap_or_default();
-    let batch_titles: HashMap<String, String> = guard
-        .list_workbench_sessions()
-        .unwrap_or_default()
+    let sessions = guard.list_workbench_sessions().unwrap_or_default();
+    let batch_titles: HashMap<String, String> = sessions
+        .iter()
+        .map(|s| (s.thread_id.clone(), s.title.clone()))
+        .collect();
+    let batch_settled: HashMap<String, bool> = sessions
         .into_iter()
-        .map(|s| (s.thread_id, s.title))
+        .map(|s| (s.thread_id, s.settled_at.is_some()))
+        .collect();
+    let hist_status: HashMap<String, String> = historical
+        .iter()
+        .map(|h| (h.instance_id.clone(), h.status.clone()))
         .collect();
 
     let mut entries = Vec::new();
@@ -212,9 +235,10 @@ fn load_entries_and_advance(
             } else {
                 inv.effective_date().unwrap_or(submitted_date)
             };
+            let in_flight = is_submitted_invoice_in_flight(&inv, &batch_settled, &hist_status);
             entries.push(LedgerEntry {
                 amount_cents: inv.amount_cents,
-                is_pending: false,
+                is_pending: in_flight,
                 effective_date,
                 category: Some(inv.category),
                 project_name: inv.project_name,

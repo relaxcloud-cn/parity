@@ -5,6 +5,17 @@ use serde_json::{Number, Value, json};
 use crate::auth::FeishuAuth;
 use crate::error::FeishuError;
 
+pub(crate) fn approval_file_upload_url(base_url: &str) -> String {
+    let trimmed = base_url.trim_end_matches('/');
+    if trimmed == "https://open.feishu.cn" {
+        "https://www.feishu.cn/approval/openapi/v2/file/upload".to_string()
+    } else if trimmed == "https://open.larksuite.com" {
+        "https://www.larksuite.com/approval/openapi/v2/file/upload".to_string()
+    } else {
+        format!("{trimmed}/approval/openapi/v2/file/upload")
+    }
+}
+
 /// 调用飞书官方接口撤回审批实例（`POST /open-apis/approval/v4/instances/cancel`）
 pub async fn cancel_feishu_approval_instance(
     auth: &FeishuAuth,

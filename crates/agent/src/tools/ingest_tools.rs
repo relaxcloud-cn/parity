@@ -228,6 +228,11 @@ fn ledger_upsert_schema() -> Value {
                 "items": { "type": "string" },
                 "description": "补充佐证附件本地路径数组（如用户上传的海外订阅付款截图、支付宝/信用卡扣款截图、餐饮消费水单等，例如 data/uploads/xxx.png）。更新已有票据时会自动与已有附件合并去重，不会覆盖主原件 file_path。"
             },
+            "remove_extra_attachments": {
+                "type": "array",
+                "items": { "type": "string" },
+                "description": "要从该票据移除的补充佐证附件路径或文件名列表（用于解绑误关联的付款截图）"
+            },
             "rail_meta": {
                 "type": "object",
                 "description": "12306 铁路电子客票元数据",
@@ -256,16 +261,9 @@ fn ledger_upsert_schema() -> Value {
             "entertainment_meta": {
                 "type": "object",
                 "description": "招待费补充信息",
-                "properties": {
-                    "client_name": { "type": "string" },
-                    "location": { "type": "string" },
-                    "reason": { "type": "string" }
-                }
+                "properties": { "client_name": { "type": "string" }, "location": { "type": "string" }, "reason": { "type": "string" } }
             },
-            "allow_duplicate": {
-                "type": "boolean",
-                "description": "仅在用户通过 duplicate_alert 卡片明确确认仍要报销时设为 true"
-            }
+            "allow_duplicate": { "type": "boolean", "description": "仅在用户通过 duplicate_alert 卡片明确确认仍要报销时设为 true" }
         }
     })
 }
@@ -301,6 +299,17 @@ impl AgentTool for LedgerUpsertTool {
             .get("allow_duplicate")
             .and_then(Value::as_bool)
             .unwrap_or(false);
+        let remove_extras: Vec<String> = args
+            .get("remove_extra_attachments")
+            .and_then(Value::as_array)
+            .map(|arr| {
+                arr.iter()
+                    .filter_map(Value::as_str)
+                    .map(|s| s.trim().to_string())
+                    .filter(|s| !s.is_empty())
+                    .collect()
+            })
+            .unwrap_or_default();
         let net_cents = args.get("net_amount_cents").and_then(Value::as_i64);
         let mut inv = build_invoice_from_args(args)?;
         if inv.batch_id.is_none() {
@@ -312,7 +321,13 @@ impl AgentTool for LedgerUpsertTool {
             message: "ledger lock poisoned".to_string(),
         })?;
 
-        merge_existing_invoice(&guard, &mut inv, has_explicit_id, has_explicit_status);
+        merge_existing_invoice(
+            &guard,
+            &mut inv,
+            has_explicit_id,
+            has_explicit_status,
+            &remove_extras,
+        );
 
         let duplicate_hit = if !allow_duplicate
             && !matches!(

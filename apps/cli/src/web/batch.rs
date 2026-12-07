@@ -106,6 +106,7 @@ fn to_invoice_row(inv: &Invoice) -> InvoiceRowDto {
         substitute_linked: sub.is_some_and(|m| !m.target_expense_ids.is_empty()),
         source_url: inv.cloud_download_url(),
         has_original_file: inv.has_original_file(),
+        approval_instance_id: inv.approval_instance_id.clone(),
     }
 }
 
@@ -193,6 +194,40 @@ pub fn snapshot_sessions(ledger: &Arc<Mutex<Ledger>>) -> Vec<SessionSummaryDto> 
         .unwrap_or_default()
 }
 
+fn submitted_invoice_to_reimbursed_dto(
+    inv: &Invoice,
+    batch_titles: &HashMap<String, String>,
+    batch_settled: &HashMap<String, bool>,
+    hist_status: &HashMap<String, String>,
+) -> ReimbursedRecordDto {
+    let batch_title = inv
+        .batch_id
+        .as_ref()
+        .and_then(|bid| batch_titles.get(bid).cloned());
+    let in_flight =
+        crate::web::ledger_stats::is_submitted_invoice_in_flight(inv, batch_settled, hist_status);
+    ReimbursedRecordDto {
+        id: inv.id.to_string(),
+        source: if inv.approval_instance_id.is_some() {
+            "feishu".to_string()
+        } else {
+            "manual".to_string()
+        },
+        title: inv.seller_name.clone(),
+        summary: inv.description.clone(),
+        amount_yuan: format_cents_yuan(inv.amount_cents),
+        status: if in_flight { "PENDING" } else { "APPROVED" }.to_string(),
+        submitted_at: inv.created_at.format("%Y-%m-%d").to_string(),
+        service_date: inv.effective_date().map(|d| d.to_string()),
+        category: Some(inv.category),
+        project_name: inv.project_name.clone(),
+        invoice_number: inv.invoice_number.clone(),
+        batch_id: inv.batch_id.clone(),
+        batch_title,
+        file_url: resolve_viewable_file_url(&inv.file_path),
+    }
+}
+
 /// 全局共享的「历史已报销台账」：汇总所有批次已提交（Submitted）票据 + 外部有效历史审批记录（不包含未报销票据）
 pub fn snapshot_reimbursed_ledger(ledger: &Arc<Mutex<Ledger>>) -> Vec<ReimbursedRecordDto> {
     let Ok(guard) = ledger.lock() else {
@@ -202,49 +237,31 @@ pub fn snapshot_reimbursed_ledger(ledger: &Arc<Mutex<Ledger>>) -> Vec<Reimbursed
         .list_invoices(Some(InvoiceStatus::Submitted))
         .unwrap_or_default();
     let historical = guard.list_historical_approvals().unwrap_or_default();
-    let batch_titles: HashMap<String, String> = guard
-        .list_workbench_sessions()
-        .unwrap_or_default()
+    let sessions = guard.list_workbench_sessions().unwrap_or_default();
+    let batch_titles: HashMap<String, String> = sessions
+        .iter()
+        .map(|s| (s.thread_id.clone(), s.title.clone()))
+        .collect();
+    let batch_settled: HashMap<String, bool> = sessions
         .into_iter()
-        .map(|s| (s.thread_id, s.title))
+        .map(|s| (s.thread_id, s.settled_at.is_some()))
+        .collect();
+    let hist_status: HashMap<String, String> = historical
+        .iter()
+        .map(|h| (h.instance_id.clone(), h.status.clone()))
         .collect();
 
     let mut records: Vec<(DateTime<Utc>, ReimbursedRecordDto)> = Vec::new();
     let mut seen_keys: HashSet<String> = HashSet::new();
 
     for inv in submitted_invoices {
-        let manual_key = format!("manual:{}", inv.id);
-        seen_keys.insert(manual_key);
+        seen_keys.insert(format!("manual:{}", inv.id));
         if let Some(inst) = &inv.approval_instance_id {
             seen_keys.insert(inst.clone());
         }
-        let batch_title = inv
-            .batch_id
-            .as_ref()
-            .and_then(|bid| batch_titles.get(bid).cloned());
-        records.push((
-            inv.created_at,
-            ReimbursedRecordDto {
-                id: inv.id.to_string(),
-                source: if inv.approval_instance_id.is_some() {
-                    "feishu".to_string()
-                } else {
-                    "manual".to_string()
-                },
-                title: inv.seller_name.clone(),
-                summary: inv.description.clone(),
-                amount_yuan: format_cents_yuan(inv.amount_cents),
-                status: "APPROVED".to_string(),
-                submitted_at: inv.created_at.format("%Y-%m-%d").to_string(),
-                service_date: inv.effective_date().map(|d| d.to_string()),
-                category: Some(inv.category),
-                project_name: inv.project_name.clone(),
-                invoice_number: inv.invoice_number.clone(),
-                batch_id: inv.batch_id.clone(),
-                batch_title,
-                file_url: resolve_viewable_file_url(&inv.file_path),
-            },
-        ));
+        let dto =
+            submitted_invoice_to_reimbursed_dto(&inv, &batch_titles, &batch_settled, &hist_status);
+        records.push((inv.created_at, dto));
     }
 
     for hist in historical {

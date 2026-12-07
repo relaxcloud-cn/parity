@@ -195,9 +195,44 @@ fn resolve_card_action_label(
     }
 }
 
+async fn resume_runtime_card_action(
+    state: &ServerState,
+    session: &mut invoice_agent::runtime::AgentSession,
+    mut action: CardAction,
+    thread_id: &str,
+    sink: &crate::web::hub::LiveRecordingSink,
+) -> &'static str {
+    let Some(runtime) = state.runtime.read().ok().and_then(|g| g.clone()) else {
+        return "completed";
+    };
+    session.max_steps = session.max_steps.max(crate::agents::MAIN_AGENT_MAX_STEPS);
+    let local_applied = apply_duplicate_card_decision(state, &mut action)
+        || apply_classify_card_decision(state, &mut action);
+    if local_applied {
+        emit_state_snapshot(state, thread_id, sink);
+    }
+    session.refresh_system_prompt(state.build_current_system_prompt());
+    let res = runtime.resume_with_card_action(session, action, sink).await;
+    emit_state_snapshot(state, thread_id, sink);
+    if let Err(err) = res {
+        let benign =
+            local_applied && matches!(err, invoice_agent::error::AgentError::SessionNotSuspended);
+        if !benign {
+            if !matches!(err, invoice_agent::error::AgentError::MaxStepsExceeded(_)) {
+                sink.emit(AgUiEvent::RunError {
+                    run_id: "run_error".to_string(),
+                    message: err.to_string(),
+                });
+            }
+            return "error";
+        }
+    }
+    "completed"
+}
+
 pub async fn post_card_action(
     State(state): State<ServerState>,
-    Json(mut action): Json<CardAction>,
+    Json(action): Json<CardAction>,
 ) -> Response {
     let kickoff_action = build_kickoff_action_prompt(&action);
     let label = resolve_card_action_label(&state, &action, kickoff_action.as_ref());
@@ -245,27 +280,17 @@ pub async fn post_card_action(
             .await;
         }
 
-        if !handled && let Some(runtime) = state.runtime.read().ok().and_then(|g| g.clone()) {
-            session.max_steps = session.max_steps.max(crate::agents::MAIN_AGENT_MAX_STEPS);
-            if apply_duplicate_card_decision(&state, &mut action)
-                || apply_classify_card_decision(&state, &mut action)
-            {
-                emit_state_snapshot(&state, &thread_id, &sink);
-            }
-            session.refresh_system_prompt(state.build_current_system_prompt());
-            let res = runtime
-                .resume_with_card_action(&mut session, action, &sink)
-                .await;
+        if !handled
+            && action.action == "confirm_approval"
+            && !matches!(session.status, RunStatus::Suspended { .. })
+        {
+            handled = true;
             emit_state_snapshot(&state, &thread_id, &sink);
-            if let Err(err) = res {
-                run_status = "error";
-                if !matches!(err, invoice_agent::error::AgentError::MaxStepsExceeded(_)) {
-                    sink.emit(AgUiEvent::RunError {
-                        run_id: "run_error".to_string(),
-                        message: err.to_string(),
-                    });
-                }
-            }
+        }
+
+        if !handled {
+            run_status =
+                resume_runtime_card_action(&state, &mut session, action, &thread_id, &sink).await;
         }
         finish_live_run(&state.live_run, &state.ledger, run_status, started_at);
         commit_session_after_run(

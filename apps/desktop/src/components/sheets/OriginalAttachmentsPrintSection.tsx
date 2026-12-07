@@ -95,7 +95,11 @@ export function OriginalAttachmentsPrintSection({
               return (
                 <div
                   key={page.id}
-                  className={slotIdx > 0 ? "border-t border-dashed border-black/[0.18] pt-3.5" : ""}
+                  className={
+                    slotIdx > 0
+                      ? "print-slot-divider border-t border-dashed border-black/[0.18] pt-3.5"
+                      : ""
+                  }
                 >
                   <div className="mb-1.5 flex items-center justify-between gap-2 text-[11px] text-[#424245]">
                     <span className="truncate font-medium">
@@ -119,10 +123,8 @@ export function OriginalAttachmentsPrintSection({
                       <img
                         src={page.imageUrl}
                         alt={`${page.docLabel} - ${page.filename}`}
-                        className={`w-full object-contain ${
-                          layout === "2up"
-                            ? "print-img-2up max-h-[420px]"
-                            : "print-img-1up max-h-[920px]"
+                        className={`h-auto w-full object-contain ${
+                          layout === "2up" ? "print-img-2up" : "print-img-1up"
                         }`}
                       />
                     </div>

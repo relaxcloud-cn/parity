@@ -6,7 +6,6 @@ import { StudioPane } from "./StudioPane";
 const STORAGE_KEY = "invoice_agent_workbench_split_v1";
 const DEFAULT_LEFT = 29;
 const DEFAULT_RIGHT = 28;
-const EXPANDED_RIGHT = 46;
 const MIN_LEFT = 18;
 const MAX_LEFT = 38;
 const MIN_RIGHT = 22;
@@ -80,7 +79,6 @@ function SplitHandle({
 
 export function WorkbenchSplitLayout() {
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const lastCompactRightRef = useRef(DEFAULT_RIGHT);
   const [split, setSplit] = useState<SplitState>(readStoredSplit);
   const [dragging, setDragging] = useState<"left" | "right" | null>(null);
 
@@ -135,20 +133,6 @@ export function WorkbenchSplitLayout() {
     setSplit({ left: DEFAULT_LEFT, right: DEFAULT_RIGHT });
   }, []);
 
-  const isRightExpanded = split.right >= 42;
-  const toggleRightExpand = useCallback(() => {
-    setSplit((prev) => {
-      if (prev.right >= 42) {
-        const targetRight = clamp(lastCompactRightRef.current, MIN_RIGHT, 38);
-        return { left: prev.left, right: targetRight };
-      }
-      lastCompactRightRef.current = prev.right;
-      const targetRight = EXPANDED_RIGHT;
-      const nextLeft = Math.min(prev.left, 100 - targetRight - MIN_CENTER);
-      return { left: Math.max(MIN_LEFT, nextLeft), right: targetRight };
-    });
-  }, []);
-
   const centerPct = Math.max(MIN_CENTER, 100 - split.left - split.right);
 
   return (
@@ -176,7 +160,7 @@ export function WorkbenchSplitLayout() {
       />
 
       <div className="print-reset h-full min-w-0 shrink-0" style={{ width: `${split.right}%` }}>
-        <StudioPane rightExpanded={isRightExpanded} onToggleRightExpand={toggleRightExpand} />
+        <StudioPane />
       </div>
     </div>
   );

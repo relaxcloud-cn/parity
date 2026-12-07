@@ -81,6 +81,77 @@ fn collect_sorted_pngs(dir: &Path) -> Vec<PathBuf> {
     files
 }
 
+/// 检测页面最底端是否存在“与正文隔开大片纯白空带的孤立页码（如滴滴行程单底部的页码 1/1）”，
+/// 若命中则返回正文截止百分比（用于先裁掉孤立页码再做四周去白边），避免误裁满页多行行程单。
+fn detect_isolated_footer_cutoff_pct(png_path: &Path) -> Option<usize> {
+    let output = Command::new("magick")
+        .arg(png_path)
+        .args([
+            "-colorspace",
+            "Gray",
+            "-threshold",
+            "96%",
+            "-scale",
+            "1x100!",
+            "txt:-",
+        ])
+        .output()
+        .ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    let text = String::from_utf8_lossy(&output.stdout);
+    let mut non_white: Vec<usize> = Vec::new();
+    for (idx, line) in text.lines().skip(1).enumerate() {
+        if !line.contains("gray(255)") && !line.contains("white") {
+            non_white.push(idx);
+        }
+    }
+    let last = *non_white.last()?;
+    if last < 92 {
+        return None;
+    }
+    let mut footer_start = last;
+    for &y in non_white.iter().rev().skip(1) {
+        if footer_start.saturating_sub(y) <= 2 {
+            footer_start = y;
+        } else {
+            if footer_start.saturating_sub(y) >= 12 && last.saturating_sub(footer_start) <= 4 {
+                return Some((y + 2).min(95));
+            }
+            break;
+        }
+    }
+    None
+}
+
+fn trim_png_whitespace(png_path: &Path) {
+    let mut cmd = Command::new("magick");
+    cmd.arg(png_path);
+    if let Some(cut_pct) = detect_isolated_footer_cutoff_pct(png_path) {
+        cmd.args([
+            "-gravity",
+            "North",
+            "-crop",
+            &format!("100%x{cut_pct}%+0+0"),
+            "+repage",
+        ]);
+    }
+    let _ = cmd
+        .args([
+            "-fuzz",
+            "3%",
+            "-trim",
+            "+repage",
+            "-bordercolor",
+            "white",
+            "-border",
+            "24",
+        ])
+        .arg(png_path)
+        .status();
+}
+
 fn render_pdf_to_pngs(pdf_path: &Path) -> Vec<PathBuf> {
     let Ok(meta) = std::fs::metadata(pdf_path) else {
         return Vec::new();
@@ -90,7 +161,12 @@ fn render_pdf_to_pngs(pdf_path: &Path) -> Vec<PathBuf> {
         .ok()
         .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
         .map_or(0, |d| d.as_secs());
-    let key = fnv1a_hex(&format!("{}:{}:{}", pdf_path.display(), meta.len(), mtime));
+    let key = fnv1a_hex(&format!(
+        "v3_smart_trim:{}:{}:{}",
+        pdf_path.display(),
+        meta.len(),
+        mtime
+    ));
     let cache_dir = PathBuf::from("data/preview_cache").join(key);
     let existing = collect_sorted_pngs(&cache_dir);
     if !existing.is_empty() {
@@ -104,13 +180,19 @@ fn render_pdf_to_pngs(pdf_path: &Path) -> Vec<PathBuf> {
     let status = Command::new("pdftoppm")
         .arg("-png")
         .arg("-r")
-        .arg("180")
+        .arg("260")
         .arg(pdf_path)
         .arg(&prefix)
         .status();
 
     match status {
-        Ok(s) if s.success() => collect_sorted_pngs(&cache_dir),
+        Ok(s) if s.success() => {
+            let pngs = collect_sorted_pngs(&cache_dir);
+            for png in &pngs {
+                trim_png_whitespace(png);
+            }
+            pngs
+        }
         _ => Vec::new(),
     }
 }

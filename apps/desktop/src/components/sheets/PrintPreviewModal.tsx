@@ -3,8 +3,9 @@ import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/Segme
 import { HStack } from "@astryxdesign/core/Stack";
 import { Text } from "@astryxdesign/core/Text";
 import { Download, FileSpreadsheet, Package, Paperclip, Printer, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
+import { printBookletPdf, printBookletSectionsPdf } from "../../lib/printBooklet";
 import { type SheetTab, useWorkbenchStore } from "../../lib/useWorkbenchStore";
 import { EditableReimbursementSheet } from "./EditableReimbursementSheet";
 import {
@@ -43,6 +44,12 @@ export function PrintPreviewModal() {
   const [includeOriginals, setIncludeOriginals] = useState(true);
   const [layout, setLayout] = useState<PrintLayoutMode>("2up");
   const [attachmentPages, setAttachmentPages] = useState(0);
+  const [printingPdf, setPrintingPdf] = useState(false);
+  const sheetRefs = useRef<Record<SheetTab, HTMLDivElement | null>>({
+    daily: null,
+    travel: null,
+    entertainment: null,
+  });
 
   useEffect(() => {
     if (!printModalOpen) return;
@@ -56,11 +63,31 @@ export function PrintPreviewModal() {
   if (!printModalOpen) return null;
 
   const activeMeta = SHEET_TABS.find((t) => t.key === sheetTab) ?? SHEET_TABS[0];
-  const matched = invoices.filter(
-    (i) => i.category === sheetTab && (i.status === "confirmed" || i.status === "submitted"),
+  const printableInvoices = invoices.filter(
+    (i) =>
+      i.role !== "uninvoiced_expense" && (i.status === "confirmed" || i.status === "submitted"),
   );
+  const byTab: Record<SheetTab, typeof invoices> = {
+    daily: printableInvoices.filter((i) => i.category === "daily"),
+    travel: printableInvoices.filter((i) => i.category === "travel"),
+    entertainment: printableInvoices.filter((i) => i.category === "entertainment"),
+  };
+  const matched = byTab[sheetTab];
+  const nonEmptyTabs = SHEET_TABS.filter((t) => byTab[t.key].length > 0);
   const xlsxFile = artifacts.find((a) => a.kind === "xlsx");
   const zipFile = artifacts.find((a) => a.kind === "zip");
+
+  const handlePrintAll = () => {
+    const sections = nonEmptyTabs.map((t) => ({
+      invoiceIds: byTab[t.key].map((i) => i.id),
+      sheetElement: sheetRefs.current[t.key],
+    }));
+    if (sections.length === 0) return;
+    setPrintingPdf(true);
+    void printBookletSectionsPdf({ sections, includeOriginals }).finally(() =>
+      setPrintingPdf(false),
+    );
+  };
 
   return (
     <div className="print-reset fixed inset-0 z-50 flex flex-col bg-overlay backdrop-blur-xs">
@@ -135,12 +162,46 @@ export function PrintPreviewModal() {
               }}
             />
           )}
+          {nonEmptyTabs.length > 1 && (
+            <Button
+              variant="secondary"
+              size="sm"
+              isLoading={printingPdf}
+              label={`仅打${activeMeta?.label ?? "当前类"}`}
+              onClick={() => {
+                setPrintingPdf(true);
+                void printBookletPdf({
+                  invoiceIds: matched.map((i) => i.id),
+                  sheetElement: sheetRefs.current[sheetTab],
+                  includeOriginals,
+                }).finally(() => setPrintingPdf(false));
+              }}
+            />
+          )}
           <Button
             variant="primary"
             size="sm"
-            label={includeOriginals ? "打印成册" : "仅打报销单"}
+            isLoading={printingPdf}
+            label={
+              nonEmptyTabs.length > 1
+                ? `全部打印（${printableInvoices.length}笔）`
+                : includeOriginals
+                  ? "打印成册"
+                  : "仅打报销单"
+            }
             icon={<Printer className="h-3.5 w-3.5" />}
-            onClick={() => window.print()}
+            onClick={() => {
+              if (nonEmptyTabs.length > 1) {
+                handlePrintAll();
+                return;
+              }
+              setPrintingPdf(true);
+              void printBookletPdf({
+                invoiceIds: matched.map((i) => i.id),
+                sheetElement: sheetRefs.current[sheetTab],
+                includeOriginals,
+              }).finally(() => setPrintingPdf(false));
+            }}
           />
           <Button
             variant="ghost"
@@ -153,9 +214,21 @@ export function PrintPreviewModal() {
       </div>
 
       <div className="print-reset flex-1 overflow-auto bg-muted p-6">
-        <div className="paper-sheet print-reset mx-auto max-w-[794px] rounded-xl border border-border bg-white text-black shadow-lg">
-          <EditableReimbursementSheet tab={sheetTab} invoices={matched} config={config} />
-        </div>
+        {SHEET_TABS.map((t) => (
+          <div
+            key={t.key}
+            ref={(el) => {
+              sheetRefs.current[t.key] = el;
+            }}
+            className={
+              t.key === sheetTab
+                ? "paper-sheet print-reset mx-auto max-w-[794px] rounded-xl border border-border bg-white text-black shadow-lg"
+                : "hidden"
+            }
+          >
+            <EditableReimbursementSheet tab={t.key} invoices={byTab[t.key]} config={config} />
+          </div>
+        ))}
         {includeOriginals && (
           <OriginalAttachmentsPrintSection
             invoices={matched}

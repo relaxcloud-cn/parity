@@ -90,6 +90,7 @@ export interface InvoiceRow {
   substituteLinked?: boolean;
   sourceUrl?: string;
   hasOriginalFile?: boolean;
+  approvalInstanceId?: string;
 }
 
 export interface DesktopStatus {

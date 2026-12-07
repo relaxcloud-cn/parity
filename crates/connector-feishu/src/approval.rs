@@ -13,7 +13,9 @@ pub use crate::approval_form::{
     ApprovalPreviewField, build_approval_preview_fields, build_auto_form_json,
     merge_historical_schema_options, parse_feishu_form_summary,
 };
-use crate::approval_submit_normalize::normalize_form_for_feishu_submit;
+use crate::approval_submit_normalize::{
+    approval_file_upload_url, cancel_feishu_approval_instance, normalize_form_for_feishu_submit,
+};
 use crate::auth::FeishuAuth;
 use crate::error::FeishuError;
 
@@ -219,17 +221,6 @@ pub struct FeishuApprovalProvider {
     auth: Arc<FeishuAuth>,
     approval_code: String,
     user_open_id: String,
-}
-
-fn approval_file_upload_url(base_url: &str) -> String {
-    let trimmed = base_url.trim_end_matches('/');
-    if trimmed == "https://open.feishu.cn" {
-        "https://www.feishu.cn/approval/openapi/v2/file/upload".to_string()
-    } else if trimmed == "https://open.larksuite.com" {
-        "https://www.larksuite.com/approval/openapi/v2/file/upload".to_string()
-    } else {
-        format!("{trimmed}/approval/openapi/v2/file/upload")
-    }
 }
 
 impl FeishuApprovalProvider {
@@ -485,5 +476,17 @@ impl ApprovalProvider for FeishuApprovalProvider {
             .ok_or_else(|| FeishuError::InvalidResponse("missing instance_code".to_string()))?
             .instance_code;
         Ok(code)
+    }
+
+    async fn cancel_approval_instance(&self, instance_code: &str) -> anyhow::Result<()> {
+        let auth = &self.auth;
+        cancel_feishu_approval_instance(
+            auth,
+            &self.approval_code,
+            instance_code,
+            &self.user_open_id,
+        )
+        .await?;
+        Ok(())
     }
 }

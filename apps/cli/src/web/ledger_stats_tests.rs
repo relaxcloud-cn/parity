@@ -219,3 +219,53 @@ fn computes_all_period_trend_and_breakdowns() {
     assert_eq!(stats.top_projects[0].name, "项目Beta");
     assert_eq!(stats.top_vendors[0].name, "铁路客运A");
 }
+
+#[test]
+fn unsettled_batch_submitted_invoices_count_as_in_flight_until_settled() {
+    let ledger = Ledger::open_in_memory().expect("in-memory ledger");
+    let now = Utc::now();
+    ledger
+        .upsert_workbench_session(&invoice_core::db::WorkbenchSessionRecord {
+            thread_id: "batch-unsettled".to_string(),
+            title: "2026年12月报销".to_string(),
+            status: "completed".to_string(),
+            agent_session_json: "{}".to_string(),
+            timeline_json: "[]".to_string(),
+            created_at: now,
+            updated_at: now,
+        })
+        .expect("upsert session");
+    ledger
+        .upsert_invoice(
+            &build_invoice(&TestInv {
+                batch_id: "batch-unsettled",
+                seller: "科技公司A",
+                amount_cents: 98_802,
+                category: InvoiceCategory::Daily,
+                status: InvoiceStatus::Submitted,
+                role: InvoiceRole::Normal,
+                service_ymd: (2026, 12, 5),
+                created_ymd: (2026, 12, 7),
+                project: None,
+            }),
+            now,
+        )
+        .expect("upsert invoice");
+
+    let shared = Arc::new(Mutex::new(ledger));
+    let today = NaiveDate::from_ymd_opt(2026, 12, 7).expect("date");
+    let before = compute_ledger_stats(&shared, &LedgerStatsQuery::default(), today);
+    assert_eq!(before.summary.approved_cents, 0);
+    assert_eq!(before.summary.in_flight_cents, 98_802);
+    assert_eq!(before.summary.in_flight_count, 1);
+
+    shared
+        .lock()
+        .expect("lock")
+        .set_workbench_session_settled("batch-unsettled", true, now)
+        .expect("settle");
+    let after = compute_ledger_stats(&shared, &LedgerStatsQuery::default(), today);
+    assert_eq!(after.summary.approved_cents, 98_802);
+    assert_eq!(after.summary.in_flight_cents, 0);
+    assert_eq!(after.summary.in_flight_count, 0);
+}

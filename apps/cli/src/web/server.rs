@@ -41,6 +41,7 @@ use crate::web::kickoff::build_batch_kickoff;
 use crate::web::ledger_stats::get_ledger_stats;
 use crate::web::llm_discover::{get_llm_discover, post_llm_models};
 use crate::web::print::post_invoice_print_pages;
+use crate::web::print_booklet::post_invoice_print_booklet_pdf;
 use crate::web::rules::{
     get_memory_suggestions, post_discover_habits, post_dismiss_habit_suggestion,
 };
@@ -435,6 +436,10 @@ fn build_router(state: ServerState) -> Router {
         .route("/api/invoices/update", post(post_invoice_update))
         .route("/api/fx/convert", post(post_fx_convert))
         .route("/api/invoices/print-pages", post(post_invoice_print_pages))
+        .route(
+            "/api/invoices/print-booklet-pdf",
+            post(post_invoice_print_booklet_pdf),
+        )
         .route("/api/memories", post(post_memory_upsert))
         .route("/api/memories/chat", post(post_habit_chat))
         .route(

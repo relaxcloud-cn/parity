@@ -1,12 +1,13 @@
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { Divider } from "@astryxdesign/core/Divider";
-import { IconButton } from "@astryxdesign/core/IconButton";
 import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import { HStack, VStack } from "@astryxdesign/core/Stack";
 import { Text } from "@astryxdesign/core/Text";
-import { Download, Eye, FileText, Maximize2, Minimize2, Printer } from "lucide-react";
+import { Download, Eye, FileText, Printer } from "lucide-react";
+import { useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
+import { printBookletSectionsPdf } from "../lib/printBooklet";
 import { type SheetTab, useWorkbenchStore } from "../lib/useWorkbenchStore";
 import { InvoiceInspectorPanel } from "./InvoiceInspectorPanel";
 import { StudioDeliveryBar } from "./StudioDeliveryBar";
@@ -14,12 +15,7 @@ import { EditableReimbursementSheet } from "./sheets/EditableReimbursementSheet"
 import { OriginalAttachmentsPrintSection } from "./sheets/OriginalAttachmentsPrintSection";
 import { PrintPreviewModal } from "./sheets/PrintPreviewModal";
 
-interface StudioPaneProps {
-  rightExpanded?: boolean;
-  onToggleRightExpand?: () => void;
-}
-
-export function StudioPane({ rightExpanded = false, onToggleRightExpand }: StudioPaneProps = {}) {
+export function StudioPane() {
   const {
     invoices,
     config,
@@ -46,55 +42,60 @@ export function StudioPane({ rightExpanded = false, onToggleRightExpand }: Studi
     })),
   );
 
-  const matched = invoices.filter(
+  const [printingPdf, setPrintingPdf] = useState(false);
+  const sheetRefs = useRef<Record<SheetTab, HTMLDivElement | null>>({
+    daily: null,
+    travel: null,
+    entertainment: null,
+  });
+  const printable = invoices.filter(
     (i) =>
-      i.role !== "uninvoiced_expense" &&
-      i.category === sheetTab &&
-      (i.status === "confirmed" || i.status === "submitted"),
+      i.role !== "uninvoiced_expense" && (i.status === "confirmed" || i.status === "submitted"),
   );
+  const byTab: Record<SheetTab, typeof invoices> = {
+    daily: printable.filter((i) => i.category === "daily"),
+    travel: printable.filter((i) => i.category === "travel"),
+    entertainment: printable.filter((i) => i.category === "entertainment"),
+  };
+  const matched = byTab[sheetTab];
+  const allTabs: SheetTab[] = ["daily", "travel", "entertainment"];
+  const nonEmptyTabs = allTabs.filter((t) => byTab[t].length > 0);
   const xlsxFile = artifacts.find((a) => a.kind === "xlsx");
   const zipFile = artifacts.find((a) => a.kind === "zip");
 
   return (
     <>
-      <Card padding={0} height="100%" elevation="low">
+      <Card
+        padding={0}
+        height="100%"
+        elevation="low"
+        className={previewMode === "sheet" && !printModalOpen ? "print-reset" : "no-print"}
+      >
         <VStack
           height="100%"
           style={{ contain: "layout style paint" }}
           className={previewMode === "sheet" && !printModalOpen ? "print-reset" : "no-print"}
         >
-          <HStack paddingInline={3} paddingBlock={2} gap={1.5} vAlign="center" className="no-print">
-            <div className="min-w-0 flex-1">
-              <SegmentedControl
-                label="工作区视图"
-                size="sm"
-                layout="fill"
-                value={previewMode}
-                onChange={(val) => setPreviewMode(val as "invoice" | "sheet")}
-              >
-                <SegmentedControlItem
-                  value="invoice"
-                  label="票据操作"
-                  icon={<FileText size={14} />}
-                />
-                <SegmentedControlItem
-                  value="sheet"
-                  label="贴票单与打印"
-                  icon={<Printer size={14} />}
-                />
-              </SegmentedControl>
-            </div>
-            {onToggleRightExpand && (
-              <IconButton
-                size="sm"
-                variant="ghost"
-                label={rightExpanded ? "还原右侧宽度" : "展开右侧面板"}
-                tooltip={rightExpanded ? "还原默认宽度" : "展开右侧面板"}
-                icon={rightExpanded ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
-                onClick={onToggleRightExpand}
+          <VStack paddingInline={3} paddingBlock={2} className="no-print">
+            <SegmentedControl
+              label="工作区视图"
+              size="sm"
+              layout="fill"
+              value={previewMode}
+              onChange={(val) => setPreviewMode(val as "invoice" | "sheet")}
+            >
+              <SegmentedControlItem
+                value="invoice"
+                label="票据操作"
+                icon={<FileText size={14} />}
               />
-            )}
-          </HStack>
+              <SegmentedControlItem
+                value="sheet"
+                label="贴票单与打印"
+                icon={<Printer size={14} />}
+              />
+            </SegmentedControl>
+          </VStack>
 
           <Divider />
 
@@ -134,9 +135,20 @@ export function StudioPane({ rightExpanded = false, onToggleRightExpand }: Studi
                   <Button
                     size="sm"
                     variant="primary"
+                    isLoading={printingPdf}
                     icon={<Printer size={13} />}
-                    label="打印成册"
-                    onClick={() => window.print()}
+                    label={nonEmptyTabs.length > 1 ? `全部打印(${printable.length})` : "打印成册"}
+                    onClick={() => {
+                      const tabsToPrint = nonEmptyTabs.length > 0 ? nonEmptyTabs : [sheetTab];
+                      setPrintingPdf(true);
+                      void printBookletSectionsPdf({
+                        sections: tabsToPrint.map((t) => ({
+                          invoiceIds: byTab[t].map((i) => i.id),
+                          sheetElement: sheetRefs.current[t],
+                        })),
+                        includeOriginals: true,
+                      }).finally(() => setPrintingPdf(false));
+                    }}
                   />
                 </HStack>
               </HStack>
@@ -145,9 +157,17 @@ export function StudioPane({ rightExpanded = false, onToggleRightExpand }: Studi
 
               <VStack padding={3} gap={3} isScrollable style={{ flex: 1 }} className="print-reset">
                 <div className="w-full shrink-0 overflow-x-auto rounded-lg border border-border bg-white shadow-xs print-reset">
-                  <div className="min-w-[520px] print-reset">
-                    <EditableReimbursementSheet tab={sheetTab} invoices={matched} config={config} />
-                  </div>
+                  {allTabs.map((t) => (
+                    <div
+                      key={t}
+                      ref={(el) => {
+                        sheetRefs.current[t] = el;
+                      }}
+                      className={t === sheetTab ? "min-w-[520px] print-reset" : "hidden"}
+                    >
+                      <EditableReimbursementSheet tab={t} invoices={byTab[t]} config={config} />
+                    </div>
+                  ))}
                 </div>
                 <div className="w-full shrink-0 print-reset">
                   <OriginalAttachmentsPrintSection invoices={matched} layout="2up" compact />

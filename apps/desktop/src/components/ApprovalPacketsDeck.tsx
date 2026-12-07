@@ -7,6 +7,7 @@ import {
 } from "../lib/approvalApi";
 import {
   type AgUiApprovalPacket,
+  deriveSubmittedMap,
   mergeFieldOptions,
   parseApprovalPackets,
 } from "../lib/approvalPacketParser";
@@ -60,9 +61,13 @@ export function ApprovalPacketsDeck({ card, packets, onAction }: Props) {
     () => mergeFieldOptions(active ? (fieldEdits[active.key] ?? active.fields) : [], schemaOpts),
     [active, fieldEdits, schemaOpts],
   );
-  const activeCode = active ? submittedMap[active.key] : undefined;
-  const submittedCount = Object.keys(submittedMap).length;
-  const remainingPackets = packets.filter((p) => !submittedMap[p.key]);
+  const effectiveSubmittedMap = useMemo(
+    () => deriveSubmittedMap(packets, invoices, submittedMap),
+    [packets, invoices, submittedMap],
+  );
+  const activeCode = active ? effectiveSubmittedMap[active.key] : undefined;
+  const submittedCount = Object.keys(effectiveSubmittedMap).length;
+  const remainingPackets = packets.filter((p) => !effectiveSubmittedMap[p.key]);
   const allDone = submittedCount >= packets.length && packets.length > 0;
 
   const grandTotal = useMemo(() => {
@@ -119,7 +124,7 @@ export function ApprovalPacketsDeck({ card, packets, onAction }: Props) {
     setReopenNotice(null);
     try {
       const res = await submitFeishuApproval(pkt.invoiceIds, buildFormJson(pkt));
-      const nextMap = { ...submittedMap, [pkt.key]: res.instanceCode };
+      const nextMap = { ...effectiveSubmittedMap, [pkt.key]: res.instanceCode };
       setSubmittedMap(nextMap);
       setArmedKey(null);
       setArmedAll(false);
@@ -141,7 +146,7 @@ export function ApprovalPacketsDeck({ card, packets, onAction }: Props) {
     setReopenNotice(null);
     try {
       const res = await reopenFeishuApproval({
-        instanceCode: code,
+        ...(code && code !== "已提交" ? { instanceCode: code } : {}),
         invoiceIds: pkt.invoiceIds,
         cancelRemote: true,
       });
@@ -164,10 +169,10 @@ export function ApprovalPacketsDeck({ card, packets, onAction }: Props) {
   const handleSubmitAllRemaining = async () => {
     const pending = packets
       .map((pkt, idx) => ({ pkt, idx }))
-      .filter(({ pkt }) => !submittedMap[pkt.key]);
+      .filter(({ pkt }) => !effectiveSubmittedMap[pkt.key]);
     if (pending.length === 0) return;
     setError(null);
-    let nextMap = { ...submittedMap };
+    let nextMap = { ...effectiveSubmittedMap };
     try {
       for (const [i, { pkt, idx }] of pending.entries()) {
         setActiveIdx(idx);
@@ -229,7 +234,7 @@ export function ApprovalPacketsDeck({ card, packets, onAction }: Props) {
                 activeIndex={safeIdx}
                 onChange={selectPacket}
                 cards={packets.map((pkt, idx) => {
-                  const done = Boolean(submittedMap[pkt.key]);
+                  const done = Boolean(effectiveSubmittedMap[pkt.key]);
                   const accent = ACCENT_PALETTE[idx % ACCENT_PALETTE.length];
                   return (
                     <GlareHover key={pkt.key} className="h-full rounded-2xl">
@@ -286,7 +291,7 @@ export function ApprovalPacketsDeck({ card, packets, onAction }: Props) {
           <div className="w-full min-w-0 flex-1 space-y-1.5">
             {packets.map((pkt, idx) => {
               const isCurrent = idx === safeIdx;
-              const done = Boolean(submittedMap[pkt.key]);
+              const done = Boolean(effectiveSubmittedMap[pkt.key]);
               const edited = Boolean(fieldEdits[pkt.key]);
               return (
                 <button

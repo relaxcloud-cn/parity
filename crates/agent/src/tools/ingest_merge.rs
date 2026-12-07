@@ -18,7 +18,12 @@ fn is_generic_skip_desc(desc: &str) -> bool {
             || trimmed.contains("重复报销"))
 }
 
-fn merge_attachments(inv: &mut Invoice, prev_file_path: String, prev_extras: Vec<String>) {
+fn merge_attachments(
+    inv: &mut Invoice,
+    prev_file_path: String,
+    prev_extras: Vec<String>,
+    remove_extras: &[String],
+) {
     if inv.file_path.trim().is_empty() {
         inv.file_path = prev_file_path;
     }
@@ -31,6 +36,17 @@ fn merge_attachments(inv: &mut Invoice, prev_file_path: String, prev_extras: Vec
         {
             merged_extras.push(trimmed.to_string());
         }
+    }
+    if !remove_extras.is_empty() {
+        merged_extras.retain(|existing| {
+            let file_name = std::path::Path::new(existing)
+                .file_name()
+                .and_then(|n| n.to_str())
+                .unwrap_or(existing.as_str());
+            !remove_extras
+                .iter()
+                .any(|rem| rem == existing || rem == file_name)
+        });
     }
     inv.extra_attachments = merged_extras;
 }
@@ -79,6 +95,7 @@ pub(crate) fn merge_existing_invoice(
     inv: &mut Invoice,
     has_explicit_id: bool,
     has_explicit_status: bool,
+    remove_extras: &[String],
 ) {
     let Some((prev, adopt_id)) = find_previous_invoice(guard, inv, has_explicit_id) else {
         return;
@@ -115,7 +132,7 @@ pub(crate) fn merge_existing_invoice(
         inv.category = prev.category;
     }
     inv.project_name = inv.project_name.take().or(prev.project_name);
-    merge_attachments(inv, prev.file_path, prev.extra_attachments);
+    merge_attachments(inv, prev.file_path, prev.extra_attachments, remove_extras);
     inv.taxi_meta = inv.taxi_meta.take().or(prev.taxi_meta);
     inv.rail_meta = inv.rail_meta.take().or(prev.rail_meta);
     inv.entertainment_meta = inv.entertainment_meta.take().or(prev.entertainment_meta);

@@ -155,39 +155,38 @@ function InvoiceInspectorBody({ current }: { current: InvoiceRow }) {
         </VStack>
 
         <VStack gap={1.5}>
-          <HStack hAlign="between" vAlign="center">
-            <Text type="label" color="secondary">
-              核验状态
-            </Text>
-            {isSubmitted && (
-              <Button
-                size="sm"
-                variant="ghost"
-                label="已提交 · 撤回并改回可报销"
-                onClick={() =>
-                  void reopenFeishuApproval({
-                    invoiceIds: [current.id],
-                    cancelRemote: true,
-                  }).then(() => hydrateFromBackend())
-                }
-              />
-            )}
-          </HStack>
+          <Text type="label" color="secondary">
+            核验状态
+          </Text>
           <SegmentedControl
             label="核验状态"
             size="sm"
             layout="fill"
             value={current.status}
-            onChange={(val) =>
+            onChange={(val) => {
+              const nextStatus = val as InvoiceStatus;
+              if (nextStatus === current.status) return;
+              if (isSubmitted) {
+                void reopenFeishuApproval({
+                  invoiceIds: [current.id],
+                  cancelRemote: true,
+                }).then(() =>
+                  nextStatus === "confirmed"
+                    ? hydrateFromBackend()
+                    : patchInvoice({ id: current.id, status: nextStatus }),
+                );
+                return;
+              }
               void patchInvoice({
                 id: current.id,
-                status: val as InvoiceStatus,
-              })
-            }
+                status: nextStatus,
+              });
+            }}
           >
             <SegmentedControlItem value="confirmed" label="可报销" />
             <SegmentedControlItem value="pending" label="待核验" />
             <SegmentedControlItem value="skipped_duplicate" label="排除" />
+            {isSubmitted && <SegmentedControlItem value="submitted" label="已提交" />}
           </SegmentedControl>
         </VStack>
 
