@@ -21,8 +21,6 @@
 
 <img src="docs/assets/parity-demo.webp" alt="Parity 真实工作台演示（AG-UI 卡片防重核验 · 贴票单预览 · 审批核对）" width="880" />
 
-<sub>🎬 真实产品界面录屏演示（100% 脱敏 Mock 数据，零个人隐私） · 📝 <a href="docs/video-script.md">完整分镜与口播配音脚本</a></sub>
-
 </div>
 
 ---

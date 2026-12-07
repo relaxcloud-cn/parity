@@ -21,8 +21,6 @@
 
 <img src="docs/assets/parity-demo.webp" alt="Parity Real Workbench Demo (AG-UI Dedup Cards, Cover Sheet Preview, Approval Dry-Run)" width="880" />
 
-<sub>🎬 Real Product UI Recording (100% sanitized mock data, zero PII) · 📝 <a href="docs/video-script.md">Storyboard &amp; Narration Script</a></sub>
-
 </div>
 
 ---
