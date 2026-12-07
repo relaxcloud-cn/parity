@@ -6,6 +6,8 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use chrono::Utc;
 use invoice_connector_feishu::approval::build_approval_preview_fields;
+use invoice_connector_feishu::approval_submit_normalize::cancel_feishu_approval_instance;
+use invoice_connector_feishu::auth::{FeishuAuth, FeishuCredentials};
 use invoice_core::fingerprint::format_yuan_cents;
 use invoice_core::model::{ApprovalProvider, HistoricalApproval, Invoice, InvoiceStatus};
 use serde::Deserialize;
@@ -242,6 +244,104 @@ pub async fn post_submit_feishu_approval(
     Json(json!({
         "ok": true,
         "instanceCode": instance_code,
+        "invoices": snapshot_batch_invoices(&state.ledger, &thread_id),
+        "reimbursedLedger": snapshot_reimbursed_ledger(&state.ledger),
+        "sessions": snapshot_sessions(&state.ledger),
+    }))
+    .into_response()
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ApprovalReopenRequest {
+    #[serde(default)]
+    pub instance_code: Option<String>,
+    #[serde(default)]
+    pub invoice_ids: Vec<String>,
+    #[serde(default)]
+    pub cancel_remote: bool,
+}
+
+async fn try_cancel_remote_instance(state: &ServerState, instance_code: &str) -> (bool, String) {
+    let creds = state.dotenv.read().ok().and_then(|d| {
+        let app_id = env_or_dotenv(&d, "FEISHU_APP_ID")?;
+        let app_secret = env_or_dotenv(&d, "FEISHU_APP_SECRET")?;
+        let approval_code = env_or_dotenv(&d, "FEISHU_APPROVAL_CODE")?;
+        let open_id = env_or_dotenv(&d, "FEISHU_USER_OPEN_ID")?;
+        Some((app_id, app_secret, approval_code, open_id))
+    });
+    let Some((app_id, app_secret, approval_code, open_id)) = creds else {
+        return (false, "未配置飞书凭证，仅恢复本地票据状态".to_string());
+    };
+    let auth = FeishuAuth::new(FeishuCredentials::new(app_id, app_secret), None);
+    match cancel_feishu_approval_instance(&auth, &approval_code, instance_code, &open_id).await {
+        Ok(()) => (true, "已同步撤回飞书审批单".to_string()),
+        Err(err) => (
+            false,
+            format!("飞书端未能自动撤回（可能已驳回或手动撤回）：{err}"),
+        ),
+    }
+}
+
+/// 撤回（可选）并重新开放已提交票据为可报销状态，应对审批被打回或填错科目需重提场景
+pub async fn post_reopen_feishu_approval(
+    State(state): State<ServerState>,
+    Json(req): Json<ApprovalReopenRequest>,
+) -> Response {
+    let thread_id = state.active.lock().await.session.thread_id.clone();
+    let mut instance_code = req
+        .instance_code
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(ToString::to_string);
+    if instance_code.is_none()
+        && !req.invoice_ids.is_empty()
+        && let Ok(guard) = state.ledger.lock()
+        && let Ok(batch_invs) = guard.list_invoices_by_batch(&thread_id, None)
+    {
+        instance_code = batch_invs
+            .into_iter()
+            .find(|inv| req.invoice_ids.iter().any(|id| id == &inv.id.to_string()))
+            .and_then(|inv| inv.approval_instance_id);
+    }
+    let (remote_canceled, remote_notice) = match (req.cancel_remote, instance_code.as_deref()) {
+        (true, Some(code)) => try_cancel_remote_instance(&state, code).await,
+        _ => (false, "已恢复为可报销状态".to_string()),
+    };
+
+    let now = Utc::now();
+    let mut reopened = 0usize;
+    if let Ok(guard) = state.ledger.lock() {
+        if let Some(code) = instance_code.as_deref()
+            && let Ok(hist_list) = guard.list_historical_approvals()
+            && let Some(mut hist) = hist_list.into_iter().find(|h| h.instance_id == code)
+        {
+            hist.status = "CANCELED".to_string();
+            let _ = guard.upsert_historical_approval(&hist);
+        }
+        if let Ok(batch_invs) = guard.list_invoices_by_batch(&thread_id, None) {
+            for mut inv in batch_invs {
+                let id_hit = req.invoice_ids.iter().any(|id| id == &inv.id.to_string());
+                let inst_hit = instance_code
+                    .as_deref()
+                    .is_some_and(|c| inv.approval_instance_id.as_deref() == Some(c));
+                if (id_hit || inst_hit) && inv.status == InvoiceStatus::Submitted {
+                    inv.status = InvoiceStatus::Confirmed;
+                    inv.approval_instance_id = None;
+                    if guard.upsert_invoice(&inv, now).is_ok() {
+                        reopened += 1;
+                    }
+                }
+            }
+        }
+    }
+
+    Json(json!({
+        "ok": true,
+        "reopenedCount": reopened,
+        "remoteCanceled": remote_canceled,
+        "remoteNotice": remote_notice,
         "invoices": snapshot_batch_invoices(&state.ledger, &thread_id),
         "reimbursedLedger": snapshot_reimbursed_ledger(&state.ledger),
         "sessions": snapshot_sessions(&state.ledger),

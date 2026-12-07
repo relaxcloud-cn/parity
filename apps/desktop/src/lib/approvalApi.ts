@@ -38,6 +38,16 @@ export interface ApprovalSubmitResponse {
   sessions: SessionSummary[];
 }
 
+export interface ApprovalReopenResponse {
+  ok: boolean;
+  reopenedCount: number;
+  remoteCanceled: boolean;
+  remoteNotice: string;
+  invoices: InvoiceRow[];
+  reimbursedLedger: ReimbursedRecord[];
+  sessions: SessionSummary[];
+}
+
 export async function fetchApprovalPreview(invoiceIds?: string[]): Promise<ApprovalPreviewPayload> {
   const res = await fetch("/api/feishu/approvals/preview", {
     method: "POST",
@@ -60,6 +70,21 @@ export async function submitFeishuApproval(
   });
   const data = (await res.json()) as ApprovalSubmitResponse & { error?: string };
   if (!res.ok) throw new Error(data.error ?? `提交飞书审批失败（${res.status}）`);
+  return data;
+}
+
+export async function reopenFeishuApproval(req: {
+  instanceCode?: string;
+  invoiceIds?: string[];
+  cancelRemote?: boolean;
+}): Promise<ApprovalReopenResponse> {
+  const res = await fetch("/api/feishu/approvals/reopen", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(req),
+  });
+  const data = (await res.json()) as ApprovalReopenResponse & { error?: string };
+  if (!res.ok) throw new Error(data.error ?? `撤回并重开审批失败（${res.status}）`);
   return data;
 }
 

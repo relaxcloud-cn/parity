@@ -60,6 +60,7 @@ interface Props {
   onOpenSheet: (category: InvoiceCategory) => void;
   onChangeStatus: (id: string, status: InvoiceStatus) => void;
   onChangeRole: (id: string, role: InvoiceRole) => void;
+  onReopenSubmitted: (row: InvoiceRow) => void;
 }
 
 export const SourceInvoiceRow = memo(function SourceInvoiceRow({
@@ -70,6 +71,7 @@ export const SourceInvoiceRow = memo(function SourceInvoiceRow({
   onOpenSheet,
   onChangeStatus,
   onChangeRole,
+  onReopenSubmitted,
 }: Props) {
   const selected = useWorkbenchStore((s) => s.selectedInvoiceId === row.id);
   const meta = STATUS_META[row.status];
@@ -79,25 +81,25 @@ export const SourceInvoiceRow = memo(function SourceInvoiceRow({
     () =>
       buildInvoiceMenuItems(row, {
         onMention,
-        onEdit: onSelect,
         onPreviewOriginal,
         onOpenSheet: (target) => onOpenSheet(target.category),
         onChangeStatus,
         onChangeRole,
+        onReopenSubmitted,
       }),
-    [row, onMention, onSelect, onPreviewOriginal, onOpenSheet, onChangeStatus, onChangeRole],
+    [
+      row,
+      onMention,
+      onPreviewOriginal,
+      onOpenSheet,
+      onChangeStatus,
+      onChangeRole,
+      onReopenSubmitted,
+    ],
   );
 
   return (
-    <ContextMenu
-      items={menuItems}
-      size="sm"
-      menuWidth={210}
-      label={`${row.vendor} 票据操作`}
-      onOpenChange={(open) => {
-        if (open) onSelect(row.id);
-      }}
-    >
+    <ContextMenu items={menuItems} size="sm" menuWidth={210} label={`${row.vendor} 票据操作`}>
       <div className="group">
         <ClickableCard
           label={`${row.vendor} ¥${row.amountYuan}`}

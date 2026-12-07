@@ -9,6 +9,7 @@ import { ReceiptText } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useCallback, useMemo } from "react";
 import { useShallow } from "zustand/react/shallow";
+import { reopenFeishuApproval } from "../lib/approvalApi";
 import { type LedgerFilter, useWorkbenchStore } from "../lib/useWorkbenchStore";
 import type { InvoiceRole, InvoiceRow, InvoiceStatus } from "../types/agui";
 import { ExcludedInvoicesDrawer } from "./ExcludedInvoicesDrawer";
@@ -34,6 +35,7 @@ export function SourcesPane() {
     openOriginalPreview,
     requestMentionInvoice,
     updateInvoice,
+    hydrateFromBackend,
   } = useWorkbenchStore(
     useShallow((s) => ({
       invoices: s.invoices,
@@ -44,6 +46,7 @@ export function SourcesPane() {
       openOriginalPreview: s.openOriginalPreview,
       requestMentionInvoice: s.requestMentionInvoice,
       updateInvoice: s.updateInvoice,
+      hydrateFromBackend: s.hydrateFromBackend,
     })),
   );
   const reduced = useReducedMotion();
@@ -111,6 +114,15 @@ export function SourcesPane() {
       void updateInvoice({ id, status: "confirmed" });
     },
     [selectInvoice, updateInvoice],
+  );
+
+  const handleReopenSubmitted = useCallback(
+    (row: InvoiceRow) => {
+      void reopenFeishuApproval({ invoiceIds: [row.id], cancelRemote: true }).then(() =>
+        hydrateFromBackend(),
+      );
+    },
+    [hydrateFromBackend],
   );
 
   return (
@@ -182,6 +194,7 @@ export function SourcesPane() {
                   onOpenSheet={openInvoiceSheet}
                   onChangeStatus={handleChangeStatus}
                   onChangeRole={handleChangeRole}
+                  onReopenSubmitted={handleReopenSubmitted}
                 />
               </motion.div>
             ))}

@@ -1,5 +1,5 @@
 import { Button } from "@astryxdesign/core/Button";
-import { Eye, Paperclip } from "lucide-react";
+import { CheckCircle2, Eye, Paperclip, RotateCcw } from "lucide-react";
 import { useWorkbenchStore } from "../lib/useWorkbenchStore";
 import type { InvoiceRow } from "../types/agui";
 
@@ -126,6 +126,47 @@ export function PacketSubmitBar({
           />
         )}
       </div>
+    </div>
+  );
+}
+
+export function PacketSubmittedBanner({
+  label,
+  code,
+  allDone,
+  reopening,
+  onReopen,
+}: {
+  label: string;
+  code: string;
+  allDone: boolean;
+  reopening: boolean;
+  onReopen: () => void;
+}) {
+  return (
+    <div className="rounded-lg border border-[var(--color-border-green)] bg-[var(--color-success-muted)] p-4 text-[12px] text-[var(--color-on-success-muted)]">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2 font-semibold">
+          <CheckCircle2 className="h-4 w-4 shrink-0" />
+          <span>
+            「{label}」已提交飞书审批（单号：{code}）
+          </span>
+        </div>
+        <button
+          type="button"
+          disabled={reopening}
+          onClick={onReopen}
+          className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-[var(--color-border-green)] bg-card px-2.5 py-1 text-[11px] font-medium text-primary transition-colors hover:bg-muted disabled:opacity-50"
+        >
+          <RotateCcw className="h-3 w-3" />
+          {reopening ? "正在撤回…" : "撤回并重新提交"}
+        </button>
+      </div>
+      <p className="mt-1 text-[11.5px] opacity-85">
+        {allDone
+          ? "本批次所有拆单均已提交完毕。如审批被打回或需修改科目，可点击右侧按钮撤回重提。"
+          : "点击上方列表或叠卡可切换查看其他审批单；如需修改字段可点右侧撤回重提。"}
+      </p>
     </div>
   );
 }

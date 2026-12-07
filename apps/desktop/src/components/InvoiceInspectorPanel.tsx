@@ -11,6 +11,7 @@ import { TextInput } from "@astryxdesign/core/TextInput";
 import { Check, Eye, Save } from "lucide-react";
 import { useState } from "react";
 import { useShallow } from "zustand/react/shallow";
+import { reopenFeishuApproval } from "../lib/approvalApi";
 import { useWorkbenchStore } from "../lib/useWorkbenchStore";
 import type { InvoiceCategory, InvoiceRole, InvoiceRow, InvoiceStatus } from "../types/agui";
 import { CloudInvoiceReplaceBanner } from "./CloudInvoiceReplaceBanner";
@@ -40,10 +41,11 @@ export function InvoiceInspectorPanel() {
 }
 
 function InvoiceInspectorBody({ current }: { current: InvoiceRow }) {
-  const { updateInvoice, openOriginalPreview } = useWorkbenchStore(
+  const { updateInvoice, openOriginalPreview, hydrateFromBackend } = useWorkbenchStore(
     useShallow((s) => ({
       updateInvoice: s.updateInvoice,
       openOriginalPreview: s.openOriginalPreview,
+      hydrateFromBackend: s.hydrateFromBackend,
     })),
   );
   const curKey = inspectorSyncKey(current);
@@ -137,7 +139,10 @@ function InvoiceInspectorBody({ current }: { current: InvoiceRow }) {
             layout="fill"
             value={current.category}
             onChange={(val) =>
-              void patchInvoice({ id: current.id, category: val as InvoiceCategory })
+              void patchInvoice({
+                id: current.id,
+                category: val as InvoiceCategory,
+              })
             }
           >
             <SegmentedControlItem value="daily" label="日常" />
@@ -155,8 +160,13 @@ function InvoiceInspectorBody({ current }: { current: InvoiceRow }) {
               <Button
                 size="sm"
                 variant="ghost"
-                label="已提交 · 改回可报销"
-                onClick={() => void patchInvoice({ id: current.id, status: "confirmed" })}
+                label="已提交 · 撤回并改回可报销"
+                onClick={() =>
+                  void reopenFeishuApproval({
+                    invoiceIds: [current.id],
+                    cancelRemote: true,
+                  }).then(() => hydrateFromBackend())
+                }
               />
             )}
           </HStack>
@@ -165,7 +175,12 @@ function InvoiceInspectorBody({ current }: { current: InvoiceRow }) {
             size="sm"
             layout="fill"
             value={current.status}
-            onChange={(val) => void patchInvoice({ id: current.id, status: val as InvoiceStatus })}
+            onChange={(val) =>
+              void patchInvoice({
+                id: current.id,
+                status: val as InvoiceStatus,
+              })
+            }
           >
             <SegmentedControlItem value="confirmed" label="可报销" />
             <SegmentedControlItem value="pending" label="待核验" />

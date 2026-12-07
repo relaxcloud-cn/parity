@@ -1,23 +1,15 @@
 import type { ContextMenuOption } from "@astryxdesign/core/ContextMenu";
-import {
-  ArrowRightLeft,
-  AtSign,
-  Ban,
-  Check,
-  Eye,
-  FileSpreadsheet,
-  SlidersHorizontal,
-} from "lucide-react";
+import { ArrowRightLeft, AtSign, Ban, Check, Eye, FileSpreadsheet, RotateCcw } from "lucide-react";
 import { useWorkbenchStore } from "../lib/useWorkbenchStore";
 import type { InvoiceRole, InvoiceRow, InvoiceStatus } from "../types/agui";
 
 export interface InvoiceMenuActions {
   onMention: (row: InvoiceRow) => void;
-  onEdit: (id: string) => void;
   onPreviewOriginal: (id: string) => void;
   onOpenSheet: (row: InvoiceRow) => void;
   onChangeStatus: (id: string, status: InvoiceStatus) => void;
   onChangeRole: (id: string, role: InvoiceRole) => void;
+  onReopenSubmitted: (row: InvoiceRow) => void;
 }
 
 export function buildInvoiceMenuItems(
@@ -35,6 +27,14 @@ export function buildInvoiceMenuItems(
       label: "确认可报销",
       icon: <Check size={14} />,
       onClick: () => actions.onChangeStatus(row.id, "confirmed"),
+    });
+  }
+  if (row.status === "submitted") {
+    statusItems.push({
+      id: "reopen-submitted",
+      label: "撤回并改回可报销",
+      icon: <RotateCcw size={14} />,
+      onClick: () => actions.onReopenSubmitted(row),
     });
   }
   const enableSubstitute =
@@ -75,12 +75,6 @@ export function buildInvoiceMenuItems(
       label: "查看对应贴票单",
       icon: <FileSpreadsheet size={14} />,
       onClick: () => actions.onOpenSheet(row),
-    },
-    {
-      id: "edit",
-      label: "编辑归类与描述",
-      icon: <SlidersHorizontal size={14} />,
-      onClick: () => actions.onEdit(row.id),
     },
     { type: "divider" },
     ...statusItems,

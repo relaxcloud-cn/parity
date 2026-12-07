@@ -13,6 +13,7 @@ pub use crate::approval_form::{
     ApprovalPreviewField, build_approval_preview_fields, build_auto_form_json,
     merge_historical_schema_options, parse_feishu_form_summary,
 };
+use crate::approval_submit_normalize::normalize_form_for_feishu_submit;
 use crate::auth::FeishuAuth;
 use crate::error::FeishuError;
 
@@ -220,6 +221,17 @@ pub struct FeishuApprovalProvider {
     user_open_id: String,
 }
 
+fn approval_file_upload_url(base_url: &str) -> String {
+    let trimmed = base_url.trim_end_matches('/');
+    if trimmed == "https://open.feishu.cn" {
+        "https://www.feishu.cn/approval/openapi/v2/file/upload".to_string()
+    } else if trimmed == "https://open.larksuite.com" {
+        "https://www.larksuite.com/approval/openapi/v2/file/upload".to_string()
+    } else {
+        format!("{trimmed}/approval/openapi/v2/file/upload")
+    }
+}
+
 impl FeishuApprovalProvider {
     pub fn new(
         auth: Arc<FeishuAuth>,
@@ -247,10 +259,7 @@ impl FeishuApprovalProvider {
             .text("name", filename)
             .text("type", "attachment")
             .part("content", part);
-        let url = format!(
-            "{}/open-apis/approval/v4/files/upload",
-            self.auth.base_url()
-        );
+        let url = approval_file_upload_url(self.auth.base_url());
         let env: ApiEnvelope<UploadFileData> = self
             .auth
             .http()
@@ -272,21 +281,34 @@ impl FeishuApprovalProvider {
             .ok_or_else(|| FeishuError::InvalidResponse("missing uploaded file code".to_string()))
     }
 
-    async fn upload_invoice_attachments(&self, token: &str, invoices: &[Invoice]) -> Vec<String> {
+    async fn upload_invoice_attachments(
+        &self,
+        token: &str,
+        invoices: &[Invoice],
+    ) -> Result<Vec<String>, FeishuError> {
+        let mut seen = Vec::new();
         let mut codes = Vec::new();
         for inv in invoices {
-            let trimmed = inv.file_path.trim();
-            if trimmed.is_empty() {
-                continue;
-            }
-            let path = Path::new(trimmed);
-            if path.is_file()
-                && let Ok(code) = self.upload_attachment(token, path).await
-            {
-                codes.push(code);
+            let paths = [
+                Some(inv.file_path.as_str()),
+                inv.taxi_meta
+                    .as_ref()
+                    .and_then(|t| t.itinerary_pdf_path.as_deref()),
+            ];
+            for raw in paths.into_iter().flatten() {
+                let trimmed = raw.trim();
+                if trimmed.is_empty() || seen.iter().any(|p| p == trimmed) {
+                    continue;
+                }
+                let path = Path::new(trimmed);
+                if path.is_file() {
+                    seen.push(trimmed.to_string());
+                    let code = self.upload_attachment(token, path).await?;
+                    codes.push(code);
+                }
             }
         }
-        codes
+        Ok(codes)
     }
 }
 
@@ -426,19 +448,20 @@ impl ApprovalProvider for FeishuApprovalProvider {
 
         // 飞书官方 POST /open-apis/approval/v4/instances 与文件上传接口仅支持 tenant_access_token
         let token = self.auth.tenant_access_token().await?;
-        let file_codes = self.upload_invoice_attachments(&token, invoices).await;
-        let form = if let Some(custom) = form_override_json.map(str::trim).filter(|s| !s.is_empty())
-        {
-            custom.to_string()
-        } else {
-            let schema_form = self
-                .fetch_approval_schema()
-                .await
-                .ok()
-                .flatten()
-                .map(|s| s.form_json);
-            build_auto_form_json(schema_form.as_deref(), invoices, &file_codes)
-        };
+        let file_codes = self.upload_invoice_attachments(&token, invoices).await?;
+        let schema_form = self
+            .fetch_approval_schema()
+            .await
+            .ok()
+            .flatten()
+            .map(|s| s.form_json);
+        let raw_form =
+            if let Some(custom) = form_override_json.map(str::trim).filter(|s| !s.is_empty()) {
+                custom.to_string()
+            } else {
+                build_auto_form_json(schema_form.as_deref(), invoices, &file_codes)
+            };
+        let form = normalize_form_for_feishu_submit(&raw_form, schema_form.as_deref(), &file_codes);
 
         let url = format!("{}/open-apis/approval/v4/instances", self.auth.base_url());
         let env: ApiEnvelope<CreateInstanceData> = self

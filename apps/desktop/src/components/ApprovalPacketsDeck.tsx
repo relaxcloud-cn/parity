@@ -1,11 +1,19 @@
-import { CheckCircle2, ShieldCheck } from "lucide-react";
+import { ShieldCheck } from "lucide-react";
 import { useMemo, useState } from "react";
-import { type ApprovalPreviewField, submitFeishuApproval } from "../lib/approvalApi";
+import {
+  type ApprovalPreviewField,
+  reopenFeishuApproval,
+  submitFeishuApproval,
+} from "../lib/approvalApi";
 import { type AgUiApprovalPacket, parseApprovalPackets } from "../lib/approvalPacketParser";
 import { useWorkbenchStore } from "../lib/useWorkbenchStore";
 import type { AgUiCard, CardAction } from "../types/agui";
 import { ApprovalFieldPreview } from "./ApprovalFieldPreview";
-import { PacketAttachmentsBar, PacketSubmitBar } from "./ApprovalPacketAttachments";
+import {
+  PacketAttachmentsBar,
+  PacketSubmitBar,
+  PacketSubmittedBanner,
+} from "./ApprovalPacketAttachments";
 import { FeishuErrorActionCard } from "./FeishuErrorActionCard";
 import { GlareHover } from "./ui/GlareHover";
 import { Stack } from "./ui/Stack";
@@ -35,6 +43,8 @@ export function ApprovalPacketsDeck({ card, packets, onAction }: Props) {
   const [armedKey, setArmedKey] = useState<string | null>(null);
   const [armedAll, setArmedAll] = useState(false);
   const [submittingKey, setSubmittingKey] = useState<string | null>(null);
+  const [reopeningKey, setReopeningKey] = useState<string | null>(null);
+  const [reopenNotice, setReopenNotice] = useState<string | null>(null);
   const [batchProgress, setBatchProgress] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -56,6 +66,7 @@ export function ApprovalPacketsDeck({ card, packets, onAction }: Props) {
     setArmedKey(null);
     setArmedAll(false);
     setError(null);
+    setReopenNotice(null);
   };
 
   const updateField = (packetKey: string, fieldId: string, value: unknown) => {
@@ -96,6 +107,7 @@ export function ApprovalPacketsDeck({ card, packets, onAction }: Props) {
   const handleSubmitPacket = async (pkt: AgUiApprovalPacket) => {
     setSubmittingKey(pkt.key);
     setError(null);
+    setReopenNotice(null);
     try {
       const res = await submitFeishuApproval(pkt.invoiceIds, buildFormJson(pkt));
       const nextMap = { ...submittedMap, [pkt.key]: res.instanceCode };
@@ -111,6 +123,32 @@ export function ApprovalPacketsDeck({ card, packets, onAction }: Props) {
       setArmedKey(null);
     } finally {
       setSubmittingKey(null);
+    }
+  };
+
+  const handleReopenPacket = async (pkt: AgUiApprovalPacket, code: string) => {
+    setReopeningKey(pkt.key);
+    setError(null);
+    setReopenNotice(null);
+    try {
+      const res = await reopenFeishuApproval({
+        instanceCode: code,
+        invoiceIds: pkt.invoiceIds,
+        cancelRemote: true,
+      });
+      setSubmittedMap((prev) => {
+        const next = { ...prev };
+        delete next[pkt.key];
+        return next;
+      });
+      setArmedKey(null);
+      setArmedAll(false);
+      setReopenNotice(`${res.remoteNotice}，请修改字段后重新提交。`);
+      await hydrateFromBackend();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "撤回审批失败");
+    } finally {
+      setReopeningKey(null);
     }
   };
 
@@ -293,18 +331,20 @@ export function ApprovalPacketsDeck({ card, packets, onAction }: Props) {
             />
           )}
 
-          {active && activeCode ? (
-            <div className="rounded-lg border border-[var(--color-border-green)] bg-[var(--color-success-muted)] p-4 text-[12px] text-[var(--color-on-success-muted)]">
-              <div className="flex items-center gap-2 font-semibold">
-                <CheckCircle2 className="h-4 w-4" />「{active.label}」已提交飞书审批（单号：
-                {activeCode}）
-              </div>
-              <p className="mt-1 text-[11.5px] opacity-85">
-                {allDone
-                  ? "本批次所有拆单均已提交完毕。"
-                  : "点击上方列表或叠卡可切换查看其他审批单。"}
-              </p>
+          {reopenNotice && !error && (
+            <div className="rounded-lg border border-border bg-muted/60 px-3 py-2 text-[11.5px] text-secondary">
+              {reopenNotice}
             </div>
+          )}
+
+          {active && activeCode ? (
+            <PacketSubmittedBanner
+              label={active.label}
+              code={activeCode}
+              allDone={allDone}
+              reopening={reopeningKey !== null}
+              onReopen={() => void handleReopenPacket(active, activeCode)}
+            />
           ) : (
             active && (
               <>

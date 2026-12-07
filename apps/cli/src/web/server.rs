@@ -25,7 +25,8 @@ use crate::web::batch::{
     snapshot_sessions,
 };
 use crate::web::feishu_approvals::{
-    post_preview_feishu_approval, post_submit_feishu_approval, post_sync_feishu_approvals,
+    post_preview_feishu_approval, post_reopen_feishu_approval, post_submit_feishu_approval,
+    post_sync_feishu_approvals,
 };
 use crate::web::feishu_onboarding::{
     get_feishu_register_poll, post_feishu_register_start, post_import_local_lark_cli,
@@ -474,6 +475,10 @@ fn build_router(state: ServerState) -> Router {
         .route(
             "/api/feishu/approvals/submit",
             post(post_submit_feishu_approval),
+        )
+        .route(
+            "/api/feishu/approvals/reopen",
+            post(post_reopen_feishu_approval),
         )
         .route(
             "/api/feishu/register/start",
