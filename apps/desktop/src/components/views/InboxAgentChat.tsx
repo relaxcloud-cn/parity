@@ -11,7 +11,7 @@ import { streamInboxChat } from "../../lib/inboxApi";
 import { groupTimelineItems } from "../../lib/toolDisplay";
 import { UPLOAD_ACCEPT, uploadLocalFiles } from "../../lib/uploadApi";
 import { useWorkbenchStore } from "../../lib/useWorkbenchStore";
-import { finishAssistantMessage, reduceAgUiEvent } from "../../lib/workbenchReducers";
+import { finishAssistantMessage, reduceTimelineEvent } from "../../lib/workbenchReducers";
 import type { AgUiEvent, InvoiceRow, TimelineItem, UploadedAttachment } from "../../types/agui";
 import { AssistantMessageRow } from "../AssistantMessageRow";
 import { ChatComposer } from "../ChatComposer";
@@ -80,19 +80,7 @@ export function InboxAgentChat({
         onInboxUpdated(ev.snapshot.inboxInvoices as InvoiceRow[]);
         return;
       }
-      setTimeline((prev) => {
-        const patch = reduceAgUiEvent(
-          {
-            running: true,
-            liveTurnTokens: 0,
-            sessionUsage: ZERO_USAGE,
-            timeline: prev,
-            selectedInvoiceId: null,
-          },
-          ev,
-        );
-        return Array.isArray(patch.timeline) ? (patch.timeline as TimelineItem[]) : prev;
-      });
+      setTimeline((prev) => reduceTimelineEvent(prev, ev));
     },
     [onInboxUpdated],
   );

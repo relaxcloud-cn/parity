@@ -167,9 +167,13 @@ function dispatchSseFrame(frame: string, onEvent: (event: AgUiEvent) => void): A
   if (dataLines.length === 0) return null;
   const payload = dataLines.join("\n").trim();
   if (!payload || payload === "[DONE]") return null;
-  const ev = JSON.parse(payload) as AgUiEvent;
-  onEvent(ev);
-  return ev;
+  try {
+    const ev = JSON.parse(payload) as AgUiEvent;
+    onEvent(ev);
+    return ev;
+  } catch {
+    return null;
+  }
 }
 
 function isTerminalSseEvent(ev: AgUiEvent | null): boolean {
@@ -179,9 +183,10 @@ function isTerminalSseEvent(ev: AgUiEvent | null): boolean {
   );
 }
 
-async function consumeSseResponse(
+export async function readAgUiSseResponse(
   res: Response,
   onEvent: (event: AgUiEvent) => void,
+  opts?: { emitEofError?: boolean },
 ): Promise<void> {
   if (!res.ok || !res.body) {
     throw new Error(`HTTP ${res.status}: ${await res.text()}`);
@@ -206,13 +211,20 @@ async function consumeSseResponse(
   if (buffer.trim().length > 0 && isTerminalSseEvent(dispatchSseFrame(buffer, onEvent))) {
     terminated = true;
   }
-  if (!terminated) {
+  if (opts?.emitEofError && !terminated) {
     onEvent({
       type: "RUN_ERROR",
       run_id: "sse_eof",
       message: "实时连接已断开（服务可能刚刚重启），已停止等待，请直接重试或继续发送指令。",
     });
   }
+}
+
+async function consumeSseResponse(
+  res: Response,
+  onEvent: (event: AgUiEvent) => void,
+): Promise<void> {
+  await readAgUiSseResponse(res, onEvent, { emitEofError: true });
 }
 
 async function consumeSseStream(
@@ -275,6 +287,7 @@ export async function sendCardAction(
 export interface InvoiceUpdatePatch {
   id: string;
   category?: InvoiceCategory;
+  expenseType?: string;
   status?: InvoiceStatus;
   projectName?: string;
   description?: string;

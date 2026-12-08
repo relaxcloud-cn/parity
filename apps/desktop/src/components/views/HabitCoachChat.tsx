@@ -3,23 +3,23 @@ import { type DragEvent, useEffect, useMemo, useRef, useState } from "react";
 import {
   type FocusHabitContext,
   applyHabitChanges,
-  applyHabitEvent,
   buildHabitInitialGreeting,
   buildHabitPayloadMessages,
   buildHabitPlaceholder,
-  finishHabitStreaming,
   getHabitQuickPrompts,
   isHabitSurveySkipped,
   makeHabitUserItem,
   makeHabitWelcomeItem,
   markHabitSurveySkipped,
+  resolveHabitCard,
   streamHabitChat,
 } from "../../lib/habitChatApi";
 import { groupTimelineItems } from "../../lib/toolDisplay";
 import { UPLOAD_ACCEPT, uploadLocalFiles } from "../../lib/uploadApi";
 import { useWorkbenchStore } from "../../lib/useWorkbenchStore";
+import { finishAssistantMessage, reduceTimelineEvent } from "../../lib/workbenchReducers";
 import type { AgUiEvent, MemoryEntry, TimelineItem, UploadedAttachment } from "../../types/agui";
-import { MarkdownContent } from "../MarkdownContent";
+import { AssistantMessageRow } from "../AssistantMessageRow";
 import { TurnActivityBlock } from "../TurnActivityBlock";
 import { DragUploadOverlay, UnifiedComposer } from "../UnifiedComposer";
 import { UserMessageBubble } from "../UserMessageBubble";
@@ -74,6 +74,7 @@ export function HabitCoachChat({
   const [sending, setSending] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [dragOver, setDragOver] = useState(false);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
   const [pendingAttachments, setPendingAttachments] = useState<UploadedAttachment[]>([]);
   const desktopStatus = useWorkbenchStore((s) => s.desktopStatus);
   const endRef = useRef<HTMLDivElement>(null);
@@ -115,7 +116,7 @@ export function HabitCoachChat({
       if (Array.isArray(snap.suggestions)) onSyncSuggestions(snap.suggestions);
       return;
     }
-    setTimeline((prev) => applyHabitEvent(prev, ev));
+    setTimeline((prev) => reduceTimelineEvent(prev, ev));
   };
 
   const handleAddFiles = async (files: File[] | FileList) => {
@@ -162,7 +163,7 @@ export function HabitCoachChat({
       }
     } finally {
       abortRef.current = null;
-      setTimeline(finishHabitStreaming);
+      setTimeline((prev) => finishAssistantMessage(prev));
       setSending(false);
     }
   };
@@ -179,26 +180,12 @@ export function HabitCoachChat({
       onSyncSuggestions(data.suggestions as HabitSuggestionItem[]);
     }
     setTimeline((prev) =>
-      prev.map((item) =>
-        item.kind === "card" && item.id === cardId
-          ? {
-              ...item,
-              state: "resolved",
-              resolutionLabel: `已确认应用 ${selected.length} 项报销记忆调整`,
-            }
-          : item,
-      ),
+      resolveHabitCard(prev, cardId, `已确认应用 ${selected.length} 项报销记忆调整`),
     );
   };
 
   const handleCancelProposal = (cardId: string) => {
-    setTimeline((prev) =>
-      prev.map((item) =>
-        item.kind === "card" && item.id === cardId
-          ? { ...item, state: "resolved", resolutionLabel: "已取消本次调整，原有习惯未变动" }
-          : item,
-      ),
-    );
+    setTimeline((prev) => resolveHabitCard(prev, cardId, "已取消本次调整，原有习惯未变动"));
   };
 
   const handleSurveySubmit = async (items: HabitSurveyItem[]) => {
@@ -311,11 +298,19 @@ export function HabitCoachChat({
           }
           if (item.kind === "assistant") {
             return (
-              <div key={item.id} className="flex justify-start">
-                <div className="max-w-[94%] rounded-2xl rounded-bl-md bg-muted px-3.5 py-2.5 text-[12.5px] text-primary">
-                  <MarkdownContent content={item.text} streaming={item.streaming} />
-                </div>
-              </div>
+              <AssistantMessageRow
+                key={item.id}
+                label="报销记忆助手"
+                text={item.text}
+                streaming={item.streaming}
+                copied={copiedId === item.id}
+                onCopy={() => {
+                  void navigator.clipboard.writeText(item.text).then(() => {
+                    setCopiedId(item.id);
+                    setTimeout(() => setCopiedId((p) => (p === item.id ? null : p)), 1500);
+                  });
+                }}
+              />
             );
           }
           if (item.kind === "card" && item.card.card_type === "habit_change_proposal") {

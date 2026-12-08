@@ -1,79 +1,5 @@
 import type { AgUiEvent, TimelineItem, UploadedAttachment } from "../types/agui";
-import { summarizeToolArgs } from "./toolDisplay";
-
-export function applyHabitEvent(prev: TimelineItem[], ev: AgUiEvent): TimelineItem[] {
-  if (ev.type === "TEXT_MESSAGE_START") {
-    return [...prev, { kind: "assistant", id: ev.message_id, text: "", streaming: true }];
-  }
-  if (ev.type === "TEXT_MESSAGE_CONTENT") {
-    const idx = prev.findIndex((i) => i.kind === "assistant" && i.id === ev.message_id);
-    if (idx === -1) {
-      return [...prev, { kind: "assistant", id: ev.message_id, text: ev.delta, streaming: true }];
-    }
-    return prev.map((item, i) =>
-      i === idx && item.kind === "assistant" ? { ...item, text: item.text + ev.delta } : item,
-    );
-  }
-  if (ev.type === "TEXT_MESSAGE_END") {
-    return prev.map((item) =>
-      item.kind === "assistant" && item.id === ev.message_id ? { ...item, streaming: false } : item,
-    );
-  }
-  if (ev.type === "TOOL_CALL_START") {
-    return [
-      ...prev,
-      {
-        kind: "tool",
-        id: ev.tool_call_id,
-        toolName: ev.tool_name,
-        done: false,
-        startedAt: Date.now(),
-      },
-    ];
-  }
-  if (ev.type === "TOOL_CALL_ARGS") {
-    return prev.map((item) => {
-      if (item.kind !== "tool" || item.id !== ev.tool_call_id) return item;
-      const detail = summarizeToolArgs(item.toolName, ev.args);
-      return detail ? { ...item, detail } : item;
-    });
-  }
-  if (ev.type === "TOOL_CALL_END") {
-    return prev.map((item) =>
-      item.kind === "tool" && item.id === ev.tool_call_id
-        ? { ...item, done: true, finishedAt: Date.now() }
-        : item,
-    );
-  }
-  if (ev.type === "INTERACTIVE_CARD") {
-    return [...prev, { kind: "card", id: ev.card.card_id, card: ev.card, state: "pending" }];
-  }
-  if (ev.type === "RUN_ERROR") {
-    return [
-      ...prev,
-      {
-        kind: "assistant",
-        id: `err_${Date.now()}`,
-        text: `处理出错：${ev.message}`,
-        streaming: false,
-      },
-    ];
-  }
-  return prev;
-}
-
-function parseSseFrame(frame: string): AgUiEvent | null {
-  const dataLines = frame
-    .split("\n")
-    .filter((l) => l.startsWith("data:"))
-    .map((l) => l.slice(5).trim());
-  if (dataLines.length === 0) return null;
-  try {
-    return JSON.parse(dataLines.join("\n")) as AgUiEvent;
-  } catch {
-    return null;
-  }
-}
+import { readAgUiSseResponse } from "./agentBridge";
 
 export interface FocusHabitContext {
   key: string;
@@ -97,23 +23,7 @@ export async function streamHabitChat(
     body: JSON.stringify(payload),
     ...(signal ? { signal } : {}),
   });
-  if (!resp.ok || !resp.body) throw new Error(`HTTP ${resp.status}`);
-
-  const reader = resp.body.getReader();
-  const decoder = new TextDecoder();
-  let buf = "";
-
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buf += decoder.decode(value, { stream: true });
-    const frames = buf.split("\n\n");
-    buf = frames.pop() ?? "";
-    for (const frame of frames) {
-      const ev = parseSseFrame(frame);
-      if (ev) onEvent(ev);
-    }
-  }
+  await readAgUiSseResponse(resp, onEvent);
 }
 
 export async function applyHabitChanges(
@@ -154,10 +64,6 @@ export function makeHabitUserItem(text: string, attachments: UploadedAttachment[
     : { kind: "user", id: `u_${Date.now()}`, text: effectiveText };
 }
 
-export function finishHabitStreaming(items: TimelineItem[]): TimelineItem[] {
-  return items.map((i) => (i.kind === "assistant" && i.streaming ? { ...i, streaming: false } : i));
-}
-
 const SURVEY_SKIP_KEY = "invoice_agent_habit_survey_skipped";
 
 export function isHabitSurveySkipped(): boolean {
@@ -189,6 +95,18 @@ export function getHabitQuickPrompts(memoriesCount: number): string[] {
   return memoriesCount === 0
     ? ["引导我逐项配置报销记忆", "基于历史票据自动提炼记忆"]
     : ["梳理并规范现有报销记忆", "调整加班打车时间段口径"];
+}
+
+export function resolveHabitCard(
+  items: TimelineItem[],
+  cardId: string,
+  resolutionLabel: string,
+): TimelineItem[] {
+  return items.map((item) =>
+    item.kind === "card" && item.id === cardId
+      ? { ...item, state: "resolved", resolutionLabel }
+      : item,
+  );
 }
 
 export function buildHabitPayloadMessages(

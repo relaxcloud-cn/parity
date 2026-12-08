@@ -281,3 +281,17 @@ export function reduceAgUiEvent(
       return {};
   }
 }
+
+export function reduceTimelineEvent(timeline: TimelineItem[], ev: AgUiEvent): TimelineItem[] {
+  const patch = reduceAgUiEvent(
+    {
+      running: true,
+      liveTurnTokens: 0,
+      sessionUsage: { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 },
+      timeline,
+      selectedInvoiceId: null,
+    },
+    ev,
+  );
+  return Array.isArray(patch.timeline) ? (patch.timeline as TimelineItem[]) : timeline;
+}

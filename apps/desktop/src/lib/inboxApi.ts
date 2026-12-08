@@ -1,4 +1,5 @@
 import type { AgUiEvent, InvoiceRow, SessionSummary, UploadedAttachment } from "../types/agui";
+import { readAgUiSseResponse } from "./agentBridge";
 
 export interface InboxPayload {
   ok: boolean;
@@ -68,17 +69,6 @@ export async function deleteInboxInvoices(
   return data;
 }
 
-function parseSseEvent(chunk: string): AgUiEvent | null {
-  const line = chunk.split("\n").find((l) => l.startsWith("data:"));
-  const raw = line ? line.slice(5).trim() : "";
-  if (!raw) return null;
-  try {
-    return JSON.parse(raw) as AgUiEvent;
-  } catch {
-    return null;
-  }
-}
-
 export async function streamInboxChat(
   messages: { role: "user" | "assistant"; content: string }[],
   attachments: UploadedAttachment[],
@@ -87,25 +77,9 @@ export async function streamInboxChat(
 ): Promise<void> {
   const res = await fetch("/api/inbox/chat", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
     body: JSON.stringify({ messages, attachments }),
     ...(signal ? { signal } : {}),
   });
-  if (!res.ok || !res.body) {
-    throw new Error(`票夹助手请求失败（${res.status}）`);
-  }
-  const reader = res.body.getReader();
-  const decoder = new TextDecoder();
-  let buf = "";
-  while (true) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    buf += decoder.decode(value, { stream: true });
-    const parts = buf.split("\n\n");
-    buf = parts.pop() ?? "";
-    for (const chunk of parts) {
-      const ev = parseSseEvent(chunk);
-      if (ev) onEvent(ev);
-    }
-  }
+  await readAgUiSseResponse(res, onEvent);
 }

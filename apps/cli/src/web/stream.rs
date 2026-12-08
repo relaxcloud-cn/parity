@@ -37,6 +37,32 @@ use crate::web::server::ServerState;
 use crate::web::session::{list_print_artifacts, snapshot_memories};
 use crate::web::usage::{begin_live_run, finish_live_run};
 
+pub(crate) struct CollectedConnectors {
+    pub mail_sources: Vec<Arc<dyn invoice_core::model::InvoiceSource>>,
+    pub has_feishu_mail: bool,
+    pub approval_provider: Option<Arc<dyn invoice_core::model::ApprovalProvider>>,
+}
+
+pub(crate) fn collect_mail_sources(
+    dotenv: &HashMap<String, String>,
+    feishu_token_path: &Path,
+    cfg: &AppConfig,
+) -> CollectedConnectors {
+    let (feishu_mail, raw_appr_prov) = build_feishu_connectors(dotenv, feishu_token_path, cfg);
+    let has_feishu_mail = feishu_mail.is_some();
+    let mut mail_sources = Vec::new();
+    if let Some(src) = feishu_mail {
+        mail_sources.push(src);
+    }
+    let mail_path = mail_accounts_path_from(feishu_token_path);
+    mail_sources.extend(build_generic_mail_sources(&mail_path, cfg));
+    CollectedConnectors {
+        mail_sources,
+        has_feishu_mail,
+        approval_provider: raw_appr_prov,
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 pub fn build_runtime_and_status(
     dotenv: &HashMap<String, String>,
@@ -49,21 +75,15 @@ pub fn build_runtime_and_status(
     steering: SteeringHandle,
     ocr_engine: Arc<RapidOcrEngine>,
 ) -> (Option<Arc<AgentRuntime>>, DesktopStatus) {
-    let (feishu_mail, raw_appr_prov) = build_feishu_connectors(dotenv, feishu_token_path, cfg);
+    let connectors = collect_mail_sources(dotenv, feishu_token_path, cfg);
+    let mail_sources = connectors.mail_sources;
+    let has_feishu_mail = connectors.has_feishu_mail;
     let appr_prov = if cfg.workflow.use_feishu_approval {
-        raw_appr_prov
+        connectors.approval_provider
     } else {
         None
     };
-    let has_feishu_mail = feishu_mail.is_some();
     let has_feishu_approval = appr_prov.is_some();
-
-    let mut mail_sources = Vec::new();
-    if let Some(src) = feishu_mail {
-        mail_sources.push(src);
-    }
-    let mail_path = mail_accounts_path_from(feishu_token_path);
-    mail_sources.extend(build_generic_mail_sources(&mail_path, cfg));
     let has_mail_source = !mail_sources.is_empty();
 
     let model = env_or_dotenv(dotenv, "OPENAI_MODEL").unwrap_or_else(|| "gpt-4o-mini".to_string());

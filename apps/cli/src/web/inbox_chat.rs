@@ -20,14 +20,12 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio::sync::mpsc;
 
-use crate::feishu_cli::build_feishu_connectors;
-use crate::mail_accounts_store::{build_generic_mail_sources, mail_accounts_path_from};
 use crate::web::batch::snapshot_batch_invoices;
 use crate::web::server::ServerState;
 use crate::web::sse_helper::{
     ChannelSseSink, ChatHistoryMessage, agui_sse_response, emit_no_llm_notice, push_recent_history,
 };
-use crate::web::stream::{UploadedAttachment, build_prompt_with_attachments};
+use crate::web::stream::{UploadedAttachment, build_prompt_with_attachments, collect_mail_sources};
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -94,14 +92,8 @@ fn build_inbox_tools(state: &ServerState) -> ToolRegistry {
         )));
     }
     let dotenv = state.dotenv.read().map(|d| d.clone()).unwrap_or_default();
-    let (feishu_mail, _) = build_feishu_connectors(&dotenv, &state.feishu_token_path, &cfg);
-    let mut mail_sources = Vec::new();
-    if let Some(src) = feishu_mail {
-        mail_sources.push(src);
-    }
-    let mail_path = mail_accounts_path_from(&state.feishu_token_path);
-    mail_sources.extend(build_generic_mail_sources(&mail_path, &cfg));
-    register_mail_sources(&mut registry, mail_sources);
+    let connectors = collect_mail_sources(&dotenv, &state.feishu_token_path, &cfg);
+    register_mail_sources(&mut registry, connectors.mail_sources);
     if state.current_status().vision_support == "unsupported" {
         let ocr: Arc<dyn invoice_ingest::ocr::OcrEngine> = state.ocr_engine.clone();
         register_ocr_fallback_tools(&mut registry, &cfg, ocr);
