@@ -1,5 +1,5 @@
 use std::net::IpAddr;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -40,7 +40,7 @@ fn infer_file_name(url: &tauri::Url, fallback_name: &str) -> String {
     }
 }
 
-fn build_download_target(download_dir: &PathBuf, url: &tauri::Url) -> (PathBuf, String) {
+fn build_download_target(download_dir: &Path, url: &tauri::Url) -> (PathBuf, String) {
     let ts = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |d| d.as_millis());
@@ -79,12 +79,86 @@ fn validate_public_https_url(raw_url: &str) -> Result<tauri::Url, String> {
     Ok(url)
 }
 
+#[derive(Debug, Clone, Default)]
+pub struct BillingAutofill {
+    pub buyer_name: Option<String>,
+    pub buyer_tax_id: Option<String>,
+}
+
+fn build_autofill_script(autofill: &BillingAutofill) -> Option<String> {
+    let name = autofill.buyer_name.as_deref().unwrap_or("").trim();
+    let tax_id = autofill.buyer_tax_id.as_deref().unwrap_or("").trim();
+    if name.is_empty() && tax_id.is_empty() {
+        return None;
+    }
+    let name_js = serde_json::to_string(name).ok()?;
+    let tax_js = serde_json::to_string(tax_id).ok()?;
+    Some(format!(
+        r#"(function(){{
+  const NAME = {name_js};
+  const TAX = {tax_js};
+  const TAX_RE = /税号|纳税人识别号|社会信用代码|tax.?id|tax.?no|nsrsbh/i;
+  const NAME_RE = /发票抬头|购方名称|购买方名称|公司名称|单位名称|企业名称|抬头|buyer.?name/i;
+  const EXCLUDE_NAME_RE = /税号|地址|电话|银行|账号|邮箱|手机|email|phone|addr|bank/i;
+  const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set;
+  function fill(el, val) {{
+    if (!val || !setter || el.value || el.dataset.parityFilled) return false;
+    setter.call(el, val);
+    el.dataset.parityFilled = '1';
+    el.dispatchEvent(new Event('input', {{ bubbles: true }}));
+    el.dispatchEvent(new Event('change', {{ bubbles: true }}));
+    return true;
+  }}
+  function hintOf(el) {{
+    const parts = [el.placeholder, el.getAttribute('aria-label'), el.name, el.id];
+    if (el.id) {{
+      const lb = document.querySelector('label[for="' + CSS.escape(el.id) + '"]');
+      if (lb) parts.push(lb.textContent);
+    }}
+    const wrap = el.closest('label');
+    if (wrap) parts.push(wrap.textContent);
+    const prev = el.previousElementSibling;
+    if (prev && prev.textContent && prev.textContent.length < 40) parts.push(prev.textContent);
+    return parts.filter(Boolean).join(' ');
+  }}
+  let doneName = !NAME, doneTax = !TAX;
+  function scan() {{
+    const inputs = document.querySelectorAll('input');
+    for (const el of inputs) {{
+      const t = (el.type || 'text').toLowerCase();
+      if (!['text', 'search', ''].includes(t) || el.disabled || el.readOnly) continue;
+      if (el.value || el.dataset.parityFilled) continue;
+      const hint = hintOf(el);
+      if (!doneTax && TAX_RE.test(hint)) {{
+        if (fill(el, TAX)) doneTax = true;
+      }} else if (!doneName && NAME_RE.test(hint) && !EXCLUDE_NAME_RE.test(hint)) {{
+        if (fill(el, NAME)) doneName = true;
+      }}
+    }}
+    return doneName && doneTax;
+  }}
+  function start() {{
+    if (scan()) return;
+    const obs = new MutationObserver(() => {{ if (scan()) obs.disconnect(); }});
+    if (document.documentElement) {{
+      obs.observe(document.documentElement, {{ childList: true, subtree: true }});
+      setTimeout(() => obs.disconnect(), 15000);
+    }}
+  }}
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
+  window.addEventListener('load', scan);
+}})();"#
+    ))
+}
+
 /// 打开内置可见浏览器下载窗口，用户完成页面输入/校验并点击下载后自动接管 PDF/OFD 落盘
 pub fn open_whitelisted_download_window(
     app: &AppHandle,
     raw_url: &str,
     invoice_id: String,
     download_dir: PathBuf,
+    autofill: BillingAutofill,
 ) -> Result<(), String> {
     let tauri_url = validate_public_https_url(raw_url)?;
 
@@ -96,10 +170,15 @@ pub fn open_whitelisted_download_window(
     let app_handle = app.clone();
     let pending_name = Arc::new(Mutex::new(String::new()));
 
-    WebviewWindowBuilder::new(app, DOWNLOAD_WINDOW_LABEL, WebviewUrl::External(tauri_url))
-        .title("云端发票下载（下载后自动入账）")
-        .inner_size(980.0, 740.0)
-        .center()
+    let mut builder =
+        WebviewWindowBuilder::new(app, DOWNLOAD_WINDOW_LABEL, WebviewUrl::External(tauri_url))
+            .title("云端发票下载（下载后自动入账）")
+            .inner_size(980.0, 740.0)
+            .center();
+    if let Some(script) = build_autofill_script(&autofill) {
+        builder = builder.initialization_script(script);
+    }
+    builder
         .on_download(move |webview, event| {
             match event {
                 DownloadEvent::Requested { url, destination } => {

@@ -21,10 +21,22 @@ fn open_invoice_download_window(
     app: tauri::AppHandle,
     url: String,
     invoice_id: String,
+    buyer_name: Option<String>,
+    buyer_tax_id: Option<String>,
     state: State<'_, EmbeddedBackendState>,
 ) -> Result<(), String> {
     let download_dir = state.data_root.join("data/uploads");
-    download_window::open_whitelisted_download_window(&app, &url, invoice_id, download_dir)
+    let autofill = download_window::BillingAutofill {
+        buyer_name,
+        buyer_tax_id,
+    };
+    download_window::open_whitelisted_download_window(
+        &app,
+        &url,
+        invoice_id,
+        download_dir,
+        autofill,
+    )
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]

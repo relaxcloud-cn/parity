@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { isTauriRuntime } from "./agentBridge";
+import { useWorkbenchStore } from "./useWorkbenchStore";
 
 export interface CloudDownloadedPayload {
   invoiceId: string;
@@ -65,7 +66,13 @@ export async function openCloudInvoiceDownload(
   const isDesktop = isTauriRuntime();
   emitSession({ invoiceId, url, vendor, isDesktop, status: "open" });
   if (isDesktop) {
-    await invoke("open_invoice_download_window", { url, invoiceId });
+    const company = useWorkbenchStore.getState().config?.company;
+    await invoke("open_invoice_download_window", {
+      url,
+      invoiceId,
+      buyerName: company?.buyer_name?.trim() || null,
+      buyerTaxId: company?.buyer_tax_id?.trim() || null,
+    });
     return;
   }
   window.open(url, "_blank", "noopener,noreferrer");

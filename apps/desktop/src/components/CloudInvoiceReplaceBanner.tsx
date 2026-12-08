@@ -2,7 +2,7 @@ import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { HStack, VStack } from "@astryxdesign/core/Stack";
 import { Text } from "@astryxdesign/core/Text";
-import { Check, Copy, ExternalLink, Upload } from "lucide-react";
+import { ExternalLink, Upload } from "lucide-react";
 import { useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { openCloudInvoiceDownload } from "../lib/cloudDownload";
@@ -15,39 +15,18 @@ interface Props {
 }
 
 export function CloudInvoiceReplaceBanner({ row }: Props) {
-  const { running, config, startPrompt } = useWorkbenchStore(
+  const { running, startPrompt } = useWorkbenchStore(
     useShallow((s) => ({
       running: s.running,
-      config: s.config,
       startPrompt: s.startPrompt,
     })),
   );
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [uploading, setUploading] = useState(false);
-  const [copiedBilling, setCopiedBilling] = useState(false);
 
   const needsOriginal =
     Boolean(row.sourceUrl) || (row.hasOriginalFile === false && row.amountYuan === "0.00");
   if (!needsOriginal) return null;
-
-  const hasBilling = Boolean(
-    config?.company.buyer_name?.trim() || config?.company.buyer_tax_id?.trim(),
-  );
-
-  const handleCopyBilling = () => {
-    if (!config) return;
-    const text = [
-      config.company.buyer_name ? `抬头：${config.company.buyer_name}` : "",
-      config.company.buyer_tax_id ? `税号：${config.company.buyer_tax_id}` : "",
-    ]
-      .filter(Boolean)
-      .join("\n");
-    if (!text) return;
-    void navigator.clipboard.writeText(text).then(() => {
-      setCopiedBilling(true);
-      window.setTimeout(() => setCopiedBilling(false), 1800);
-    });
-  };
 
   const handleUploadReplace = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
@@ -102,15 +81,6 @@ export function CloudInvoiceReplaceBanner({ row }: Props) {
               label="打开开票 / 下载窗口"
               icon={<ExternalLink size={13} />}
               onClick={() => void openCloudInvoiceDownload(row.sourceUrl ?? "", row.id, row.vendor)}
-            />
-          )}
-          {row.sourceUrl && hasBilling && (
-            <Button
-              size="sm"
-              variant="secondary"
-              label={copiedBilling ? "已复制抬头税号" : "复制抬头税号"}
-              icon={copiedBilling ? <Check size={13} /> : <Copy size={13} />}
-              onClick={handleCopyBilling}
             />
           )}
           <Button
