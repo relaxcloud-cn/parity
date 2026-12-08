@@ -9,7 +9,7 @@ use invoice_agent::runtime::{AgentRuntime, AgentSession};
 use invoice_agent::tool::ToolRegistry;
 use invoice_agent::tools::search_tools::WebSearchTool;
 use invoice_core::db::HabitSuggestionRecord;
-use invoice_core::model::{Invoice, InvoiceCategory, MemoryEntry};
+use invoice_core::model::{Invoice, InvoiceCategory, InvoiceStatus, MemoryEntry};
 use serde::Deserialize;
 use serde_json::json;
 
@@ -54,6 +54,20 @@ const HABIT_DISTILLER_SYSTEM_PROMPT: &str = "\
   }\n\
 ]\n\
 ```";
+
+const CURSOR_LAST_FINGERPRINT: &str = "habit_distiller:last_fingerprint";
+const CURSOR_LAST_RUN_EPOCH: &str = "habit_distiller:last_run_epoch";
+const COLD_START_MIN_VERIFIED: usize = 3;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HabitDistillTrigger {
+    /// 首次冷启动：仅在从未沉淀过、尚无报销记忆且已确认/已提交票据 >= 3 笔时触发一次
+    ColdStart,
+    /// 业务高信号里程碑：提交审批 / 标记已报销 / 结清批次 / 同步历史审批（指纹变化即沉淀）
+    Milestone,
+    /// 用户手动点击「重新发现」（忽略指纹强制重跑）
+    Manual,
+}
 
 #[derive(Default)]
 pub struct HabitDistillerState {
@@ -209,27 +223,75 @@ fn extract_json_array(raw: &str) -> Option<Vec<RawSuggestion>> {
     serde_json::from_str::<Vec<RawSuggestion>>(&trimmed[start..=end]).ok()
 }
 
-/// 触发旁路后台习惯提炼智能体（完全独立上下文、不阻塞主会话、单飞防重入）
-pub fn trigger_background_habit_distillation(state: ServerState, force: bool) -> bool {
-    let (invoices, memories, dismissed) = {
+fn verified_invoices(invoices: &[Invoice]) -> Vec<Invoice> {
+    invoices
+        .iter()
+        .filter(|i| {
+            matches!(
+                i.status,
+                InvoiceStatus::Confirmed | InvoiceStatus::Submitted
+            )
+        })
+        .cloned()
+        .collect()
+}
+
+fn should_trigger_distillation(
+    trigger: HabitDistillTrigger,
+    verified_count: usize,
+    memories_empty: bool,
+    persisted_fp: Option<&str>,
+    current_fp: &str,
+) -> bool {
+    if verified_count == 0 {
+        return false;
+    }
+    match trigger {
+        HabitDistillTrigger::Manual => true,
+        HabitDistillTrigger::ColdStart => {
+            persisted_fp.is_none() && memories_empty && verified_count >= COLD_START_MIN_VERIFIED
+        }
+        HabitDistillTrigger::Milestone => persisted_fp != Some(current_fp),
+    }
+}
+
+/// 触发旁路后台习惯提炼智能体（仅基于已确认/已提交票据、SQLite 持久化指纹、单飞防重入）
+pub fn trigger_background_habit_distillation(
+    state: ServerState,
+    trigger: HabitDistillTrigger,
+) -> bool {
+    let (invoices, memories, dismissed, db_fp) = {
         let Ok(guard) = state.ledger.lock() else {
             return false;
         };
         let invs = guard.list_invoices(None).unwrap_or_default();
         let mems = guard.list_memories().unwrap_or_default();
         let dis = guard.list_dismissed_habit_keys().unwrap_or_default();
-        (invs, mems, dis)
+        let fp = guard
+            .get_sync_cursor(CURSOR_LAST_FINGERPRINT)
+            .ok()
+            .flatten();
+        (invs, mems, dis, fp)
     };
 
-    if invoices.is_empty() {
-        return false;
-    }
+    let verified = verified_invoices(&invoices);
+    let fingerprint = compute_ledger_fingerprint(&verified, &memories);
+    let cached_fp = db_fp.or_else(|| {
+        state
+            .habit_distiller
+            .last_fingerprint
+            .lock()
+            .ok()
+            .and_then(|g| g.clone())
+    });
 
-    let fingerprint = compute_ledger_fingerprint(&invoices, &memories);
-    if !force
-        && let Ok(last) = state.habit_distiller.last_fingerprint.lock()
-        && last.as_deref() == Some(fingerprint.as_str())
-    {
+    if !should_trigger_distillation(
+        trigger,
+        verified.len(),
+        memories.is_empty(),
+        cached_fp.as_deref(),
+        &fingerprint,
+    ) {
         return false;
     }
 
@@ -245,7 +307,7 @@ pub fn trigger_background_habit_distillation(state: ServerState, force: bool) ->
     let distiller = Arc::clone(&state.habit_distiller);
     tokio::spawn(async move {
         let _guard = RunningResetGuard(Arc::clone(&distiller));
-        run_side_channel_distillation(&state, &invoices, &memories, &dismissed, &fingerprint).await;
+        run_side_channel_distillation(&state, &verified, &memories, &dismissed, &fingerprint).await;
     });
     true
 }
@@ -349,9 +411,63 @@ async fn run_side_channel_distillation(
         .collect();
 
     if let Ok(guard) = state.ledger.lock() {
+        let now = Utc::now();
         let _ = guard.replace_pending_habit_suggestions(&final_records);
+        let _ = guard.set_sync_cursor(CURSOR_LAST_FINGERPRINT, fingerprint, now);
+        let _ = guard.set_sync_cursor(CURSOR_LAST_RUN_EPOCH, &now.timestamp().to_string(), now);
     }
     if let Ok(mut last) = state.habit_distiller.last_fingerprint.lock() {
         *last = Some(fingerprint.to_string());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cold_start_runs_once_and_milestone_skips_unchanged_fingerprint() {
+        assert!(!should_trigger_distillation(
+            HabitDistillTrigger::ColdStart,
+            2,
+            true,
+            None,
+            "fp1"
+        ));
+        assert!(should_trigger_distillation(
+            HabitDistillTrigger::ColdStart,
+            3,
+            true,
+            None,
+            "fp1"
+        ));
+        assert!(!should_trigger_distillation(
+            HabitDistillTrigger::ColdStart,
+            5,
+            true,
+            Some("fp1"),
+            "fp2"
+        ));
+        assert!(!should_trigger_distillation(
+            HabitDistillTrigger::Milestone,
+            5,
+            false,
+            Some("fp1"),
+            "fp1"
+        ));
+        assert!(should_trigger_distillation(
+            HabitDistillTrigger::Milestone,
+            5,
+            false,
+            Some("fp1"),
+            "fp2"
+        ));
+        assert!(should_trigger_distillation(
+            HabitDistillTrigger::Manual,
+            1,
+            false,
+            Some("fp1"),
+            "fp1"
+        ));
     }
 }

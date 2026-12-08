@@ -156,6 +156,12 @@ pub async fn post_invoice_status(
 ) -> Result<Json<Value>, StatusCode> {
     let _ = update_invoices_reimbursement_status(&state.ledger, &req.ids, req.status)
         .map_err(|_| StatusCode::BAD_REQUEST)?;
+    if req.status == InvoiceStatus::Submitted {
+        crate::web::habit_agent::trigger_background_habit_distillation(
+            state.clone(),
+            crate::web::habit_agent::HabitDistillTrigger::Milestone,
+        );
+    }
     let thread_id = state.active.lock().await.session.thread_id.clone();
     Ok(Json(json!({
         "invoices": snapshot_batch_invoices(&state.ledger, &thread_id),

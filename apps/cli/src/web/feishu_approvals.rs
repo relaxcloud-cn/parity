@@ -52,12 +52,20 @@ pub async fn sync_feishu_approvals_into_ledger(state: &ServerState) -> Result<us
 
 pub async fn post_sync_feishu_approvals(State(state): State<ServerState>) -> Response {
     match sync_feishu_approvals_into_ledger(&state).await {
-        Ok(count) => Json(json!({
-            "ok": true,
-            "syncedCount": count,
-            "reimbursedLedger": snapshot_reimbursed_ledger(&state.ledger),
-        }))
-        .into_response(),
+        Ok(count) => {
+            if count > 0 {
+                crate::web::habit_agent::trigger_background_habit_distillation(
+                    state.clone(),
+                    crate::web::habit_agent::HabitDistillTrigger::Milestone,
+                );
+            }
+            Json(json!({
+                "ok": true,
+                "syncedCount": count,
+                "reimbursedLedger": snapshot_reimbursed_ledger(&state.ledger),
+            }))
+            .into_response()
+        }
         Err(msg) => json_error(StatusCode::BAD_REQUEST, msg),
     }
 }
@@ -240,6 +248,11 @@ pub async fn post_submit_feishu_approval(
             created_at: now,
         });
     }
+
+    crate::web::habit_agent::trigger_background_habit_distillation(
+        state.clone(),
+        crate::web::habit_agent::HabitDistillTrigger::Milestone,
+    );
 
     Json(json!({
         "ok": true,

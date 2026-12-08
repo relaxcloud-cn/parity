@@ -8,7 +8,7 @@ use invoice_core::db::HabitSuggestionRecord;
 use invoice_core::model::{Invoice, InvoiceCategory, MemoryEntry};
 use serde_json::{Value, json};
 
-use crate::web::habit_agent::trigger_background_habit_distillation;
+use crate::web::habit_agent::{HabitDistillTrigger, trigger_background_habit_distillation};
 use crate::web::habit_dedup::is_habit_already_covered;
 use crate::web::server::ServerState;
 
@@ -235,7 +235,8 @@ pub async fn get_memory_suggestions(State(state): State<ServerState>) -> Json<Va
 
     let mut discovering = state.habit_distiller.is_running();
     if filtered.is_empty() && has_invoices && !discovering {
-        discovering = trigger_background_habit_distillation(state.clone(), false);
+        discovering =
+            trigger_background_habit_distillation(state.clone(), HabitDistillTrigger::ColdStart);
     }
 
     Json(json!({
@@ -246,7 +247,8 @@ pub async fn get_memory_suggestions(State(state): State<ServerState>) -> Json<Va
 
 /// `POST /api/memories/discover`：手动触发旁路后台智能体重新分析历史票据与公开地标
 pub async fn post_discover_habits(State(state): State<ServerState>) -> Json<Value> {
-    let discovering = trigger_background_habit_distillation(state.clone(), true);
+    let discovering =
+        trigger_background_habit_distillation(state.clone(), HabitDistillTrigger::Manual);
     Json(json!({ "discovering": discovering }))
 }
 

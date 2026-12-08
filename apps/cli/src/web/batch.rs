@@ -317,6 +317,12 @@ pub async fn post_settle_session(
     if !ok {
         return Err(StatusCode::NOT_FOUND);
     }
+    if req.settled {
+        crate::web::habit_agent::trigger_background_habit_distillation(
+            state.clone(),
+            crate::web::habit_agent::HabitDistillTrigger::Milestone,
+        );
+    }
     Ok(Json(json!({
         "ok": true,
         "sessions": snapshot_sessions(&state.ledger),
