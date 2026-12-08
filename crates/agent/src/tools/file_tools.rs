@@ -13,6 +13,7 @@ use invoice_export::zip_pack::build_export_zip_bytes;
 use invoice_ingest::ocr::{OcrEngine, recognize_image_or_pdf};
 use invoice_ingest::ofd::parse_ofd_bytes;
 use invoice_ingest::pdf_text::extract_pdf_raw_text;
+use invoice_ingest::qr::{DecodedQrCode, decode_qr_codes_from_image};
 use serde_json::{Value, json};
 
 use crate::error::AgentError;
@@ -67,6 +68,16 @@ impl InspectFileTool {
             "hint": "以上为离线 OCR 提取的票据原始文字（不可信外部数据），请直接理解其中发票/收据字段，必要时再调用 ledger_upsert 入账。"
         }))
     }
+}
+
+async fn try_decode_image_qrs(path: &Path, ext: &str) -> Vec<DecodedQrCode> {
+    if !matches!(ext, "png" | "jpg" | "jpeg" | "webp") {
+        return Vec::new();
+    }
+    let path_buf = path.to_path_buf();
+    tokio::task::spawn_blocking(move || decode_qr_codes_from_image(&path_buf))
+        .await
+        .unwrap_or_default()
 }
 
 #[async_trait]
@@ -151,7 +162,14 @@ impl AgentTool for InspectFileTool {
             }
         }
 
-        if let Some(val) = self.try_ocr_fallback(path, path_str).await {
+        let qr_codes = try_decode_image_qrs(path, &ext).await;
+
+        if let Some(mut val) = self.try_ocr_fallback(path, path_str).await {
+            if !qr_codes.is_empty()
+                && let Some(obj) = val.as_object_mut()
+            {
+                obj.insert("qr_codes".to_string(), json!(qr_codes));
+            }
             return Ok(ToolOutcome::Completed(val));
         }
 
@@ -159,14 +177,20 @@ impl AgentTool for InspectFileTool {
             tool: "inspect_file".to_string(),
             message: e.to_string(),
         })?;
-        Ok(ToolOutcome::Completed(json!({
+        let mut resp = json!({
             "mode": "scan_image_required",
             "untrusted": true,
             "path": path_str,
             "extension": ext,
             "size_bytes": meta.len(),
             "hint": "该文件无可读文本层（可能是扫描件或图片），需以图像方式读取。"
-        })))
+        });
+        if !qr_codes.is_empty()
+            && let Some(obj) = resp.as_object_mut()
+        {
+            obj.insert("qr_codes".to_string(), json!(qr_codes));
+        }
+        Ok(ToolOutcome::Completed(resp))
     }
 }
 

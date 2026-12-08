@@ -6,36 +6,37 @@ import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import { HStack, VStack } from "@astryxdesign/core/Stack";
 import { Text } from "@astryxdesign/core/Text";
-import { ArrowRightCircle, Eye, FolderInput, Inbox, PlusCircle, UploadCloud } from "lucide-react";
+import { ArrowRightCircle, FolderInput, Inbox, PlusCircle, UploadCloud } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
-import { fetchInbox, promoteInboxInvoices } from "../../lib/inboxApi";
+import { deleteInboxInvoices, fetchInbox, promoteInboxInvoices } from "../../lib/inboxApi";
 import { UPLOAD_ACCEPT, uploadLocalFiles } from "../../lib/uploadApi";
 import { useWorkbenchStore } from "../../lib/useWorkbenchStore";
-import type { InvoiceCategory, InvoiceRow, UploadedAttachment } from "../../types/agui";
+import type { InvoiceRow, UploadedAttachment } from "../../types/agui";
 import { fmtCents, parseCents } from "../sheets/sheetFormat";
 import { InboxAgentChat } from "./InboxAgentChat";
+import { InboxInvoiceRow } from "./InboxInvoiceRow";
 
 type InboxFilter = "all" | "pending" | "duplicate" | "confirmed";
 
-const CATEGORY_LABEL: Record<InvoiceCategory, string> = {
-  daily: "日常",
-  travel: "差旅",
-  entertainment: "招待",
-  needs_review: "待归类",
-};
-
 export function InboxView() {
-  const { activeThreadId, setActiveNav, setInboxCount, hydrateFromBackend, openOriginalPreview } =
-    useWorkbenchStore(
-      useShallow((s) => ({
-        activeThreadId: s.activeThreadId,
-        setActiveNav: s.setActiveNav,
-        setInboxCount: s.setInboxCount,
-        hydrateFromBackend: s.hydrateFromBackend,
-        openOriginalPreview: s.openOriginalPreview,
-      })),
-    );
+  const {
+    activeThreadId,
+    setActiveNav,
+    setInboxCount,
+    hydrateFromBackend,
+    openOriginalPreview,
+    updateInvoice,
+  } = useWorkbenchStore(
+    useShallow((s) => ({
+      activeThreadId: s.activeThreadId,
+      setActiveNav: s.setActiveNav,
+      setInboxCount: s.setInboxCount,
+      hydrateFromBackend: s.hydrateFromBackend,
+      openOriginalPreview: s.openOriginalPreview,
+      updateInvoice: s.updateInvoice,
+    })),
+  );
   const [invoices, setInvoices] = useState<InvoiceRow[]>([]);
   const [filter, setFilter] = useState<InboxFilter>("all");
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -113,6 +114,30 @@ export function InboxView() {
       else next.add(id);
       return next;
     });
+  };
+
+  const handleDeleteIds = async (ids: string[]) => {
+    if (ids.length === 0) return;
+    try {
+      const res = await deleteInboxInvoices(ids);
+      syncInbox(res.inboxInvoices);
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : "删除票据失败");
+    }
+  };
+
+  const handleImportSingle = (id: string) => {
+    if (!activeThreadId) return;
+    void promoteInboxInvoices({ invoiceIds: [id], targetThreadId: activeThreadId }).then((res) => {
+      syncInbox(res.inboxInvoices);
+      return hydrateFromBackend();
+    });
+  };
+
+  const handleMarkReady = (id: string) => {
+    void updateInvoice({ id, status: "confirmed" }).then(() =>
+      fetchInbox().then((res) => syncInbox(res.invoices)),
+    );
   };
 
   const handlePromote = async (intoCurrentBatch: boolean) => {
@@ -226,59 +251,19 @@ export function InboxView() {
                 description="随时拖入发票 PDF/OFD、付款截图，或直接按 Ctrl/Cmd+V 粘贴，月底再一键发起报销批次。"
               />
             ) : (
-              visible.map((row) => {
-                const checked = selectedIds.has(row.id);
-                return (
-                  <div
-                    key={row.id}
-                    className={`flex items-start gap-2.5 rounded-xl border p-3 transition-colors ${
-                      checked
-                        ? "border-accent bg-accent-muted/40"
-                        : "border-border bg-card hover:bg-muted/50"
-                    }`}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      onChange={() => toggleSelect(row.id)}
-                      className="mt-1 h-4 w-4 cursor-pointer accent-[var(--color-accent)]"
-                    />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="truncate text-[13px] font-semibold text-primary">
-                          {row.vendor}
-                        </span>
-                        <span className="tabular-nums shrink-0 text-[13px] font-semibold text-primary">
-                          ¥{row.amountYuan}
-                        </span>
-                      </div>
-                      <div className="mt-0.5 truncate text-[12px] text-secondary">
-                        {row.description}
-                      </div>
-                      <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] text-secondary">
-                        <span className="tabular-nums">{row.serviceDate}</span>
-                        <span>· {CATEGORY_LABEL[row.category]}</span>
-                        {row.projectName && <span>· {row.projectName}</span>}
-                        {row.hasItinerary && <Badge variant="success" label="含行程单" />}
-                        {(row.extraAttachmentCount ?? 0) > 0 && (
-                          <Badge variant="info" label={`+${row.extraAttachmentCount} 附件`} />
-                        )}
-                        {row.status === "duplicate_suspected" && (
-                          <Badge variant="warning" label="疑似重复" />
-                        )}
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      title="预览原件与附件"
-                      onClick={() => openOriginalPreview(row.id)}
-                      className="shrink-0 cursor-pointer rounded-md p-1.5 text-secondary transition-colors hover:bg-muted hover:text-primary"
-                    >
-                      <Eye className="h-4 w-4" />
-                    </button>
-                  </div>
-                );
-              })
+              visible.map((row) => (
+                <InboxInvoiceRow
+                  key={row.id}
+                  row={row}
+                  checked={selectedIds.has(row.id)}
+                  canImportCurrent={Boolean(activeThreadId)}
+                  onToggleSelect={toggleSelect}
+                  onPreview={openOriginalPreview}
+                  onImportCurrent={handleImportSingle}
+                  onMarkReady={handleMarkReady}
+                  onDelete={(id) => void handleDeleteIds([id])}
+                />
+              ))
             )}
           </div>
 
@@ -321,6 +306,7 @@ export function InboxView() {
       </Card>
 
       <InboxAgentChat
+        invoices={invoices}
         onInboxUpdated={syncInbox}
         incomingUploads={incomingUploads}
         onClearIncoming={() => setIncomingUploads([])}

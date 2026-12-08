@@ -3,12 +3,18 @@ import { Card } from "@astryxdesign/core/Card";
 import { Divider } from "@astryxdesign/core/Divider";
 import { HStack, VStack } from "@astryxdesign/core/Stack";
 import { Text } from "@astryxdesign/core/Text";
-import { Loader2, Paperclip, Send, Sparkles, X } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Loader2, Paperclip, RotateCcw, Send, Sparkles, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { streamInboxChat } from "../../lib/inboxApi";
 import { UPLOAD_ACCEPT, uploadLocalFiles } from "../../lib/uploadApi";
+import { useWorkbenchStore } from "../../lib/useWorkbenchStore";
 import type { AgUiEvent, InvoiceRow, UploadedAttachment } from "../../types/agui";
 import { MarkdownContent } from "../MarkdownContent";
+import {
+  type InboxQuickAction,
+  InboxQuickActionsPanel,
+  buildInboxQuickActions,
+} from "./InboxQuickActions";
 
 const TOOL_LABELS: Record<string, string> = {
   inspect_file: "解析票据原件",
@@ -18,6 +24,9 @@ const TOOL_LABELS: Record<string, string> = {
   dedup_check: "防重核验",
   fx_convert: "汇率折算",
   web_search: "核验商户信息",
+  mail_list_accounts: "检查邮箱账号",
+  mail_search: "检索邮箱发票",
+  mail_read: "下载邮件附件",
 };
 
 interface ChatMsg {
@@ -56,32 +65,40 @@ function dispatchInboxEvent(
 }
 
 interface Props {
+  invoices: InvoiceRow[];
   onInboxUpdated: (invoices: InvoiceRow[]) => void;
   incomingUploads: UploadedAttachment[];
   onClearIncoming: () => void;
 }
 
-const QUICK_PROMPTS = [
-  "检查票夹里有哪些缺行程单、缺付款截图或疑似重复",
-  "把刚上传的付款截图挂到对应的订阅票据上",
-  "按月份汇总票夹里的待报销总额",
-];
+const WELCOME_MSG: ChatMsg = {
+  id: "welcome",
+  role: "assistant",
+  content:
+    "把发票 PDF/OFD、付款截图、开票二维码或发票链接直接拖进页面或 `Ctrl+V` 粘贴即可。也可以直接点下方快捷操作让我帮你收票、配对和体检：",
+};
 
-export function InboxAgentChat({ onInboxUpdated, incomingUploads, onClearIncoming }: Props) {
-  const [messages, setMessages] = useState<ChatMsg[]>([
-    {
-      id: "welcome",
-      role: "assistant",
-      content:
-        "把发票 PDF/OFD、付款截图或发票链接直接拖进页面或 `Ctrl+V` 粘贴即可。我会自动解析入夹、配对行程单与付款截图并检查历史重复。",
-    },
-  ]);
+export function InboxAgentChat({
+  invoices,
+  onInboxUpdated,
+  incomingUploads,
+  onClearIncoming,
+}: Props) {
+  const desktopStatus = useWorkbenchStore((s) => s.desktopStatus);
+  const hasMail = Boolean(desktopStatus?.hasMailSource || desktopStatus?.hasFeishuMail);
+  const [messages, setMessages] = useState<ChatMsg[]>([WELCOME_MSG]);
   const [input, setInput] = useState("");
   const [attachments, setAttachments] = useState<UploadedAttachment[]>([]);
   const [busy, setBusy] = useState(false);
   const [activeTool, setActiveTool] = useState<string | null>(null);
+  const [uploadMode, setUploadMode] = useState<"attach" | "auto_ingest" | "auto_proof">("attach");
   const fileRef = useRef<HTMLInputElement | null>(null);
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const quickActions = useMemo(
+    () => buildInboxQuickActions(invoices, hasMail),
+    [invoices, hasMail],
+  );
 
   const sendTurn = useCallback(
     async (text: string, files: UploadedAttachment[]) => {
@@ -135,10 +152,39 @@ export function InboxAgentChat({ onInboxUpdated, incomingUploads, onClearIncomin
 
   const handleUpload = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
+    const mode = uploadMode;
+    setUploadMode("attach");
     const uploaded = await uploadLocalFiles(files);
-    if (uploaded.length > 0) setAttachments((prev) => [...prev, ...uploaded]);
     if (fileRef.current) fileRef.current.value = "";
+    if (uploaded.length === 0) return;
+    if (mode === "auto_ingest") {
+      void sendTurn("请解析刚刚上传的票据或截图，完成防重核验并整理存入待报销票夹", uploaded);
+    } else if (mode === "auto_proof") {
+      void sendTurn(
+        "请把刚刚上传的付款截图或行程单自动匹配并挂到票夹中对应的原票据上，不要新建重复票据",
+        uploaded,
+      );
+    } else {
+      setAttachments((prev) => [...prev, ...uploaded]);
+    }
   };
+
+  const handleQuickAction = (act: InboxQuickAction) => {
+    if (act.kind === "prompt" && act.prompt) {
+      void sendTurn(act.prompt, attachments);
+    } else if (act.kind === "upload") {
+      setUploadMode("auto_ingest");
+      fileRef.current?.click();
+    } else if (act.kind === "upload_proof") {
+      setUploadMode("auto_proof");
+      fileRef.current?.click();
+    } else if (act.kind === "focus_link") {
+      setInput("请帮我下载并解析这条电子发票链接存入票夹：");
+      textareaRef.current?.focus();
+    }
+  };
+
+  const isFresh = messages.length <= 1;
 
   return (
     <Card padding={0} height="100%" elevation="low">
@@ -150,9 +196,21 @@ export function InboxAgentChat({ onInboxUpdated, incomingUploads, onClearIncomin
               票夹整理助手
             </Text>
           </HStack>
-          <Text type="supporting" color="secondary">
-            随手丢票 · 自动归类配对
-          </Text>
+          {messages.length > 1 ? (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => setMessages([WELCOME_MSG])}
+              className="inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-0.5 text-[11px] text-secondary transition-colors hover:bg-muted hover:text-primary disabled:opacity-50"
+            >
+              <RotateCcw className="h-3 w-3" />
+              清空会话
+            </button>
+          ) : (
+            <Text type="supporting" color="secondary">
+              常驻收票管家
+            </Text>
+          )}
         </HStack>
         <Divider />
 
@@ -188,21 +246,24 @@ export function InboxAgentChat({ onInboxUpdated, incomingUploads, onClearIncomin
               )}
             </div>
           ))}
+          {isFresh && (
+            <InboxQuickActionsPanel
+              actions={quickActions}
+              compact={false}
+              disabled={busy}
+              onTrigger={handleQuickAction}
+            />
+          )}
         </div>
 
-        <div className="flex flex-wrap gap-1.5 border-t border-border/60 bg-muted/30 px-3 py-2">
-          {QUICK_PROMPTS.map((q) => (
-            <button
-              key={q}
-              type="button"
-              disabled={busy}
-              onClick={() => void sendTurn(q, attachments)}
-              className="cursor-pointer rounded-full border border-border bg-card px-2.5 py-1 text-[11px] text-secondary transition-colors hover:border-accent/50 hover:text-primary disabled:opacity-50"
-            >
-              {q}
-            </button>
-          ))}
-        </div>
+        {!isFresh && (
+          <InboxQuickActionsPanel
+            actions={quickActions}
+            compact
+            disabled={busy}
+            onTrigger={handleQuickAction}
+          />
+        )}
 
         <div className="border-t border-border p-3">
           {attachments.length > 0 && (
@@ -242,6 +303,7 @@ export function InboxAgentChat({ onInboxUpdated, incomingUploads, onClearIncomin
               onClick={() => fileRef.current?.click()}
             />
             <textarea
+              ref={textareaRef}
               rows={2}
               value={input}
               disabled={busy}

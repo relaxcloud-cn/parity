@@ -50,6 +50,24 @@ export async function returnInvoicesToInbox(invoiceIds: string[]): Promise<Inbox
   return data;
 }
 
+export async function deleteInboxInvoices(
+  invoiceIds: string[],
+): Promise<{ ok: boolean; deletedCount: number; inboxInvoices: InvoiceRow[] }> {
+  const res = await fetch("/api/inbox/delete", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ invoiceIds }),
+  });
+  const data = (await res.json()) as {
+    ok: boolean;
+    deletedCount: number;
+    inboxInvoices: InvoiceRow[];
+    error?: string;
+  };
+  if (!res.ok) throw new Error(data.error ?? `删除票夹票据失败（${res.status}）`);
+  return data;
+}
+
 function parseSseEvent(chunk: string): AgUiEvent | null {
   const line = chunk.split("\n").find((l) => l.startsWith("data:"));
   const raw = line ? line.slice(5).trim() : "";

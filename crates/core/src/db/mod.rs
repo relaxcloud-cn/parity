@@ -291,6 +291,20 @@ impl Ledger {
         Ok(moved)
     }
 
+    /// 删除「待报销票夹」中的指定票据（仅限 `__inbox__` 且未提交审批的记录，保护正式报销批次审计留痕）
+    pub fn delete_inbox_invoices(&self, ids: &[Uuid]) -> Result<usize, CoreError> {
+        let submitted_json = serde_json::to_string(&InvoiceStatus::Submitted)?;
+        let mut deleted = 0usize;
+        for id in ids {
+            let n = self.conn.execute(
+                "DELETE FROM invoices WHERE id = ?1 AND batch_id = ?2 AND status != ?3",
+                params![id.to_string(), INBOX_BATCH_ID, submitted_json],
+            )?;
+            deleted += n;
+        }
+        Ok(deleted)
+    }
+
     pub fn upsert_historical_approval(
         &self,
         approval: &HistoricalApproval,

@@ -4,6 +4,7 @@ import { fetchUsageOverview } from "../../lib/agentBridge";
 import type { UsageOverviewPayload, UsageRunRecord } from "../../types/agui";
 import { UsageHeatmap } from "../UsageHeatmap";
 import { AgentTopologyPanel } from "./AgentTopologyPanel";
+import { StorageUsageCard } from "./StorageUsageCard";
 
 const STATUS_BADGE: Record<string, { label: string; cls: string }> = {
   completed: { label: "已完成", cls: "bg-success-muted text-success" },
@@ -265,6 +266,8 @@ export function UsageMonitorView() {
         />
 
         <KpiMetricGrid summary={summary} />
+
+        <StorageUsageCard />
 
         {showHeatmap && (
           <section className="border border-border bg-card shadow-xs shrink-0 rounded-[20px] p-5">

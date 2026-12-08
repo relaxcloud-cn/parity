@@ -20,6 +20,7 @@ pub fn inbox_router() -> Router<ServerState> {
         .route("/api/inbox", get(get_inbox))
         .route("/api/inbox/promote", post(post_inbox_promote))
         .route("/api/inbox/return", post(post_inbox_return))
+        .route("/api/inbox/delete", post(post_inbox_delete))
         .route("/api/inbox/chat", post(post_inbox_chat))
 }
 
@@ -159,6 +160,27 @@ pub async fn post_inbox_return(
         "inboxInvoices": snapshot_batch_invoices(&state.ledger, INBOX_BATCH_ID),
         "invoices": snapshot_batch_invoices(&state.ledger, &active_thread),
         "sessions": snapshot_sessions(&state.ledger),
+    }))
+    .into_response()
+}
+
+/// 删除待报销票夹中误上传或无需报销的票据
+pub async fn post_inbox_delete(
+    State(state): State<ServerState>,
+    Json(req): Json<InboxReturnRequest>,
+) -> Response {
+    let ids = parse_uuids(&req.invoice_ids);
+    if ids.is_empty() {
+        return json_error(StatusCode::BAD_REQUEST, "未指定要删除的票据");
+    }
+    let deleted = match state.ledger.lock() {
+        Ok(guard) => guard.delete_inbox_invoices(&ids).unwrap_or(0),
+        Err(_) => return json_error(StatusCode::INTERNAL_SERVER_ERROR, "ledger lock poisoned"),
+    };
+    Json(json!({
+        "ok": true,
+        "deletedCount": deleted,
+        "inboxInvoices": snapshot_batch_invoices(&state.ledger, INBOX_BATCH_ID),
     }))
     .into_response()
 }

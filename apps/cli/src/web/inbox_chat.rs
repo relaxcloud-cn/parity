@@ -16,6 +16,7 @@ use invoice_agent::tools::fx_tools::FxConvertTool;
 use invoice_agent::tools::ingest_tools::{FetchUrlTool, LedgerUpsertTool};
 use invoice_agent::tools::ledger_tools::{DedupCheckTool, LedgerQueryTool};
 use invoice_agent::tools::search_tools::WebSearchTool;
+use invoice_agent::tools::{register_mail_sources, register_ocr_fallback_tools};
 use invoice_core::db::INBOX_BATCH_ID;
 use serde::Deserialize;
 use serde_json::json;
@@ -23,6 +24,8 @@ use tokio::sync::mpsc;
 use tokio_stream::StreamExt;
 use tokio_stream::wrappers::UnboundedReceiverStream;
 
+use crate::feishu_cli::build_feishu_connectors;
+use crate::mail_accounts_store::{build_generic_mail_sources, mail_accounts_path_from};
 use crate::web::batch::snapshot_batch_invoices;
 use crate::web::server::ServerState;
 use crate::web::stream::{UploadedAttachment, build_prompt_with_attachments};
@@ -81,7 +84,7 @@ fn build_inbox_agent_prompt(state: &ServerState) -> String {
 当前公司抬头：{}（税号：{}）。\n\
 <memory>\n{mem_block}\n</memory>\n\n\
 核心规则：\n\
-1. **自动收票与防重**：用户上传 PDF/OFD/图片或粘贴发票链接时，先用 `inspect_file` 或 `fetch_url` 解析，再用 `ledger_upsert` 存入待报销票夹（所有 `ledger_query`/`ledger_upsert` 默认只操作待报销票夹）。\n\
+1. **自动收票与防重**：用户上传 PDF/OFD/图片、粘贴发票链接或要求同步邮箱时，先用 `inspect_file` / `fetch_url` / 邮箱工具拉取并解析，再用 `ledger_upsert` 存入待报销票夹（所有 `ledger_query`/`ledger_upsert` 默认只操作待报销票夹）。\n\
 2. **付款截图与行程单配对**：如果用户发来的是付款截图/扣款截图/消费水单，或滴滴配套行程单，先用 `ledger_query` 查看票夹里对应的主票据，再通过 `ledger_upsert(..., id, extra_attachments: [\"data/uploads/...\"])` 或 `taxi_meta.itinerary_pdf_path` 挂到原票据上，绝不新建重复票据，也绝不覆盖主原件 `file_path`。\n\
 3. **体检与简洁汇报**：每次整理完，用 2-4 句简洁汇报：新存入/更新了哪几笔、金额合计、是否存在「已报销过（重复）」或「缺行程单/缺付款截图」的提醒。\n\
 4. **专注收票整理**：不发起飞书审批、不生成贴票打印包；若用户说可以报销了，提醒他点击左侧「发起报销批次」或「导入当前批次」即可。\n\
@@ -107,9 +110,22 @@ fn build_inbox_tools(state: &ServerState) -> ToolRegistry {
     registry.register(Arc::new(WebSearchTool::new()));
     if !cfg.allowed_download_domains.is_empty() {
         registry.register(Arc::new(FetchUrlTool::new(
-            cfg.allowed_download_domains,
+            cfg.allowed_download_domains.clone(),
             PathBuf::from("data/attachments"),
         )));
+    }
+    let dotenv = state.dotenv.read().map(|d| d.clone()).unwrap_or_default();
+    let (feishu_mail, _) = build_feishu_connectors(&dotenv, &state.feishu_token_path, &cfg);
+    let mut mail_sources = Vec::new();
+    if let Some(src) = feishu_mail {
+        mail_sources.push(src);
+    }
+    let mail_path = mail_accounts_path_from(&state.feishu_token_path);
+    mail_sources.extend(build_generic_mail_sources(&mail_path, &cfg));
+    register_mail_sources(&mut registry, mail_sources);
+    if state.current_status().vision_support == "unsupported" {
+        let ocr: Arc<dyn invoice_ingest::ocr::OcrEngine> = state.ocr_engine.clone();
+        register_ocr_fallback_tools(&mut registry, &cfg, ocr);
     }
     registry
 }

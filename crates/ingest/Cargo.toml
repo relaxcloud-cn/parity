@@ -15,6 +15,8 @@ regex.workspace = true
 reqwest.workspace = true
 tokio.workspace = true
 invoice-core.workspace = true
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
+rqrr = "0.9"
 rapidocr-core = "0.3"
 
 [lints]

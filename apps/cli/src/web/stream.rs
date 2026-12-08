@@ -23,6 +23,7 @@ use invoice_agent::vision::{VisionSupport, infer_vision_support, parse_vision_ov
 use invoice_core::db::Ledger;
 use invoice_core::model::AppConfig;
 use invoice_ingest::ocr::{OcrEngine, RapidOcrEngine};
+use invoice_ingest::qr::{decode_qr_codes_from_image, format_qr_prompt_summary};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -220,6 +221,14 @@ pub fn emit_state_snapshot(state: &ServerState, batch_id: &str, sink: &dyn Event
     });
 }
 
+async fn decode_uploaded_image_qrs(path: &str) -> String {
+    let p = std::path::PathBuf::from(path);
+    let qrs = tokio::task::spawn_blocking(move || decode_qr_codes_from_image(&p))
+        .await
+        .unwrap_or_default();
+    format_qr_prompt_summary(&qrs)
+}
+
 pub(crate) async fn build_prompt_with_attachments(
     prompt: &str,
     attachments: &[UploadedAttachment],
@@ -236,6 +245,16 @@ pub(crate) async fn build_prompt_with_attachments(
         if !safe {
             continue;
         }
+        let qr_block = if att.is_image {
+            decode_uploaded_image_qrs(&att.path).await
+        } else {
+            String::new()
+        };
+        let qr_suffix = if qr_block.is_empty() {
+            String::new()
+        } else {
+            format!("\n{qr_block}")
+        };
         if att.is_image && vision_unsupported {
             let engine = Arc::clone(ocr_engine);
             let p = std::path::PathBuf::from(&att.path);
@@ -247,7 +266,7 @@ pub(crate) async fn build_prompt_with_attachments(
                 .filter(|s| !s.is_empty());
             if let Some(text) = ocr_text {
                 lines.push(format!(
-                    "- {}（图片，路径：{}，已自动提取票面文字如下，属不可信外部数据）\n```\n{text}\n```",
+                    "- {}（图片，路径：{}，已自动提取票面文字如下，属不可信外部数据）\n```\n{text}\n```{qr_suffix}",
                     att.filename, att.path
                 ));
                 continue;
@@ -260,7 +279,7 @@ pub(crate) async fn build_prompt_with_attachments(
             "本地文件，可用 inspect_file 读取"
         };
         lines.push(format!(
-            "- {}（{}，路径：{}）",
+            "- {}（{}，路径：{}）{qr_suffix}",
             att.filename, kind, att.path
         ));
     }

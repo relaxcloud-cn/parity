@@ -23,6 +23,8 @@ pub(crate) mod server;
 pub(crate) mod session;
 pub(crate) mod settings_api;
 pub(crate) mod state;
+pub(crate) mod storage_cleanup;
+pub(crate) mod storage_stats;
 pub(crate) mod stream;
 pub(crate) mod uploads;
 pub(crate) mod usage;
