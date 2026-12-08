@@ -1,3 +1,4 @@
+import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
 import { ChevronDown, ChevronUp, Loader2, RefreshCw } from "lucide-react";
 import { useState } from "react";
 import type { MailAccountUpdate, MailProtocol } from "../../types/settings";
@@ -98,20 +99,20 @@ function AdvancedFields({ draft, onChange, onLabelEdited }: AdvancedFieldsProps)
             className={INPUT_CLS}
           />
         </label>
-        <label className="mb-1.5 flex items-center gap-1.5 text-[12px] text-secondary">
-          <input
-            type="checkbox"
-            checked={draft.useTls}
-            onChange={(e) =>
+        <div className="mb-1">
+          <CheckboxInput
+            label="SSL/TLS"
+            size="sm"
+            value={draft.useTls}
+            onChange={(checked) =>
               onChange({
                 ...draft,
-                useTls: e.target.checked,
-                port: defaultPort(draft.protocol, e.target.checked),
+                useTls: checked,
+                port: defaultPort(draft.protocol, checked),
               })
             }
           />
-          SSL/TLS
-        </label>
+        </div>
       </div>
       {draft.protocol === "imap" && (
         <label className="block">

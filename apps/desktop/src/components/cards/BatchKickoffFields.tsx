@@ -1,4 +1,11 @@
 import { Button } from "@astryxdesign/core/Button";
+import type { ISODateString } from "@astryxdesign/core/Calendar";
+import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
+import { DateInput } from "@astryxdesign/core/DateInput";
+
+function toIsoDate(raw: string): ISODateString | undefined {
+  return /^\d{4}-\d{2}-\d{2}$/.test(raw) ? (raw as ISODateString) : undefined;
+}
 import { HStack, VStack } from "@astryxdesign/core/Stack";
 import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
@@ -49,21 +56,25 @@ export function KickoffDateSection({
           );
         })}
       </HStack>
-      <HStack align="center" gap={2}>
-        <input
-          type="date"
-          value={startDate}
-          onChange={(e) => onStartChange(e.target.value)}
-          className="rounded-lg border border-border bg-card px-2.5 py-1 text-xs text-primary outline-none focus:border-accent"
+      <HStack align="center" gap={2} wrap="wrap">
+        <DateInput
+          label="起始日期"
+          isLabelHidden
+          size="sm"
+          format="system_date"
+          value={toIsoDate(startDate)}
+          onChange={(v) => onStartChange(v ?? "")}
         />
         <Text size="xsm" color="secondary">
           至
         </Text>
-        <input
-          type="date"
-          value={endDate}
-          onChange={(e) => onEndChange(e.target.value)}
-          className="rounded-lg border border-border bg-card px-2.5 py-1 text-xs text-primary outline-none focus:border-accent"
+        <DateInput
+          label="截止日期"
+          isLabelHidden
+          size="sm"
+          format="system_date"
+          value={toIsoDate(endDate)}
+          onChange={(v) => onEndChange(v ?? "")}
         />
       </HStack>
     </VStack>
@@ -124,15 +135,12 @@ export function KickoffSourceSection({
               onChange={onFolderChange}
             />
           </HStack>
-          <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-secondary">
-            <input
-              type="checkbox"
-              checked={includeInbox}
-              onChange={(e) => onInboxChange(e.target.checked)}
-              className="accent-[var(--color-accent)]"
-            />
-            <span>同时检索收件箱，避免未归档发票遗漏</span>
-          </label>
+          <CheckboxInput
+            label="同时检索收件箱，避免未归档发票遗漏"
+            size="sm"
+            value={includeInbox}
+            onChange={onInboxChange}
+          />
         </HStack>
       )}
     </VStack>

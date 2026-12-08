@@ -1,6 +1,7 @@
 import { Badge } from "@astryxdesign/core/Badge";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
+import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
 import { HStack, VStack } from "@astryxdesign/core/Stack";
 import { Text } from "@astryxdesign/core/Text";
 import { Check, CheckCircle2, Pencil, X } from "lucide-react";
@@ -76,11 +77,12 @@ function HabitChangeRow({
       }}
     >
       <div className="flex items-start gap-2.5 text-xs">
-        <input
-          type="checkbox"
-          checked={checked}
+        <CheckboxInput
+          label={`应用 ${title}`}
+          isLabelHidden
+          size="sm"
+          value={checked}
           onChange={onToggle}
-          className="mt-0.5 h-3.5 w-3.5 shrink-0 cursor-pointer accent-[var(--color-accent)]"
         />
         <div className="min-w-0 flex-1">
           <HStack justify="between" align="center" gap={1.5} wrap="wrap">

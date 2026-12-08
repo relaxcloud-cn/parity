@@ -1,9 +1,9 @@
-import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { Divider } from "@astryxdesign/core/Divider";
 import { HStack, VStack } from "@astryxdesign/core/Stack";
+import { StatusDot } from "@astryxdesign/core/StatusDot";
 import { Text } from "@astryxdesign/core/Text";
-import { Loader2, Paperclip, RotateCcw, Send, Sparkles, X } from "lucide-react";
+import { ArrowUp, FileText, Loader2, Plus, RotateCcw, Sparkles, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { streamInboxChat } from "../../lib/inboxApi";
 import { UPLOAD_ACCEPT, uploadLocalFiles } from "../../lib/uploadApi";
@@ -265,27 +265,64 @@ export function InboxAgentChat({
           />
         )}
 
-        <div className="border-t border-border p-3">
-          {attachments.length > 0 && (
-            <div className="mb-2 flex flex-wrap gap-1.5">
-              {attachments.map((att) => (
-                <span
-                  key={att.path}
-                  className="inline-flex items-center gap-1 rounded-md border border-border bg-muted px-2 py-0.5 text-[11px] text-primary"
-                >
-                  {att.filename}
-                  <button
-                    type="button"
-                    onClick={() => setAttachments((p) => p.filter((x) => x.path !== att.path))}
-                    className="cursor-pointer text-secondary hover:text-primary"
-                  >
-                    <X className="h-3 w-3" />
-                  </button>
-                </span>
-              ))}
+        <div className="px-4 pt-2 pb-3.5">
+          <div className="rounded-2xl border border-border bg-muted/60 transition-colors focus-within:border-accent focus-within:bg-surface">
+            {attachments.length > 0 && (
+              <div className="border-b border-border px-3 pt-2.5 pb-2">
+                <div className="flex flex-wrap gap-2">
+                  {attachments.map((att) => (
+                    <div
+                      key={att.path}
+                      className="inline-flex items-center gap-2 rounded-xl border border-border bg-muted px-2.5 py-1.5 text-xs text-primary"
+                    >
+                      {att.isImage ? (
+                        <img
+                          src={att.url}
+                          alt={att.filename}
+                          className="h-7 w-7 rounded-md object-cover"
+                        />
+                      ) : (
+                        <FileText className="h-4 w-4 text-accent" />
+                      )}
+                      <span className="max-w-[140px] truncate font-medium">{att.filename}</span>
+                      <button
+                        type="button"
+                        onClick={() => setAttachments((p) => p.filter((x) => x.path !== att.path))}
+                        title="移除附件"
+                        aria-label={`移除 ${att.filename}`}
+                        className="rounded-full p-0.5 text-secondary hover:bg-surface hover:text-primary"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="px-4 pt-3 pb-1.5">
+              <textarea
+                ref={textareaRef}
+                rows={1}
+                value={input}
+                disabled={busy}
+                onChange={(e) => {
+                  setInput(e.target.value);
+                  e.currentTarget.style.height = "auto";
+                  e.currentTarget.style.height = `${Math.min(e.currentTarget.scrollHeight, 132)}px`;
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                    e.preventDefault();
+                    if (textareaRef.current) textareaRef.current.style.height = "auto";
+                    void sendTurn(input, attachments);
+                  }
+                }}
+                placeholder="附一句备注，粘贴发票链接 / 截图，或拖入票据…"
+                className="max-h-[132px] w-full resize-none bg-transparent text-[13px] leading-relaxed text-primary outline-none placeholder:text-secondary disabled:opacity-50"
+              />
             </div>
-          )}
-          <div className="flex items-end gap-2">
+
             <input
               ref={fileRef}
               type="file"
@@ -294,37 +331,47 @@ export function InboxAgentChat({
               onChange={(e) => void handleUpload(e.target.files)}
               className="hidden"
             />
-            <Button
-              size="sm"
-              variant="secondary"
-              icon={<Paperclip size={14} />}
-              label="附文件"
-              isDisabled={busy}
-              onClick={() => fileRef.current?.click()}
-            />
-            <textarea
-              ref={textareaRef}
-              rows={2}
-              value={input}
-              disabled={busy}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey) {
-                  e.preventDefault();
-                  void sendTurn(input, attachments);
-                }
-              }}
-              placeholder="附一句备注或直接粘贴发票链接 / 截图（Enter 发送）…"
-              className="flex-1 resize-none rounded-lg border border-border bg-card px-3 py-1.5 text-[12.5px] text-primary outline-none focus:border-accent"
-            />
-            <Button
-              size="sm"
-              variant="primary"
-              icon={<Send size={14} />}
-              label="发送"
-              isDisabled={busy || (!input.trim() && attachments.length === 0)}
-              onClick={() => void sendTurn(input, attachments)}
-            />
+
+            <div className="flex items-center justify-between gap-2 px-2.5 pb-2">
+              <HStack align="center" gap={1}>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => fileRef.current?.click()}
+                  title="上传发票 PDF / OFD 或图片收据"
+                  aria-label="上传文件"
+                  className="flex h-7 w-7 items-center justify-center rounded-full text-secondary transition-colors hover:bg-muted hover:text-primary disabled:opacity-40"
+                >
+                  <Plus className="h-4 w-4" />
+                </button>
+              </HStack>
+
+              <HStack align="center" gap={1.5}>
+                {(busy || desktopStatus?.llmModel) && (
+                  <div className="inline-flex items-center gap-1.5 px-1.5 text-[11px] text-secondary">
+                    {busy && <StatusDot variant="accent" label="运行中" isPulsing />}
+                    {desktopStatus?.llmModel && (
+                      <span className="hidden max-w-[120px] truncate sm:inline">
+                        {desktopStatus.llmModel}
+                      </span>
+                    )}
+                  </div>
+                )}
+                <button
+                  type="button"
+                  disabled={busy || (!input.trim() && attachments.length === 0)}
+                  onClick={() => {
+                    if (textareaRef.current) textareaRef.current.style.height = "auto";
+                    void sendTurn(input, attachments);
+                  }}
+                  title="发送（Enter）"
+                  aria-label="发送"
+                  className="flex h-7 w-7 items-center justify-center rounded-full bg-accent-bg text-on-accent transition-opacity hover:opacity-90 disabled:bg-muted disabled:text-disabled"
+                >
+                  <ArrowUp className="h-3.5 w-3.5" />
+                </button>
+              </HStack>
+            </div>
           </div>
         </div>
       </VStack>

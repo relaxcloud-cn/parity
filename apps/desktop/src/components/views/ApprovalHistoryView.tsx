@@ -143,29 +143,26 @@ export function ApprovalHistoryView() {
           )}
         </div>
 
-        <div className="flex items-center gap-2 text-[11px] text-secondary">
-          <span>归属口径</span>
-          <div className="flex rounded-full bg-muted p-0.5">
-            {(
-              [
-                { key: "service", label: "业务发生月" },
-                { key: "submitted", label: "提交报销月" },
-              ] as const
-            ).map((opt) => (
-              <button
-                key={opt.key}
-                type="button"
-                onClick={() => setDateBasis(opt.key)}
-                className={`transition-colors rounded-full px-2.5 py-1 font-medium ${
-                  dateBasis === opt.key
-                    ? "bg-card text-primary shadow-[0_1px_2px_rgba(0,0,0,0.08)]"
-                    : "text-secondary hover:text-primary"
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
+        <div className="flex rounded-full bg-muted p-0.5 text-[11px]">
+          {(
+            [
+              { key: "service", label: "业务发生月" },
+              { key: "submitted", label: "提交报销月" },
+            ] as const
+          ).map((opt) => (
+            <button
+              key={opt.key}
+              type="button"
+              onClick={() => setDateBasis(opt.key)}
+              className={`transition-colors rounded-full px-2.5 py-1 font-medium ${
+                dateBasis === opt.key
+                  ? "bg-card text-primary shadow-[0_1px_2px_rgba(0,0,0,0.08)]"
+                  : "text-secondary hover:text-primary"
+              }`}
+            >
+              {opt.label}
+            </button>
+          ))}
         </div>
       </div>
 

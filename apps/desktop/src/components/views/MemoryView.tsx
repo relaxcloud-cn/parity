@@ -1,3 +1,4 @@
+import { Selector } from "@astryxdesign/core/Selector";
 import { MessageSquare, Plus, RefreshCw, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { ALL_RULE_LABELS, labelForHabitKey } from "../../lib/ruleTemplates";
@@ -225,17 +226,16 @@ export function MemoryView() {
             <div className="rounded-[18px] border border-accent bg-card p-4 shadow-[0_2px_10px_rgba(59,91,219,0.06)]">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-[12px] font-semibold text-primary">新增报销记忆</span>
-                <select
+                <Selector
+                  label="记忆分类"
+                  isLabelHidden
+                  size="sm"
+                  variant="secondary"
+                  placement="below"
                   value={newKey}
-                  onChange={(e) => setNewKey(e.target.value)}
-                  className="rounded-full border border-border bg-muted px-3 py-1 text-[11.5px] text-primary outline-none"
-                >
-                  {NEW_HABIT_OPTIONS.map((opt) => (
-                    <option key={opt.key} value={opt.key}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
+                  options={NEW_HABIT_OPTIONS.map((opt) => ({ value: opt.key, label: opt.label }))}
+                  onChange={setNewKey}
+                />
               </div>
               <textarea
                 rows={2}

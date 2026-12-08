@@ -30,6 +30,7 @@ export function ProfileSettingsCard({
   const [buyerTaxId, setBuyerTaxId] = useState(company.buyerTaxId);
   const [domains, setDomains] = useState<string[]>(allowedDownloadDomains);
   const [saving, setSaving] = useState(false);
+  const [savingDomains, setSavingDomains] = useState(false);
 
   useEffect(() => {
     setName(profile.name);
@@ -54,6 +55,22 @@ export function ProfileSettingsCard({
       onNotice("error", err instanceof Error ? err.message : "保存抬头信息失败");
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleDomainsChange = async (nextDomains: string[]) => {
+    const prevDomains = domains;
+    setDomains(nextDomains);
+    setSavingDomains(true);
+    try {
+      const next = await updateSettings({ allowedDownloadDomains: nextDomains });
+      onUpdated(next);
+      onNotice("success", "可信开票平台白名单已保存并生效");
+    } catch (err) {
+      setDomains(prevDomains);
+      onNotice("error", err instanceof Error ? err.message : "保存白名单失败");
+    } finally {
+      setSavingDomains(false);
     }
   };
 
@@ -143,8 +160,8 @@ export function ProfileSettingsCard({
       <DomainWhitelistSection
         domains={domains}
         defaultDomains={defaultAllowedDownloadDomains}
-        disabled={disabled}
-        onChange={setDomains}
+        disabled={disabled || savingDomains}
+        onChange={(next) => void handleDomainsChange(next)}
       />
     </section>
   );

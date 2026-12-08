@@ -1,3 +1,4 @@
+import { Selector } from "@astryxdesign/core/Selector";
 import type { ApprovalPreviewField } from "../lib/approvalApi";
 
 interface FieldListCell {
@@ -29,19 +30,20 @@ function ShortFieldControl({
         {field.name}
       </label>
       {hasOptions ? (
-        <select
-          id={inputId}
-          value={strVal}
-          disabled={!field.editable}
-          onChange={(e) => onChange(e.target.value)}
-          className="mt-1 w-full rounded-xl border border-border bg-card px-3 py-1.5 text-[12.5px] font-medium text-primary outline-none focus:border-accent disabled:bg-muted"
-        >
-          {field.options?.map((opt) => (
-            <option key={opt} value={opt}>
-              {opt}
-            </option>
-          ))}
-        </select>
+        <div className="mt-1">
+          <Selector
+            label={field.name}
+            isLabelHidden
+            size="sm"
+            variant="input"
+            width="100%"
+            placement="below"
+            isDisabled={!field.editable}
+            value={strVal}
+            options={field.options ?? []}
+            onChange={onChange}
+          />
+        </div>
       ) : (
         <input
           id={inputId}
@@ -92,17 +94,16 @@ function FieldListCellEditor({
   );
   if (canEdit && selectOpts.length > 0) {
     content = (
-      <select
+      <Selector
+        label={cell.name ?? "选项"}
+        isLabelHidden
+        size="sm"
+        variant="ghost"
+        placement="below"
         value={val}
-        onChange={(e) => onChange(e.target.value)}
-        className="w-full min-w-[82px] rounded-md border border-transparent bg-transparent px-1 py-0.5 text-[11.5px] text-primary outline-none hover:border-border focus:border-accent focus:bg-card"
-      >
-        {selectOpts.map((opt) => (
-          <option key={opt} value={opt}>
-            {opt}
-          </option>
-        ))}
-      </select>
+        options={selectOpts}
+        onChange={onChange}
+      />
     );
   } else if (canEdit) {
     content = (

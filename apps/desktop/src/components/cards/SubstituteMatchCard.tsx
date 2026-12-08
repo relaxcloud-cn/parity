@@ -1,6 +1,7 @@
 import { Badge } from "@astryxdesign/core/Badge";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
+import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
 import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import { HStack, VStack } from "@astryxdesign/core/Stack";
 import { Text } from "@astryxdesign/core/Text";
@@ -114,13 +115,14 @@ export function SubstituteMatchCard({
             const checked = selectedIds.has(c.id);
             return (
               <Card key={c.id} padding={2} variant={checked ? "default" : "muted"}>
-                <label className="flex cursor-pointer items-center justify-between gap-2 text-xs">
+                <div className="flex items-center justify-between gap-2 text-xs">
                   <HStack align="center" gap={2} className="min-w-0">
-                    <input
-                      type="checkbox"
-                      checked={checked}
+                    <CheckboxInput
+                      label={`选择 ${c.vendor}`}
+                      isLabelHidden
+                      size="sm"
+                      value={checked}
                       onChange={() => toggle(c.id)}
-                      className="h-3.5 w-3.5 shrink-0 accent-[var(--color-accent)]"
                     />
                     <VStack gap={0} className="min-w-0">
                       <Text size="xsm" weight="medium">
@@ -135,7 +137,7 @@ export function SubstituteMatchCard({
                   <Text size="xsm" weight="semibold" hasTabularNumbers>
                     票面 ¥{formatCentsYuan(c.faceCents)}
                   </Text>
-                </label>
+                </div>
               </Card>
             );
           })}

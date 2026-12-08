@@ -1,4 +1,5 @@
 import { Button } from "@astryxdesign/core/Button";
+import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
 import { ShieldCheck, Trash2 } from "lucide-react";
 import { useState } from "react";
 
@@ -122,24 +123,23 @@ export function StorageCleanupPanel({
             </div>
             <div className="mt-2 space-y-1.5">
               {targets.settledBatches.map((b) => (
-                <label
+                <div
                   key={b.threadId}
-                  className="flex cursor-pointer items-center justify-between gap-2 rounded-md px-2 py-1 text-[12px] hover:bg-muted/60"
+                  className="flex items-center justify-between gap-2 rounded-md px-2 py-1 text-[12px] hover:bg-muted/60"
                 >
                   <span className="flex items-center gap-2">
-                    <input
-                      type="checkbox"
-                      checked={selectedBatches.has(b.threadId)}
+                    <CheckboxInput
+                      label={b.title}
+                      size="sm"
+                      value={selectedBatches.has(b.threadId)}
                       onChange={() => toggleBatch(b.threadId)}
-                      className="h-3.5 w-3.5 accent-[var(--color-accent)]"
                     />
-                    <span className="font-medium text-primary">{b.title}</span>
                     <span className="text-[11px] text-secondary">已结清 · {b.settledAt}</span>
                   </span>
                   <span className="tabular-nums text-[11.5px] text-secondary">
                     {formatStorageBytes(b.bytes)}（{b.fileCount} 文件）
                   </span>
-                </label>
+                </div>
               ))}
             </div>
           </div>
@@ -193,27 +193,22 @@ function CleanupRow({
   files: number;
 }) {
   return (
-    <label
+    <div
       className={`flex items-start justify-between gap-3 rounded-lg border border-border bg-card px-3 py-2.5 ${
-        disabled ? "opacity-55" : "cursor-pointer hover:bg-muted/40"
+        disabled ? "opacity-55" : "hover:bg-muted/40"
       }`}
     >
-      <span className="flex items-start gap-2.5">
-        <input
-          type="checkbox"
-          checked={checked && !disabled}
-          disabled={disabled}
-          onChange={(e) => onChange(e.target.checked)}
-          className="mt-0.5 h-3.5 w-3.5 accent-[var(--color-accent)]"
-        />
-        <span>
-          <span className="block text-[12px] font-medium text-primary">{title}</span>
-          <span className="block text-[11px] text-secondary">{desc}</span>
-        </span>
-      </span>
+      <CheckboxInput
+        label={title}
+        description={desc}
+        size="sm"
+        value={checked && !disabled}
+        isDisabled={disabled}
+        onChange={onChange}
+      />
       <span className="tabular-nums shrink-0 text-[11.5px] font-medium text-secondary">
         {formatStorageBytes(bytes)} · {files} 文件
       </span>
-    </label>
+    </div>
   );
 }

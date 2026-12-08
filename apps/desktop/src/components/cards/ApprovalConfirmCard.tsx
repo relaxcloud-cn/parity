@@ -1,5 +1,6 @@
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
+import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
 import { HStack, VStack } from "@astryxdesign/core/Stack";
 import { Text } from "@astryxdesign/core/Text";
 import { ShieldCheck } from "lucide-react";
@@ -114,23 +115,17 @@ export function ApprovalConfirmCard({ card, onAction }: Props) {
         <Card padding={2} variant="muted">
           <div className="divide-y divide-border">
             {items.map((item) => (
-              <label
-                key={item.id}
-                className="flex cursor-pointer items-center justify-between gap-3 py-2 text-xs"
-              >
-                <span className="inline-flex min-w-0 items-center gap-2 text-primary">
-                  <input
-                    type="checkbox"
-                    checked={selectedIds.includes(item.id)}
-                    onChange={() => toggle(item.id)}
-                    className="shrink-0 accent-[var(--color-accent)]"
-                  />
-                  <span className="truncate">{item.title}</span>
-                </span>
+              <div key={item.id} className="flex items-center justify-between gap-3 py-2 text-xs">
+                <CheckboxInput
+                  label={item.title}
+                  size="sm"
+                  value={selectedIds.includes(item.id)}
+                  onChange={() => toggle(item.id)}
+                />
                 <Text size="xsm" weight="medium" color="secondary" hasTabularNumbers>
                   ¥{item.amountYuan}
                 </Text>
-              </label>
+              </div>
             ))}
           </div>
         </Card>

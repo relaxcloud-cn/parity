@@ -1,5 +1,6 @@
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
+import { Selector } from "@astryxdesign/core/Selector";
 import { HStack, VStack } from "@astryxdesign/core/Stack";
 import { Text } from "@astryxdesign/core/Text";
 import { Check, Copy, Globe, Loader2, RefreshCw } from "lucide-react";
@@ -156,17 +157,19 @@ export function FxRatePopover() {
               </HStack>
 
               <div className="flex items-center gap-2 rounded-xl border border-border bg-muted p-2">
-                <select
+                <Selector
+                  label="币种"
+                  isLabelHidden
+                  size="sm"
+                  variant="secondary"
+                  placement="below"
                   value={currency}
-                  onChange={(e) => setCurrency(e.target.value)}
-                  className="rounded-lg border border-border bg-card px-2 py-1.5 text-xs font-semibold text-primary outline-none"
-                >
-                  {ALL_CURRENCIES.map((c) => (
-                    <option key={c.code} value={c.code}>
-                      {c.code} {c.label}
-                    </option>
-                  ))}
-                </select>
+                  options={ALL_CURRENCIES.map((c) => ({
+                    value: c.code,
+                    label: `${c.code} ${c.label}`,
+                  }))}
+                  onChange={setCurrency}
+                />
                 <input
                   type="text"
                   value={amount}

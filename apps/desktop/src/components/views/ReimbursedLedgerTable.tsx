@@ -1,3 +1,4 @@
+import { Selector } from "@astryxdesign/core/Selector";
 import { CheckCircle2, Download, Eye, FolderOpen, RotateCcw, Search } from "lucide-react";
 import { Fragment, useMemo, useState } from "react";
 import { formatMonthHeading, getRecordMonthKey } from "../../lib/ledgerStatsApi";
@@ -288,15 +289,20 @@ export function ReimbursedLedgerTable({
             ))}
           </div>
 
-          <select
+          <Selector
+            label="来源筛选"
+            isLabelHidden
+            size="sm"
+            variant="secondary"
+            placement="below"
             value={sourceFilter}
-            onChange={(e) => setSourceFilter(e.target.value as "all" | "feishu" | "manual")}
-            className="rounded-full border border-border bg-card px-3 py-1.5 text-[11.5px] text-secondary outline-none"
-          >
-            <option value="all">全部来源</option>
-            <option value="feishu">企业审批</option>
-            <option value="manual">本地台账</option>
-          </select>
+            options={[
+              { value: "all", label: "全部来源" },
+              { value: "feishu", label: "企业审批" },
+              { value: "manual", label: "本地台账" },
+            ]}
+            onChange={(val) => setSourceFilter(val as "all" | "feishu" | "manual")}
+          />
         </div>
 
         <button

@@ -1,4 +1,5 @@
 import { Badge } from "@astryxdesign/core/Badge";
+import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
 import { HStack, VStack } from "@astryxdesign/core/Stack";
 import { StatusDot } from "@astryxdesign/core/StatusDot";
 import { Text } from "@astryxdesign/core/Text";
@@ -62,15 +63,12 @@ export function PendingAttachmentsBar({
           ))}
         </div>
         {enableSubstitute && (
-          <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-secondary hover:text-primary">
-            <input
-              type="checkbox"
-              checked={markAsSubstitute}
-              onChange={(e) => onToggleSubstitute(e.target.checked)}
-              className="h-3.5 w-3.5"
-            />
-            <span>作为替票导入（仅用于冲抵无票支出，不混入正常报销票）</span>
-          </label>
+          <CheckboxInput
+            label="作为替票导入（仅用于冲抵无票支出，不混入正常报销票）"
+            size="sm"
+            value={markAsSubstitute}
+            onChange={onToggleSubstitute}
+          />
         )}
       </VStack>
     </div>
