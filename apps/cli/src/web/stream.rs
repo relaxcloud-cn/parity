@@ -220,7 +220,7 @@ pub fn emit_state_snapshot(state: &ServerState, batch_id: &str, sink: &dyn Event
     });
 }
 
-async fn build_prompt_with_attachments(
+pub(crate) async fn build_prompt_with_attachments(
     prompt: &str,
     attachments: &[UploadedAttachment],
     vision_unsupported: bool,

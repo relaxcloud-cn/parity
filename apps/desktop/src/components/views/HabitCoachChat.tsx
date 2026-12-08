@@ -1,20 +1,28 @@
 import { ClipboardList, Loader2, RotateCcw, Sparkles } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type DragEvent, useEffect, useMemo, useRef, useState } from "react";
 import {
   type FocusHabitContext,
   applyHabitChanges,
   applyHabitEvent,
+  buildHabitInitialGreeting,
+  buildHabitPayloadMessages,
+  finishHabitStreaming,
+  isHabitSurveySkipped,
+  makeHabitUserItem,
+  makeHabitWelcomeItem,
+  markHabitSurveySkipped,
   streamHabitChat,
 } from "../../lib/habitChatApi";
 import { groupTimelineItems } from "../../lib/toolDisplay";
-import type { AgUiEvent, MemoryEntry, TimelineItem } from "../../types/agui";
+import { uploadLocalFiles } from "../../lib/uploadApi";
+import { useWorkbenchStore } from "../../lib/useWorkbenchStore";
+import type { AgUiEvent, MemoryEntry, TimelineItem, UploadedAttachment } from "../../types/agui";
 import { MarkdownContent } from "../MarkdownContent";
 import { TurnActivityBlock } from "../TurnActivityBlock";
+import { UserMessageBubble } from "../UserMessageBubble";
 import { HabitChangeProposalCard, type ProposedHabitChange } from "./HabitChangeProposalCard";
-import { HabitCoachComposer } from "./HabitCoachComposer";
+import { HabitCoachComposer, HabitDragOverlay } from "./HabitCoachComposer";
 import { HabitOnboardingCard, type HabitSurveyItem } from "./HabitOnboardingCard";
-
-const SKIP_STORAGE_KEY = "invoice_agent_habit_survey_skipped";
 
 export interface HabitSuggestionItem {
   key: string;
@@ -39,25 +47,6 @@ interface HabitCoachChatProps {
   onTriggerDiscover: () => void;
 }
 
-function buildInitialGreeting(
-  hasLlm: boolean,
-  memoriesCount: number,
-  justOnboarded: boolean,
-): string {
-  if (!hasLlm) {
-    return "请先前往左侧「偏好设置」完成智能引擎配置，即可在此通过对话建立与维护报销记忆。";
-  }
-  if (memoriesCount === 0) {
-    const prefix = justOnboarded ? "智能引擎已就绪。" : "欢迎使用报销记忆配置。";
-    return `${prefix}您可填写下方快速配置表单（均为选填，可随时跳过），或直接在此输入您的报销偏好与习惯。`;
-  }
-  return "当前为独立报销记忆会话（与工作台核验隔离）。您可直接指令新增、拆分、修改或删除左侧记忆，确认后即时生效。";
-}
-
-function makeWelcomeItem(text: string): TimelineItem {
-  return { kind: "assistant", id: "welcome", text, streaming: false };
-}
-
 export function HabitCoachChat({
   hasLlm,
   memoriesCount,
@@ -72,19 +61,18 @@ export function HabitCoachChat({
   onClearFocus,
   onTriggerDiscover,
 }: HabitCoachChatProps) {
-  const [showSurvey, setShowSurvey] = useState(() => {
-    if (justOnboarded) return true;
-    try {
-      return memoriesCount === 0 && window.localStorage.getItem(SKIP_STORAGE_KEY) !== "1";
-    } catch {
-      return memoriesCount === 0;
-    }
-  });
+  const [showSurvey, setShowSurvey] = useState(
+    () => justOnboarded || (memoriesCount === 0 && !isHabitSurveySkipped()),
+  );
   const [timeline, setTimeline] = useState<TimelineItem[]>(() => [
-    makeWelcomeItem(buildInitialGreeting(hasLlm, memoriesCount, justOnboarded)),
+    makeHabitWelcomeItem(buildHabitInitialGreeting(hasLlm, memoriesCount, justOnboarded)),
   ]);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [dragOver, setDragOver] = useState(false);
+  const [pendingAttachments, setPendingAttachments] = useState<UploadedAttachment[]>([]);
+  const desktopStatus = useWorkbenchStore((s) => s.desktopStatus);
   const endRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -99,7 +87,7 @@ export function HabitCoachChat({
   useEffect(() => {
     setTimeline((prev) =>
       prev.length === 1 && prev[0]?.id === "welcome"
-        ? [makeWelcomeItem(buildInitialGreeting(hasLlm, memoriesCount, justOnboarded))]
+        ? [makeHabitWelcomeItem(buildHabitInitialGreeting(hasLlm, memoriesCount, justOnboarded))]
         : prev,
     );
   }, [hasLlm, memoriesCount, justOnboarded]);
@@ -127,41 +115,51 @@ export function HabitCoachChat({
     setTimeline((prev) => applyHabitEvent(prev, ev));
   };
 
+  const handleAddFiles = async (files: File[] | FileList) => {
+    setUploading(true);
+    try {
+      const uploaded = await uploadLocalFiles(files);
+      if (uploaded.length > 0) {
+        setPendingAttachments((prev) => [...prev, ...uploaded]);
+      }
+    } finally {
+      setUploading(false);
+    }
+  };
+
   const sendText = async (raw: string) => {
     const text = raw.trim();
-    if (!text || sending) return;
+    const attachmentsToSend = [...pendingAttachments];
+    if (sending) return;
+    if (!text && attachmentsToSend.length === 0) return;
     if (text === "基于历史票据自动分析习惯") onTriggerDiscover();
 
-    const nextTimeline: TimelineItem[] = [
-      ...timeline,
-      { kind: "user", id: `u_${Date.now()}`, text },
-    ];
+    const nextTimeline: TimelineItem[] = [...timeline, makeHabitUserItem(text, attachmentsToSend)];
     setTimeline(nextTimeline);
     setDraft("");
+    setPendingAttachments([]);
     setSending(true);
 
     const ctrl = new AbortController();
     abortRef.current = ctrl;
     try {
-      const payloadMessages = nextTimeline
-        .filter(
-          (m): m is Extract<TimelineItem, { kind: "user" | "assistant" }> =>
-            (m.kind === "user" || m.kind === "assistant") && m.text.trim().length > 0,
-        )
-        .map((m) => ({ role: m.kind, content: m.text }));
-      await streamHabitChat(payloadMessages, handleStreamEvent, focusedHabit, ctrl.signal);
+      await streamHabitChat(
+        buildHabitPayloadMessages(nextTimeline),
+        handleStreamEvent,
+        focusedHabit,
+        ctrl.signal,
+        attachmentsToSend,
+      );
     } catch (err) {
       if (!(err instanceof DOMException && err.name === "AbortError")) {
         setTimeline((prev) => [
           ...prev,
-          makeWelcomeItem("刚刚连接后台失败，请确认本地服务已运行后重试。"),
+          makeHabitWelcomeItem("刚刚连接后台失败，请确认本地服务已运行后重试。"),
         ]);
       }
     } finally {
       abortRef.current = null;
-      setTimeline((prev) =>
-        prev.map((i) => (i.kind === "assistant" && i.streaming ? { ...i, streaming: false } : i)),
-      );
+      setTimeline(finishHabitStreaming);
       setSending(false);
     }
   };
@@ -205,28 +203,20 @@ export function HabitCoachChat({
     for (const item of items) {
       if (await onSaveHabit(item.key, item.content)) saved += 1;
     }
-    try {
-      window.localStorage.setItem(SKIP_STORAGE_KEY, "1");
-    } catch {
-      // ignore
-    }
+    markHabitSurveySkipped();
     setShowSurvey(false);
     setTimeline((prev) => [
       ...prev,
-      makeWelcomeItem(`已保存 **${saved} 条** 报销记忆并同步至左侧，后续核验将自动适用。`),
+      makeHabitWelcomeItem(`已保存 **${saved} 条** 报销记忆并同步至左侧，后续核验将自动适用。`),
     ]);
   };
 
   const handleSurveySkip = () => {
-    try {
-      window.localStorage.setItem(SKIP_STORAGE_KEY, "1");
-    } catch {
-      // ignore
-    }
+    markHabitSurveySkipped();
     setShowSurvey(false);
     setTimeline((prev) => [
       ...prev,
-      makeWelcomeItem(
+      makeHabitWelcomeItem(
         "已跳过初始化配置。后续核验过程中，系统将结合历史票据自动归纳习惯建议；如需补充，可随时点击右上角「快速配置」重新打开。",
       ),
     ]);
@@ -239,8 +229,29 @@ export function HabitCoachChat({
 
   const hasActiveStream = timeline.some((i) => i.kind === "assistant" && i.streaming);
 
+  const handleDrop = (e: DragEvent<HTMLElement>) => {
+    e.preventDefault();
+    setDragOver(false);
+    if (e.dataTransfer.files.length > 0) {
+      void handleAddFiles(e.dataTransfer.files);
+    }
+  };
+
   return (
-    <aside className="border border-border bg-card shadow-xs flex h-full min-h-[480px] flex-col overflow-hidden rounded-[22px] border border-border">
+    <aside
+      onDragOver={(e) => {
+        e.preventDefault();
+        setDragOver(true);
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+          setDragOver(false);
+        }
+      }}
+      onDrop={handleDrop}
+      className="relative flex h-full min-h-[480px] flex-col overflow-hidden rounded-[22px] border border-border bg-card shadow-xs"
+    >
+      {dragOver && <HabitDragOverlay />}
       <div className="flex items-center justify-between border-b border-border bg-muted px-4 py-3">
         <div className="flex items-center gap-2">
           <span className="flex h-6 w-6 items-center justify-center rounded-full bg-accent-muted text-accent">
@@ -266,7 +277,9 @@ export function HabitCoachChat({
             <button
               type="button"
               onClick={() =>
-                setTimeline([makeWelcomeItem(buildInitialGreeting(hasLlm, memoriesCount, false))])
+                setTimeline([
+                  makeHabitWelcomeItem(buildHabitInitialGreeting(hasLlm, memoriesCount, false)),
+                ])
               }
               title="重新开始对话"
               className="rounded-full p-1.5 text-secondary hover:bg-muted hover:text-primary"
@@ -291,11 +304,12 @@ export function HabitCoachChat({
           const item = entry.item;
           if (item.kind === "user") {
             return (
-              <div key={item.id} className="flex justify-end">
-                <div className="max-w-[88%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-accent-bg px-3.5 py-2 text-[12.5px] leading-relaxed text-white">
-                  {item.text}
-                </div>
-              </div>
+              <UserMessageBubble
+                key={item.id}
+                text={item.text}
+                {...(item.attachments ? { attachments: item.attachments } : {})}
+                onInspectInvoice={() => {}}
+              />
             );
           }
           if (item.kind === "assistant") {
@@ -359,8 +373,16 @@ export function HabitCoachChat({
         draft={draft}
         hasLlm={hasLlm}
         sending={sending}
+        uploading={uploading}
+        pendingAttachments={pendingAttachments}
+        visionUnsupported={desktopStatus?.visionSupport === "unsupported"}
+        llmModel={desktopStatus?.llmModel ?? ""}
         focusedHabit={focusedHabit}
         onChangeDraft={setDraft}
+        onAddFiles={(files) => void handleAddFiles(files)}
+        onRemoveAttachment={(path) =>
+          setPendingAttachments((prev) => prev.filter((a) => a.path !== path))
+        }
         onSend={(t) => void sendText(t)}
         onStop={() => abortRef.current?.abort()}
         onClearFocus={onClearFocus}

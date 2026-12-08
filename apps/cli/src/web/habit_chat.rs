@@ -12,6 +12,7 @@ use invoice_agent::agui::{AgUiEvent, EventSink};
 use invoice_agent::llm::Message;
 use invoice_agent::runtime::{AgentRuntime, AgentSession};
 use invoice_agent::tool::ToolRegistry;
+use invoice_agent::tools::file_tools::InspectFileTool;
 use invoice_agent::tools::habit_tools::ProposeHabitChangesTool;
 use invoice_agent::tools::search_tools::WebSearchTool;
 use invoice_core::model::MemoryEntry;
@@ -23,6 +24,7 @@ use tokio_stream::wrappers::UnboundedReceiverStream;
 
 use crate::web::server::ServerState;
 use crate::web::session::snapshot_memories;
+use crate::web::stream::{UploadedAttachment, build_prompt_with_attachments};
 
 #[derive(Debug, Deserialize)]
 pub struct HabitChatMessage {
@@ -44,6 +46,8 @@ pub struct HabitChatRequest {
     pub messages: Vec<HabitChatMessage>,
     #[serde(default)]
     pub focus_habit: Option<FocusHabitContext>,
+    #[serde(default)]
+    pub attachments: Vec<UploadedAttachment>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -179,82 +183,109 @@ fn emit_no_llm_notice(tx: &mpsc::UnboundedSender<AgUiEvent>, sink: &HabitSseSink
     });
 }
 
+async fn run_habit_chat_turn(
+    state: ServerState,
+    tx: mpsc::UnboundedSender<AgUiEvent>,
+    prior_messages: Vec<HabitChatMessage>,
+    focus_habit: Option<FocusHabitContext>,
+    attachments: Vec<UploadedAttachment>,
+    last_user: String,
+) {
+    let sink = HabitSseSink {
+        tx: tx.clone(),
+        state: state.clone(),
+    };
+
+    let Some(llm) = state
+        .runtime
+        .read()
+        .ok()
+        .and_then(|g| g.as_ref().map(|rt| rt.llm_client()))
+    else {
+        emit_no_llm_notice(&tx, &sink);
+        return;
+    };
+
+    let mut registry = ToolRegistry::new();
+    registry.register(Arc::new(ProposeHabitChangesTool::new()));
+    registry.register(Arc::new(WebSearchTool::new()));
+    registry.register(Arc::new(InspectFileTool::new(state.current_cfg())));
+
+    let coach_runtime = AgentRuntime::new(llm, registry);
+    let mut session = AgentSession::new(build_habit_coach_prompt(&state, focus_habit.as_ref()), 6);
+
+    let prior_len = prior_messages.len().saturating_sub(1);
+    let skip = prior_len.saturating_sub(12);
+    for msg in &prior_messages[skip..prior_len] {
+        let text = msg.content.trim();
+        if text.is_empty() {
+            continue;
+        }
+        if msg.role == "assistant" {
+            session.messages.push(Message::assistant(text, Vec::new()));
+        } else if msg.role == "user" {
+            session.messages.push(Message::user(text));
+        }
+    }
+
+    let vision_unsupported = state.current_status().vision_support == "unsupported";
+    let (prompt, image_paths) = build_prompt_with_attachments(
+        &last_user,
+        &attachments,
+        vision_unsupported,
+        &state.ocr_engine,
+    )
+    .await;
+
+    let started_at = Utc::now();
+    let res = coach_runtime
+        .start_turn_with_images(&mut session, prompt, image_paths, &sink)
+        .await;
+    crate::web::usage::record_state_agent_run(
+        &state,
+        "habit_coach",
+        res.is_ok(),
+        &session,
+        started_at,
+    );
+    if let Err(err) = res {
+        let _ = tx.send(AgUiEvent::RunError {
+            run_id: "habit_err".to_string(),
+            message: err.to_string(),
+        });
+    }
+    sink.emit_snapshot();
+}
+
 /// `POST /api/memories/chat`：报销习惯页专属独立 Agent 流式 SSE 对话（不污染工作台主上下文）
 pub async fn post_habit_chat(
     State(state): State<ServerState>,
     Json(req): Json<HabitChatRequest>,
 ) -> Response {
-    let Some(last_user) = req
+    let last_user_text = req
         .messages
         .iter()
         .rev()
         .find(|m| m.role == "user" && !m.content.trim().is_empty())
         .map(|m| m.content.trim().to_string())
-    else {
+        .or_else(|| {
+            (!req.attachments.is_empty()).then(|| {
+                "请仔细阅读我上传的图片或文件，帮我提炼、补充或调整对应的报销记忆规则。".to_string()
+            })
+        });
+    let Some(last_user) = last_user_text else {
         return (StatusCode::BAD_REQUEST, "empty message").into_response();
     };
 
     let (tx, rx) = mpsc::unbounded_channel::<AgUiEvent>();
-    let prior_messages = req.messages;
-    let focus_habit = req.focus_habit;
-
-    tokio::spawn(async move {
-        let sink = HabitSseSink {
-            tx: tx.clone(),
-            state: state.clone(),
-        };
-
-        let Some(llm) = state
-            .runtime
-            .read()
-            .ok()
-            .and_then(|g| g.as_ref().map(|rt| rt.llm_client()))
-        else {
-            emit_no_llm_notice(&tx, &sink);
-            return;
-        };
-
-        let mut registry = ToolRegistry::new();
-        registry.register(Arc::new(ProposeHabitChangesTool::new()));
-        registry.register(Arc::new(WebSearchTool::new()));
-
-        let coach_runtime = AgentRuntime::new(llm, registry);
-        let mut session =
-            AgentSession::new(build_habit_coach_prompt(&state, focus_habit.as_ref()), 6);
-
-        let prior_len = prior_messages.len().saturating_sub(1);
-        let skip = prior_len.saturating_sub(12);
-        for msg in &prior_messages[skip..prior_len] {
-            let text = msg.content.trim();
-            if text.is_empty() {
-                continue;
-            }
-            if msg.role == "assistant" {
-                session.messages.push(Message::assistant(text, Vec::new()));
-            } else if msg.role == "user" {
-                session.messages.push(Message::user(text));
-            }
-        }
-
-        let started_at = Utc::now();
-        let res = coach_runtime
-            .start_turn(&mut session, last_user, &sink)
-            .await;
-        crate::web::usage::record_state_agent_run(
-            &state,
-            "habit_coach",
-            res.is_ok(),
-            &session,
-            started_at,
-        );
-        if let Err(err) = res {
-            let _ = tx.send(AgUiEvent::RunError {
-                run_id: "habit_err".to_string(),
-                message: err.to_string(),
-            });
-        }
-        sink.emit_snapshot();
-    });
+    tokio::spawn(run_habit_chat_turn(
+        state,
+        tx,
+        req.messages,
+        req.focus_habit,
+        req.attachments,
+        last_user,
+    ));
 
     let stream = UnboundedReceiverStream::new(rx).map(|ev| {
         let data = serde_json::to_string(&ev).unwrap_or_else(|_| "{}".to_string());

@@ -1,4 +1,4 @@
-import type { AgUiEvent, TimelineItem } from "../types/agui";
+import type { AgUiEvent, TimelineItem, UploadedAttachment } from "../types/agui";
 import { summarizeToolArgs } from "./toolDisplay";
 
 export function applyHabitEvent(prev: TimelineItem[], ev: AgUiEvent): TimelineItem[] {
@@ -86,11 +86,15 @@ export async function streamHabitChat(
   onEvent: (ev: AgUiEvent) => void,
   focusHabit?: FocusHabitContext | null,
   signal?: AbortSignal,
+  attachments?: UploadedAttachment[],
 ): Promise<void> {
+  const payload: Record<string, unknown> = { messages };
+  if (focusHabit) payload.focusHabit = focusHabit;
+  if (attachments && attachments.length > 0) payload.attachments = attachments;
   const resp = await fetch("/api/memories/chat", {
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
-    body: JSON.stringify(focusHabit ? { messages, focusHabit } : { messages }),
+    body: JSON.stringify(payload),
     ...(signal ? { signal } : {}),
   });
   if (!resp.ok || !resp.body) throw new Error(`HTTP ${resp.status}`);
@@ -122,4 +126,63 @@ export async function applyHabitChanges(
   });
   if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
   return (await resp.json()) as { memories?: unknown[]; suggestions?: unknown[] };
+}
+
+export function buildHabitInitialGreeting(
+  hasLlm: boolean,
+  memoriesCount: number,
+  justOnboarded: boolean,
+): string {
+  if (!hasLlm) {
+    return "请先前往左侧「偏好设置」完成智能引擎配置，即可在此通过对话建立与维护报销记忆。";
+  }
+  if (memoriesCount === 0) {
+    const prefix = justOnboarded ? "智能引擎已就绪。" : "欢迎使用报销记忆配置。";
+    return `${prefix}您可填写下方快速配置表单（均为选填，可随时跳过），或直接在此输入您的报销偏好与习惯。`;
+  }
+  return "当前为独立报销记忆会话（与工作台核验隔离）。您可直接指令新增、拆分、修改或删除左侧记忆，确认后即时生效。";
+}
+
+export function makeHabitWelcomeItem(text: string): TimelineItem {
+  return { kind: "assistant", id: "welcome", text, streaming: false };
+}
+
+export function makeHabitUserItem(text: string, attachments: UploadedAttachment[]): TimelineItem {
+  const effectiveText = text || "请阅读以上上传的图片/文件，帮我提炼或调整报销记忆规则";
+  return attachments.length > 0
+    ? { kind: "user", id: `u_${Date.now()}`, text: effectiveText, attachments }
+    : { kind: "user", id: `u_${Date.now()}`, text: effectiveText };
+}
+
+export function finishHabitStreaming(items: TimelineItem[]): TimelineItem[] {
+  return items.map((i) => (i.kind === "assistant" && i.streaming ? { ...i, streaming: false } : i));
+}
+
+const SURVEY_SKIP_KEY = "invoice_agent_habit_survey_skipped";
+
+export function isHabitSurveySkipped(): boolean {
+  try {
+    return window.localStorage.getItem(SURVEY_SKIP_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function markHabitSurveySkipped(): void {
+  try {
+    window.localStorage.setItem(SURVEY_SKIP_KEY, "1");
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function buildHabitPayloadMessages(
+  timeline: TimelineItem[],
+): Array<{ role: "user" | "assistant"; content: string }> {
+  return timeline
+    .filter(
+      (m): m is Extract<TimelineItem, { kind: "user" | "assistant" }> =>
+        (m.kind === "user" || m.kind === "assistant") && m.text.trim().length > 0,
+    )
+    .map((m) => ({ role: m.kind, content: m.text }));
 }
