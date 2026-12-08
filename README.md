@@ -67,7 +67,20 @@ flowchart LR
 
 ## 快速开始
 
-### 环境要求
+### 直接下载桌面端安装包（推荐）
+
+前往 [GitHub Releases](https://github.com/relaxcloud-cn/parity/releases/latest) 下载对应平台安装包（macOS Apple Silicon `.dmg` / Windows `.exe` `.msi` / Linux `.deb` `.rpm` `.AppImage`），安装后即内置完整本地后端与自动更新能力。
+
+> **macOS 首次打开提示「已损坏，无法打开」？**
+> 本项目当前为开源自签名（未购买 Apple Developer ID 公证），浏览器下载的文件会被 macOS 附加隔离属性（`com.apple.quarantine`）。将 `Parity.app` 拖入「应用程序」后，在终端执行以下命令移除隔离属性即可正常打开（如提示权限不足请在前面加 `sudo`）：
+> ```bash
+> xattr -dr com.apple.quarantine /Applications/Parity.app
+> ```
+> 也可先点「取消」，再前往 **系统设置 → 隐私与安全性** 底部点击 `Parity.app` 旁的 **「仍要打开」**。
+
+### 从源码构建
+
+#### 环境要求
 
 - **Rust**：1.85+（2024 Edition）
 - **Bun**：1.1+（用于前端与桌面端开发）

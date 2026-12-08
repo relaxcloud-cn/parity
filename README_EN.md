@@ -67,7 +67,20 @@ flowchart LR
 
 ## Quick Start
 
-### Prerequisites
+### Download Desktop Installer (Recommended)
+
+Download the prebuilt desktop app from [GitHub Releases](https://github.com/relaxcloud-cn/parity/releases/latest) (macOS Apple Silicon `.dmg`, Windows `.exe`/`.msi`, Linux `.deb`/`.rpm`/`.AppImage`). Each package bundles the embedded local backend and built-in auto-updater.
+
+> **macOS shows `"Parity.app" is damaged and can't be opened`?**
+> Open-source builds are currently ad-hoc signed (not Apple-notarized), so macOS Gatekeeper blocks browser-downloaded copies carrying `com.apple.quarantine`. After dragging `Parity.app` into `/Applications`, run:
+> ```bash
+> xattr -dr com.apple.quarantine /Applications/Parity.app
+> ```
+> (Prefix with `sudo` if prompted for permissions, or open **System Settings → Privacy & Security** and click **Open Anyway** next to `Parity.app`.)
+
+### Build from Source
+
+#### Prerequisites
 
 - **Rust** 1.85+ (2024 Edition)
 - **Bun** 1.1+ (for desktop frontend development)
