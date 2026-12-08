@@ -1,6 +1,7 @@
 import { Badge } from "@astryxdesign/core/Badge";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
+import { Selector } from "@astryxdesign/core/Selector";
 import { HStack, VStack } from "@astryxdesign/core/Stack";
 import { StatusDot } from "@astryxdesign/core/StatusDot";
 import { Text } from "@astryxdesign/core/Text";
@@ -236,17 +237,16 @@ export function AgentStreamPane() {
               智能核验助手
             </Text>
             {sessions.length > 0 && (
-              <select
+              <Selector
+                label="切换报销批次"
+                isLabelHidden
+                size="sm"
+                variant="secondary"
+                placement="below"
                 value={activeThreadId ?? ""}
-                onChange={(e) => void switchSession(e.target.value)}
-                className="rounded-lg border border-border bg-muted px-2.5 py-1 text-xs font-medium text-primary outline-none"
-              >
-                {sessions.map((s) => (
-                  <option key={s.threadId} value={s.threadId}>
-                    {s.title}
-                  </option>
-                ))}
-              </select>
+                options={sessions.map((s) => ({ value: s.threadId, label: s.title }))}
+                onChange={(val) => void switchSession(val)}
+              />
             )}
           </HStack>
           <HStack align="center" gap={2}>
@@ -277,9 +277,6 @@ export function AgentStreamPane() {
                 </div>
                 <Text size="lg" weight="semibold">
                   开始本批次费用报销核验
-                </Text>
-                <Text size="sm" color="secondary">
-                  重复报销预警、费用归类与审批提交前核对均以交互卡片呈现，点选即可完成确认。
                 </Text>
               </VStack>
               <VStack gap={2} className="mt-6">

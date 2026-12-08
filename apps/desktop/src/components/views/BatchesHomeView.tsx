@@ -38,15 +38,10 @@ export function BatchesHomeView() {
 
   return (
     <div className="mx-auto flex h-full max-w-6xl flex-col gap-5 overflow-y-auto px-2 py-2 pb-8">
-      <HStack justify="between" align="end" gap={3} wrap="wrap">
-        <VStack gap={1}>
-          <Text size="xl" weight="semibold">
-            我的报销批次
-          </Text>
-          <Text size="sm" color="secondary">
-            每个报销批次独立归集票据、核验对话与贴票单；已报销记录在全局台账中共享防重。
-          </Text>
-        </VStack>
+      <HStack justify="between" align="center" gap={3} wrap="wrap">
+        <Text size="xl" weight="semibold">
+          我的报销批次
+        </Text>
 
         <button
           type="button"

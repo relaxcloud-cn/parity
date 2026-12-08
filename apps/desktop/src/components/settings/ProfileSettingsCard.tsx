@@ -78,9 +78,6 @@ export function ProfileSettingsCard({
           保存抬头与个人信息
         </button>
       </div>
-      <p className="mt-1.5 text-[12px] leading-relaxed text-secondary">
-        用于自动校验电子发票的购方名称与纳税人识别号，并在生成报销单据时自动填充报销人姓名、部门与职务。
-      </p>
 
       <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
         <label className="block">

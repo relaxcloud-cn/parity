@@ -111,14 +111,9 @@ export function MailAccountsSettingsCard({
           <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-accent-muted text-accent">
             <Mail className="h-4 w-4" />
           </div>
-          <div>
-            <h3 className="text-[13.5px] font-semibold tracking-[-0.01em] text-primary">
-              通用收票邮箱（IMAP / POP3）
-            </h3>
-            <p className="text-[11.5px] text-secondary">
-              可选接入 QQ、163、企业邮、Gmail 等邮箱，支持多账户按时间范围检索发票。
-            </p>
-          </div>
+          <h3 className="text-[13.5px] font-semibold tracking-[-0.01em] text-primary">
+            通用收票邮箱（IMAP / POP3）
+          </h3>
         </div>
         {!draft && (
           <button

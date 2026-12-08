@@ -245,10 +245,7 @@ export function ReimbursedLedgerTable({
     return (
       <div className="mx-auto my-8 max-w-md rounded-2xl border border-dashed border-border bg-muted p-8 text-center text-[12.5px] text-secondary">
         <CheckCircle2 className="mx-auto h-6 w-6 text-[#aeaeb2]" />
-        <p className="mt-2.5 font-semibold text-primary">历史已报销台账（跨批次共享）</p>
-        <p className="mt-1 text-[12px] leading-relaxed text-secondary">
-          仅汇总所有批次已提交审批、手动标记已报销或从企业审批同步的历史记录，用于跨批次与跨期补开发票的防重核验。
-        </p>
+        <p className="mt-2.5 font-semibold text-primary">暂无已报销记录</p>
       </div>
     );
   }

@@ -39,10 +39,6 @@ export function ThemeSettingsCard({ onChanged }: ThemeSettingsCardProps) {
           </Text>
         </HStack>
 
-        <Text size="sm" color="secondary">
-          自定义工作台的明暗模式与视觉氛围，选择后即时应用。
-        </Text>
-
         <VStack gap={1.5}>
           <Text size="xsm" weight="medium" color="secondary">
             明暗外观

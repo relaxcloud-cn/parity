@@ -112,12 +112,7 @@ export function AppUpdateSettingsCard({ onNotice }: Props) {
 
         <Divider />
 
-        <Switch
-          label="启动时自动检查更新"
-          description="关闭后仅在点击「立即检查更新」时联网检测，启动时不弹窗打扰"
-          value={autoCheck}
-          onChange={toggleAutoCheck}
-        />
+        <Switch label="启动时自动检查更新" value={autoCheck} onChange={toggleAutoCheck} />
 
         {result?.available && (
           <Card

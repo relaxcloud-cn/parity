@@ -1,4 +1,3 @@
-import { Badge } from "@astryxdesign/core/Badge";
 import { Card } from "@astryxdesign/core/Card";
 import { Divider } from "@astryxdesign/core/Divider";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
@@ -141,20 +140,18 @@ export function SourcesPane() {
   return (
     <Card padding={0} height="100%" elevation="low">
       <VStack height="100%" style={{ overflow: "hidden" }}>
-        <HStack hAlign="between" vAlign="center" paddingInline={4} paddingBlock={3}>
-          <HStack vAlign="center" gap={2}>
-            <ReceiptText size={16} />
+        <div className="flex items-center justify-between gap-2 px-3.5 pt-3 pb-2">
+          <HStack vAlign="center" gap={1.5}>
+            <ReceiptText className="h-4 w-4 text-secondary" />
             <Text type="label" weight="semibold">
               票据清单
             </Text>
+            <span className="text-xs tabular-nums text-secondary">{activeInvoices.length}</span>
           </HStack>
-          <Badge variant="neutral" label={`共 ${activeInvoices.length} 份`} />
-        </HStack>
-
-        <Divider />
-
-        <VStack gap={2} paddingInline={3} paddingBlock={2}>
           <SourcesActionBar />
+        </div>
+
+        <div className="px-3 pb-2.5">
           <SegmentedControl
             label="票据筛选"
             size="sm"
@@ -173,7 +170,7 @@ export function SourcesPane() {
             />
             <SegmentedControlItem value="confirmed" label="可报销" />
           </SegmentedControl>
-        </VStack>
+        </div>
 
         <Divider />
 
@@ -185,7 +182,7 @@ export function SourcesPane() {
               description={
                 excludedInvoices.length > 0 && filter === "all"
                   ? `当前无待报销票据（已自动收起 ${excludedInvoices.length} 份已排除重复票）`
-                  : "点击上方「导入本地票据」或「同步邮箱」开始核验。"
+                  : "点击右上角「导入」或同步邮箱开始核验。"
               }
             />
           )}
