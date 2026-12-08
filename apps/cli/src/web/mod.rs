@@ -9,6 +9,8 @@ pub(crate) mod habit_agent;
 pub(crate) mod habit_chat;
 pub(crate) mod habit_dedup;
 pub(crate) mod hub;
+pub(crate) mod inbox;
+pub(crate) mod inbox_chat;
 pub(crate) mod invoices;
 pub(crate) mod kickoff;
 pub(crate) mod ledger_stats;

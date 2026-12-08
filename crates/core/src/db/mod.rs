@@ -17,6 +17,8 @@ use crate::fx::FxRateQuote;
 use crate::model::{HistoricalApproval, Invoice, InvoiceStatus};
 
 /// 基于 `SQLite` 的确定性本地财务账本
+pub const INBOX_BATCH_ID: &str = "__inbox__";
+
 #[derive(Debug)]
 pub struct Ledger {
     pub(crate) conn: Connection,
@@ -262,6 +264,31 @@ impl Ledger {
             }
         }
         Ok(updated)
+    }
+
+    /// 将指定票据在「待报销票夹（`__inbox__`）」与具体报销批次之间安全转移（已提交审批的票据不允许退回票夹）
+    pub fn move_invoices_to_batch(
+        &self,
+        ids: &[Uuid],
+        target_batch_id: &str,
+        now: DateTime<Utc>,
+    ) -> Result<usize, CoreError> {
+        let mut moved = 0usize;
+        for id in ids {
+            if let Some(mut inv) = self.get_invoice(*id)? {
+                if target_batch_id == INBOX_BATCH_ID && inv.status == InvoiceStatus::Submitted {
+                    continue;
+                }
+                inv.batch_id = Some(target_batch_id.to_string());
+                let next_json = serde_json::to_string(&inv)?;
+                self.conn.execute(
+                    "UPDATE invoices SET batch_id = ?1, payload_json = ?2, updated_at = ?3 WHERE id = ?4",
+                    params![target_batch_id, next_json, now.to_rfc3339(), id.to_string()],
+                )?;
+                moved += 1;
+            }
+        }
+        Ok(moved)
     }
 
     pub fn upsert_historical_approval(

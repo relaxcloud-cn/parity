@@ -1,17 +1,19 @@
 import { Button } from "@astryxdesign/core/Button";
 import { HStack } from "@astryxdesign/core/Stack";
-import { FolderInput, RefreshCw } from "lucide-react";
+import { FolderInput, Inbox, RefreshCw } from "lucide-react";
 import { useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { UPLOAD_ACCEPT, uploadLocalFiles } from "../lib/uploadApi";
 import { useWorkbenchStore } from "../lib/useWorkbenchStore";
 
 export function SourcesActionBar() {
-  const { desktopStatus, running, startPrompt } = useWorkbenchStore(
+  const { desktopStatus, running, startPrompt, inboxCount, setActiveNav } = useWorkbenchStore(
     useShallow((s) => ({
       desktopStatus: s.desktopStatus,
       running: s.running,
       startPrompt: s.startPrompt,
+      inboxCount: s.inboxCount,
+      setActiveNav: s.setActiveNav,
     })),
   );
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -60,6 +62,15 @@ export function SourcesActionBar() {
           icon={<RefreshCw size={14} />}
           label="同步邮箱"
           onClick={() => void startPrompt("同步近 30 日企业邮箱中的发票并执行重复报销核验与归类")}
+        />
+      )}
+      {inboxCount > 0 && (
+        <Button
+          variant="secondary"
+          size="sm"
+          icon={<Inbox size={14} />}
+          label={`票夹 (${inboxCount})`}
+          onClick={() => setActiveNav("inbox")}
         />
       )}
     </HStack>

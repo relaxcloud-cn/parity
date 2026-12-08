@@ -486,5 +486,6 @@ fn build_router(state: ServerState) -> Router {
         )
         .route("/api/feishu/register/poll", get(get_feishu_register_poll))
         .route("/api/feishu/import-local", post(post_import_local_lark_cli))
+        .merge(crate::web::inbox::inbox_router())
         .with_state(state)
 }

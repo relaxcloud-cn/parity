@@ -10,6 +10,7 @@ import { AnimatedContent } from "./components/ui/AnimatedContent";
 import { P5RStageBackdrop } from "./components/ui/P5RStageBackdrop";
 import { ApprovalHistoryView } from "./components/views/ApprovalHistoryView";
 import { BatchesHomeView } from "./components/views/BatchesHomeView";
+import { InboxView } from "./components/views/InboxView";
 import { MemoryView } from "./components/views/MemoryView";
 import { SettingsView } from "./components/views/SettingsView";
 import { UsageMonitorView } from "./components/views/UsageMonitorView";
@@ -19,21 +20,29 @@ import { useWorkbenchStore } from "./lib/useWorkbenchStore";
 
 export function App() {
   const themeId = useThemeStore((s) => s.themeId);
-  const { activeNav, running, hydrateFromBackend, refreshPendingSuggestions, startPrompt } =
-    useWorkbenchStore(
-      useShallow((s) => ({
-        activeNav: s.activeNav,
-        running: s.running,
-        hydrateFromBackend: s.hydrateFromBackend,
-        refreshPendingSuggestions: s.refreshPendingSuggestions,
-        startPrompt: s.startPrompt,
-      })),
-    );
+  const {
+    activeNav,
+    running,
+    hydrateFromBackend,
+    refreshPendingSuggestions,
+    refreshInboxCount,
+    startPrompt,
+  } = useWorkbenchStore(
+    useShallow((s) => ({
+      activeNav: s.activeNav,
+      running: s.running,
+      hydrateFromBackend: s.hydrateFromBackend,
+      refreshPendingSuggestions: s.refreshPendingSuggestions,
+      refreshInboxCount: s.refreshInboxCount,
+      startPrompt: s.startPrompt,
+    })),
+  );
 
   useEffect(() => {
     void hydrateFromBackend();
     void refreshPendingSuggestions();
-  }, [hydrateFromBackend, refreshPendingSuggestions]);
+    void refreshInboxCount();
+  }, [hydrateFromBackend, refreshPendingSuggestions, refreshInboxCount]);
 
   useEffect(() => {
     return subscribeCloudInvoiceDownloaded(({ invoiceId, savedPath, fileName }) => {
@@ -72,6 +81,7 @@ export function App() {
                 className="print-reset h-full"
               >
                 {activeNav === "batches" && <BatchesHomeView />}
+                {activeNav === "inbox" && <InboxView />}
                 {activeNav === "workbench" && <WorkbenchSplitLayout />}
                 {activeNav === "approvals" && <ApprovalHistoryView />}
                 {activeNav === "memory" && <MemoryView />}

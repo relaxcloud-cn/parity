@@ -50,6 +50,7 @@ export interface WorkbenchStore {
   previewOriginalInvoiceIds: string[];
   pendingMentionInvoice: InvoiceRow | null;
   pendingSuggestionCount: number;
+  inboxCount: number;
   running: boolean;
   sidebarCollapsed: boolean;
   setActiveNav: (nav: NavSection) => void;
@@ -60,6 +61,8 @@ export interface WorkbenchStore {
   setMemories: (memories: MemoryEntry[]) => void;
   setPendingSuggestionCount: (count: number) => void;
   refreshPendingSuggestions: () => Promise<void>;
+  setInboxCount: (count: number) => void;
+  refreshInboxCount: () => Promise<void>;
   setFilter: (filter: LedgerFilter) => void;
   selectInvoice: (id: string) => void;
   setPreviewMode: (mode: PreviewMode) => void;
@@ -94,6 +97,7 @@ const EMPTY_USAGE: TokenUsage = { prompt_tokens: 0, completion_tokens: 0, total_
 
 const VALID_NAVS: NavSection[] = [
   "batches",
+  "inbox",
   "workbench",
   "approvals",
   "memory",
@@ -146,6 +150,7 @@ export const useWorkbenchStore = create<WorkbenchStore>((set, get) => ({
   previewOriginalInvoiceIds: [],
   pendingMentionInvoice: null,
   pendingSuggestionCount: 0,
+  inboxCount: 0,
   running: false,
 
   setActiveNav: (activeNav) => set({ activeNav }),
@@ -171,6 +176,19 @@ export const useWorkbenchStore = create<WorkbenchStore>((set, get) => ({
       const data = (await resp.json()) as { suggestions?: unknown[] };
       if (Array.isArray(data.suggestions)) {
         set({ pendingSuggestionCount: data.suggestions.length });
+      }
+    } catch {
+      // Ignore offline
+    }
+  },
+  setInboxCount: (inboxCount) => set({ inboxCount }),
+  refreshInboxCount: async () => {
+    try {
+      const resp = await fetch("/api/inbox");
+      if (!resp.ok) return;
+      const data = (await resp.json()) as { count?: number };
+      if (typeof data.count === "number") {
+        set({ inboxCount: data.count });
       }
     } catch {
       // Ignore offline

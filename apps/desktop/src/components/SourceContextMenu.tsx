@@ -1,5 +1,14 @@
 import type { ContextMenuOption } from "@astryxdesign/core/ContextMenu";
-import { ArrowRightLeft, AtSign, Ban, Check, Eye, FileSpreadsheet, RotateCcw } from "lucide-react";
+import {
+  ArrowRightLeft,
+  AtSign,
+  Ban,
+  Check,
+  Eye,
+  FileSpreadsheet,
+  Inbox,
+  RotateCcw,
+} from "lucide-react";
 import { useWorkbenchStore } from "../lib/useWorkbenchStore";
 import type { InvoiceRole, InvoiceRow, InvoiceStatus } from "../types/agui";
 
@@ -10,6 +19,7 @@ export interface InvoiceMenuActions {
   onChangeStatus: (id: string, status: InvoiceStatus) => void;
   onChangeRole: (id: string, role: InvoiceRole) => void;
   onReopenSubmitted: (row: InvoiceRow) => void;
+  onReturnToInbox: (row: InvoiceRow) => void;
 }
 
 export function buildInvoiceMenuItems(
@@ -48,6 +58,12 @@ export function buildInvoiceMenuItems(
     });
   }
   if (!isExcluded && row.status !== "submitted") {
+    statusItems.push({
+      id: "return-inbox",
+      label: "放回待报销票夹",
+      icon: <Inbox size={14} />,
+      onClick: () => actions.onReturnToInbox(row),
+    });
     statusItems.push({
       id: "exclude",
       label: "排除此票（不报销）",

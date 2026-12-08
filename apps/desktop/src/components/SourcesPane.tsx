@@ -10,6 +10,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useCallback, useMemo } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { reopenFeishuApproval } from "../lib/approvalApi";
+import { returnInvoicesToInbox } from "../lib/inboxApi";
 import { type LedgerFilter, useWorkbenchStore } from "../lib/useWorkbenchStore";
 import type { InvoiceRole, InvoiceRow, InvoiceStatus } from "../types/agui";
 import { ExcludedInvoicesDrawer } from "./ExcludedInvoicesDrawer";
@@ -36,6 +37,7 @@ export function SourcesPane() {
     requestMentionInvoice,
     updateInvoice,
     hydrateFromBackend,
+    setInboxCount,
   } = useWorkbenchStore(
     useShallow((s) => ({
       invoices: s.invoices,
@@ -47,6 +49,7 @@ export function SourcesPane() {
       requestMentionInvoice: s.requestMentionInvoice,
       updateInvoice: s.updateInvoice,
       hydrateFromBackend: s.hydrateFromBackend,
+      setInboxCount: s.setInboxCount,
     })),
   );
   const reduced = useReducedMotion();
@@ -125,6 +128,16 @@ export function SourcesPane() {
     [hydrateFromBackend],
   );
 
+  const handleReturnToInbox = useCallback(
+    (row: InvoiceRow) => {
+      void returnInvoicesToInbox([row.id]).then((res) => {
+        setInboxCount(res.inboxInvoices.length);
+        return hydrateFromBackend();
+      });
+    },
+    [hydrateFromBackend, setInboxCount],
+  );
+
   return (
     <Card padding={0} height="100%" elevation="low">
       <VStack height="100%" style={{ overflow: "hidden" }}>
@@ -195,6 +208,7 @@ export function SourcesPane() {
                   onChangeStatus={handleChangeStatus}
                   onChangeRole={handleChangeRole}
                   onReopenSubmitted={handleReopenSubmitted}
+                  onReturnToInbox={handleReturnToInbox}
                 />
               </motion.div>
             ))}

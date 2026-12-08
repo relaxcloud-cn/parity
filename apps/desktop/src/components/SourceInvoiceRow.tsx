@@ -61,6 +61,7 @@ interface Props {
   onChangeStatus: (id: string, status: InvoiceStatus) => void;
   onChangeRole: (id: string, role: InvoiceRole) => void;
   onReopenSubmitted: (row: InvoiceRow) => void;
+  onReturnToInbox: (row: InvoiceRow) => void;
 }
 
 export const SourceInvoiceRow = memo(function SourceInvoiceRow({
@@ -72,6 +73,7 @@ export const SourceInvoiceRow = memo(function SourceInvoiceRow({
   onChangeStatus,
   onChangeRole,
   onReopenSubmitted,
+  onReturnToInbox,
 }: Props) {
   const selected = useWorkbenchStore((s) => s.selectedInvoiceId === row.id);
   const meta = STATUS_META[row.status];
@@ -86,6 +88,7 @@ export const SourceInvoiceRow = memo(function SourceInvoiceRow({
         onChangeStatus,
         onChangeRole,
         onReopenSubmitted,
+        onReturnToInbox,
       }),
     [
       row,
@@ -95,6 +98,7 @@ export const SourceInvoiceRow = memo(function SourceInvoiceRow({
       onChangeStatus,
       onChangeRole,
       onReopenSubmitted,
+      onReturnToInbox,
     ],
   );
 

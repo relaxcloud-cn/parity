@@ -9,9 +9,11 @@ import { useWorkbenchStore } from "../lib/useWorkbenchStore";
 import type { NavSection } from "../types/agui";
 import { BrandLogo } from "./BrandLogo";
 import { FxRatePopover } from "./FxRatePopover";
+import { WindowControls, isMacOsDesktop, toggleDesktopMaximize } from "./WindowControls";
 
 const SECTION_TITLE: Record<NavSection, string> = {
   workbench: "报销工作台",
+  inbox: "待报销票夹",
   batches: "报销批次",
   approvals: "已报销台账",
   memory: "报销记忆",
@@ -33,6 +35,80 @@ function SidebarToggleButton({
       className="flex h-7 w-7 items-center justify-center rounded-md text-secondary transition-colors hover:bg-muted hover:text-primary"
     >
       {collapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
+    </button>
+  );
+}
+
+function TopBarBreadcrumb({
+  activeNav,
+  activeSessionTitle,
+  onSelectBatches,
+}: {
+  activeNav: NavSection;
+  activeSessionTitle: string;
+  onSelectBatches: () => void;
+}) {
+  if (activeNav !== "workbench") {
+    return (
+      <Text size="sm" color="secondary">
+        {SECTION_TITLE[activeNav]}
+      </Text>
+    );
+  }
+  return (
+    <HStack align="center" gap={1.5}>
+      <button type="button" onClick={onSelectBatches} className="text-secondary hover:text-primary">
+        <Text size="sm" color="secondary">
+          全部批次
+        </Text>
+      </button>
+      <Text size="xsm" color="secondary">
+        /
+      </Text>
+      <span className="max-w-[240px] truncate">
+        <Text size="sm" weight="semibold">
+          {activeSessionTitle}
+        </Text>
+      </span>
+    </HStack>
+  );
+}
+
+function RuntimeStatusPill({
+  isTauri,
+  hasLlm,
+  hasFeishuMail,
+  connected,
+  onOpenSettings,
+}: {
+  isTauri: boolean;
+  hasLlm: boolean;
+  hasFeishuMail: boolean;
+  connected: boolean;
+  onOpenSettings: () => void;
+}) {
+  const runtimeLabel = isTauri ? "桌面端" : connected ? "服务已连接" : "演示模式";
+  const dotVariant = hasLlm ? "success" : connected ? "warning" : "neutral";
+  return (
+    <button
+      type="button"
+      onClick={onOpenSettings}
+      className="hidden items-center gap-2 rounded-full border border-border bg-card px-3 py-1 hover:bg-muted sm:inline-flex"
+    >
+      <StatusDot variant={dotVariant} label={runtimeLabel} />
+      <Text size="xsm" color="secondary">
+        {runtimeLabel}
+      </Text>
+      {connected && (
+        <>
+          <Text size="xsm" color="disabled">
+            |
+          </Text>
+          <Text size="xsm" color={hasFeishuMail ? "primary" : "secondary"}>
+            {hasFeishuMail ? "企业邮箱已连接" : "本地模式"}
+          </Text>
+        </>
+      )}
     </button>
   );
 }
@@ -59,13 +135,17 @@ export function TopBar() {
   const setColorMode = useThemeStore((s) => s.setColorMode);
 
   const isTauri = isTauriRuntime();
-  const runtimeLabel = isTauri ? "桌面端" : desktopStatus ? "服务已连接" : "演示模式";
-  const llmReady = Boolean(desktopStatus?.hasLlm);
-  const dotVariant = llmReady ? "success" : desktopStatus ? "warning" : "neutral";
-  const nextMode = colorMode === "dark" ? "light" : "dark";
+  const isMacTauri = isTauri && isMacOsDesktop();
+  const isDark = colorMode === "dark";
+  const themeToggleLabel = isDark ? "切换浅色模式" : "切换深色模式";
 
   return (
-    <header className="no-print z-10 flex h-11 shrink-0 items-center justify-between px-4">
+    <header
+      data-tauri-drag-region={isTauri ? "" : undefined}
+      className={`no-print z-10 flex h-11 shrink-0 select-none items-center justify-between pr-4 ${
+        isMacTauri ? "pl-[78px]" : "pl-4"
+      }`}
+    >
       <HStack align="center" gap={2}>
         <SidebarToggleButton collapsed={sidebarCollapsed} onToggle={toggleSidebar} />
         <button
@@ -81,68 +161,38 @@ export function TopBar() {
         <Text size="xsm" color="secondary">
           /
         </Text>
-        {activeNav === "workbench" ? (
-          <HStack align="center" gap={1.5}>
-            <button
-              type="button"
-              onClick={() => setActiveNav("batches")}
-              className="text-secondary hover:text-primary"
-            >
-              <Text size="sm" color="secondary">
-                全部批次
-              </Text>
-            </button>
-            <Text size="xsm" color="secondary">
-              /
-            </Text>
-            <span className="max-w-[240px] truncate">
-              <Text size="sm" weight="semibold">
-                {activeSessionTitle}
-              </Text>
-            </span>
-          </HStack>
-        ) : (
-          <Text size="sm" color="secondary">
-            {SECTION_TITLE[activeNav]}
-          </Text>
-        )}
+        <TopBarBreadcrumb
+          activeNav={activeNav}
+          activeSessionTitle={activeSessionTitle}
+          onSelectBatches={() => setActiveNav("batches")}
+        />
       </HStack>
+
+      <div
+        data-tauri-drag-region={isTauri ? "" : undefined}
+        onDoubleClick={isTauri ? () => void toggleDesktopMaximize() : undefined}
+        className="h-full min-w-4 flex-1"
+      />
 
       <HStack align="center" gap={1.5}>
         <FxRatePopover />
         <button
           type="button"
-          onClick={() => setColorMode(nextMode)}
-          title={colorMode === "dark" ? "切换浅色模式" : "切换深色模式"}
-          aria-label={colorMode === "dark" ? "切换浅色模式" : "切换深色模式"}
+          onClick={() => setColorMode(isDark ? "light" : "dark")}
+          title={themeToggleLabel}
+          aria-label={themeToggleLabel}
           className="flex h-7 w-7 items-center justify-center rounded-full text-secondary transition-colors hover:bg-muted hover:text-primary"
         >
-          {colorMode === "dark" ? (
-            <Sun className="h-3.5 w-3.5" />
-          ) : (
-            <Moon className="h-3.5 w-3.5" />
-          )}
+          {isDark ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
         </button>
-        <button
-          type="button"
-          onClick={() => setActiveNav("settings")}
-          className="hidden items-center gap-2 rounded-full border border-border bg-card px-3 py-1 hover:bg-muted sm:inline-flex"
-        >
-          <StatusDot variant={dotVariant} label={runtimeLabel} />
-          <Text size="xsm" color="secondary">
-            {runtimeLabel}
-          </Text>
-          {desktopStatus && (
-            <>
-              <Text size="xsm" color="disabled">
-                |
-              </Text>
-              <Text size="xsm" color={desktopStatus.hasFeishuMail ? "primary" : "secondary"}>
-                {desktopStatus.hasFeishuMail ? "企业邮箱已连接" : "本地模式"}
-              </Text>
-            </>
-          )}
-        </button>
+        <RuntimeStatusPill
+          isTauri={isTauri}
+          hasLlm={Boolean(desktopStatus?.hasLlm)}
+          hasFeishuMail={Boolean(desktopStatus?.hasFeishuMail)}
+          connected={Boolean(desktopStatus)}
+          onOpenSettings={() => setActiveNav("settings")}
+        />
+        <WindowControls />
       </HStack>
     </header>
   );

@@ -206,10 +206,11 @@ fn load_entries_and_advance(
     let all_invoices = guard.list_invoices(None).unwrap_or_default();
     let historical = guard.list_historical_approvals().unwrap_or_default();
     let sessions = guard.list_workbench_sessions().unwrap_or_default();
-    let batch_titles: HashMap<String, String> = sessions
+    let mut batch_titles: HashMap<String, String> = sessions
         .iter()
         .map(|s| (s.thread_id.clone(), s.title.clone()))
         .collect();
+    batch_titles.insert(invoice_core::db::INBOX_BATCH_ID.into(), "待报销票夹".into());
     let batch_settled: HashMap<String, bool> = sessions
         .into_iter()
         .map(|s| (s.thread_id, s.settled_at.is_some()))

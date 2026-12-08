@@ -47,6 +47,10 @@ pub fn run() {
                 base_url,
                 data_root: root,
             });
+            #[cfg(not(target_os = "macos"))]
+            if let Some(win) = app.get_webview_window("main") {
+                let _ = win.set_decorations(false);
+            }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

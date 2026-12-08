@@ -12,7 +12,14 @@ export type CardType =
   | "habit_change_proposal"
   | "substitute_match";
 
-export type NavSection = "batches" | "workbench" | "approvals" | "memory" | "usage" | "settings";
+export type NavSection =
+  | "batches"
+  | "inbox"
+  | "workbench"
+  | "approvals"
+  | "memory"
+  | "usage"
+  | "settings";
 
 export type CardState = "pending" | "submitting" | "resolved" | "dismissed";
 

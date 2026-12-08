@@ -3,6 +3,7 @@ import {
   BookMarked,
   FileCheck2,
   FolderKanban,
+  Inbox,
   LayoutGrid,
   SlidersHorizontal,
 } from "lucide-react";
@@ -20,6 +21,7 @@ interface NavItem {
 
 const PRIMARY_ITEMS: NavItem[] = [
   { key: "batches", label: "全部批次", icon: FolderKanban },
+  { key: "inbox", label: "待报销票夹", icon: Inbox },
   { key: "workbench", label: "工作台", icon: LayoutGrid },
   { key: "approvals", label: "报销台账", icon: FileCheck2 },
   { key: "memory", label: "报销记忆", icon: BookMarked },
@@ -39,19 +41,22 @@ function navButtonClass(isP5r: boolean, active: boolean): string {
 
 export function NavRail() {
   const isP5r = useThemeStore((s) => s.themeId === "p5r");
-  const { activeNav, setActiveNav, pendingSuggestionCount, sidebarCollapsed } = useWorkbenchStore(
-    useShallow((s) => ({
-      activeNav: s.activeNav,
-      setActiveNav: s.setActiveNav,
-      pendingSuggestionCount: s.pendingSuggestionCount,
-      sidebarCollapsed: s.sidebarCollapsed,
-    })),
-  );
+  const { activeNav, setActiveNav, pendingSuggestionCount, inboxCount, sidebarCollapsed } =
+    useWorkbenchStore(
+      useShallow((s) => ({
+        activeNav: s.activeNav,
+        setActiveNav: s.setActiveNav,
+        pendingSuggestionCount: s.pendingSuggestionCount,
+        inboxCount: s.inboxCount,
+        sidebarCollapsed: s.sidebarCollapsed,
+      })),
+    );
 
   const renderBtn = (item: NavItem) => {
     const Icon = item.icon;
     const active = activeNav === item.key;
-    const badge = item.key === "memory" && pendingSuggestionCount > 0 ? pendingSuggestionCount : 0;
+    const badge =
+      item.key === "memory" ? pendingSuggestionCount : item.key === "inbox" ? inboxCount : 0;
     const badgeText = badge > 9 ? "9+" : String(badge);
 
     if (sidebarCollapsed) {
