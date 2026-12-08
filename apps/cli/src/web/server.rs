@@ -24,10 +24,6 @@ use crate::web::batch::{
     post_rename_session, post_settle_session, snapshot_batch_invoices, snapshot_reimbursed_ledger,
     snapshot_sessions,
 };
-use crate::web::feishu_approvals::{
-    post_preview_feishu_approval, post_reopen_feishu_approval, post_submit_feishu_approval,
-    post_sync_feishu_approvals,
-};
 use crate::web::feishu_onboarding::{
     get_feishu_register_poll, post_feishu_register_start, post_import_local_lark_cli,
 };
@@ -50,8 +46,8 @@ use crate::web::session::{
     resolve_artifact_path, seed_onboarding_timeline, snapshot_memories,
 };
 use crate::web::settings_api::{
-    disconnect_feishu, get_feishu_approval_templates, get_settings, poll_feishu_auth,
-    post_test_mail_account, put_settings, start_feishu_auth,
+    disconnect_feishu, get_settings, poll_feishu_auth, post_test_mail_account, put_settings,
+    start_feishu_auth,
 };
 pub use crate::web::state::{ActiveSessionState, ServerState, WebServerConfig};
 use crate::web::stream::{
@@ -461,31 +457,12 @@ fn build_router(state: ServerState) -> Router {
         .route("/api/feishu/auth/poll", get(poll_feishu_auth))
         .route("/api/feishu/auth/disconnect", post(disconnect_feishu))
         .route(
-            "/api/feishu/approvals/templates",
-            get(get_feishu_approval_templates),
-        )
-        .route(
-            "/api/feishu/approvals/sync",
-            post(post_sync_feishu_approvals),
-        )
-        .route(
-            "/api/feishu/approvals/preview",
-            post(post_preview_feishu_approval),
-        )
-        .route(
-            "/api/feishu/approvals/submit",
-            post(post_submit_feishu_approval),
-        )
-        .route(
-            "/api/feishu/approvals/reopen",
-            post(post_reopen_feishu_approval),
-        )
-        .route(
             "/api/feishu/register/start",
             post(post_feishu_register_start),
         )
         .route("/api/feishu/register/poll", get(get_feishu_register_poll))
         .route("/api/feishu/import-local", post(post_import_local_lark_cli))
+        .merge(crate::web::feishu_approvals::approval_router())
         .merge(crate::web::inbox::inbox_router())
         .merge(crate::web::storage_stats::storage_router())
         .with_state(state)

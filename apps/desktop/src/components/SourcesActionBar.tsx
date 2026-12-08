@@ -56,11 +56,11 @@ export function SourcesActionBar() {
         )}
         <span>{uploading ? "上传中" : "导入"}</span>
       </button>
-      {desktopStatus?.hasFeishuMail && (
+      {Boolean(desktopStatus?.hasMailSource ?? desktopStatus?.hasFeishuMail) && (
         <button
           type="button"
           disabled={running}
-          onClick={() => void startPrompt("同步近 30 日企业邮箱中的发票并执行重复报销核验与归类")}
+          onClick={() => void startPrompt("同步近 30 日收票邮箱中的发票并执行重复报销核验与归类")}
           title="同步近 30 日邮箱发票"
           aria-label="同步邮箱"
           className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-secondary transition-colors hover:bg-muted hover:text-primary disabled:opacity-40"

@@ -20,6 +20,8 @@ export interface ApprovalPreviewAttachment {
 
 export interface ApprovalPreviewPayload {
   ok: boolean;
+  provider?: string | null;
+  hasApprovalConnector?: boolean;
   hasFeishuApproval: boolean;
   approvalCode: string;
   approvalName: string;
@@ -49,7 +51,7 @@ export interface ApprovalReopenResponse {
 }
 
 export async function fetchApprovalPreview(invoiceIds?: string[]): Promise<ApprovalPreviewPayload> {
-  const res = await fetch("/api/feishu/approvals/preview", {
+  const res = await fetch("/api/approvals/preview", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ invoiceIds: invoiceIds ?? [] }),
@@ -79,26 +81,28 @@ export async function fetchFeishuFieldOptions(
   return { options, childOptions };
 }
 
-export async function submitFeishuApproval(
+export async function submitApproval(
   invoiceIds: string[],
   formJson?: string,
 ): Promise<ApprovalSubmitResponse> {
-  const res = await fetch("/api/feishu/approvals/submit", {
+  const res = await fetch("/api/approvals/submit", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ invoiceIds, formJson }),
   });
   const data = (await res.json()) as ApprovalSubmitResponse & { error?: string };
-  if (!res.ok) throw new Error(data.error ?? `提交飞书审批失败（${res.status}）`);
+  if (!res.ok) throw new Error(data.error ?? `提交在线审批失败（${res.status}）`);
   return data;
 }
 
-export async function reopenFeishuApproval(req: {
+export const submitFeishuApproval = submitApproval;
+
+export async function reopenApproval(req: {
   instanceCode?: string;
   invoiceIds?: string[];
   cancelRemote?: boolean;
 }): Promise<ApprovalReopenResponse> {
-  const res = await fetch("/api/feishu/approvals/reopen", {
+  const res = await fetch("/api/approvals/reopen", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(req),
@@ -108,18 +112,22 @@ export async function reopenFeishuApproval(req: {
   return data;
 }
 
-export async function syncFeishuApprovalsNow(): Promise<{
+export const reopenFeishuApproval = reopenApproval;
+
+export async function syncApprovalsNow(): Promise<{
   ok: boolean;
   syncedCount: number;
   reimbursedLedger: ReimbursedRecord[];
 }> {
-  const res = await fetch("/api/feishu/approvals/sync", { method: "POST" });
+  const res = await fetch("/api/approvals/sync", { method: "POST" });
   const data = (await res.json()) as {
     ok: boolean;
     syncedCount: number;
     reimbursedLedger: ReimbursedRecord[];
     error?: string;
   };
-  if (!res.ok) throw new Error(data.error ?? `同步飞书审批失败（${res.status}）`);
+  if (!res.ok) throw new Error(data.error ?? `同步历史审批失败（${res.status}）`);
   return data;
 }
+
+export const syncFeishuApprovalsNow = syncApprovalsNow;

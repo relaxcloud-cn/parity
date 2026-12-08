@@ -240,18 +240,18 @@ export function SettingsView() {
 
         {ready && activeTab === "connections" && (
           <>
+            <MailAccountsSettingsCard
+              accounts={settings.mailAccounts}
+              disabled={disabled}
+              onUpdated={handleUpdated}
+              onNotice={showNotice}
+            />
             <FeishuSettingsCard
               status={activeStatus}
               feishu={settings.feishu}
               disabled={disabled}
               onUpdated={handleUpdated}
               onStatusChanged={handleStatusChanged}
-              onNotice={showNotice}
-            />
-            <MailAccountsSettingsCard
-              accounts={settings.mailAccounts}
-              disabled={disabled}
-              onUpdated={handleUpdated}
               onNotice={showNotice}
             />
           </>

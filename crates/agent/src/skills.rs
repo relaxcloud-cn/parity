@@ -47,8 +47,8 @@ impl PromptCapabilities {
     #[must_use]
     pub fn satisfies(&self, requires: &[String]) -> bool {
         requires.iter().all(|req| match req.as_str() {
-            "feishu_mail" => self.has_feishu_mail,
-            "feishu_approval" => self.has_feishu_approval,
+            "mail_source" | "feishu_mail" => self.has_feishu_mail,
+            "approval_connector" | "feishu_approval" => self.has_feishu_approval,
             "substitute_invoices" => self.enable_substitute_invoices,
             _ => true,
         })
@@ -267,15 +267,15 @@ fn build_rules_section(caps: PromptCapabilities) -> String {
     rules.push_str(DEFAULT_CORE_RULES);
     rules.push('\n');
     if caps.has_feishu_mail {
-        rules.push_str("- 企业邮箱已连接：仅在用户明确要求同步或检索邮箱时调用邮箱工具。\n");
+        rules.push_str("- 收票邮箱已连接：仅在用户明确要求同步或检索邮箱时调用邮箱工具。\n");
     } else {
         rules.push_str(
-            "- 当前未连接企业邮箱：专注本地上传票据核验与问答；仅当用户明确要求同步邮箱时，引导扫码授权飞书或前往偏好设置配置 IMAP/POP3 邮箱。\n",
+            "- 当前未连接收票邮箱：专注本地上传票据核验与问答；仅当用户明确要求同步邮箱时，引导前往偏好设置「连接与集成」配置 IMAP/POP3 邮箱或可选外部连接器。\n",
         );
     }
     if !caps.has_feishu_approval {
         rules.push_str(
-            "- 当前会话未启用外部审批服务：聚焦本地核验、防重与贴票单生成；仅当用户明确要求同步或提交飞书审批时，再引导授权连接。\n",
+            "- 当前会话未启用外部在线审批：聚焦本地核验、防重与贴票成册交付；仅当用户明确要求同步或提交在线审批时，再引导前往设置连接。\n",
         );
     }
     rules.push_str("</rules>");

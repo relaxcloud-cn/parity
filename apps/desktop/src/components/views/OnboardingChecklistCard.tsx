@@ -32,7 +32,9 @@ export function OnboardingChecklistCard() {
   const llmReady = Boolean(desktopStatus.hasLlm);
   const name = config?.profile.name.trim() ?? "";
   const profileReady = name.length > 0 && name !== "张三";
-  const feishuReady = Boolean(desktopStatus.hasFeishuMail);
+  const connectionsReady = Boolean(
+    desktopStatus.hasMailSource || desktopStatus.hasFeishuMail || desktopStatus.hasFeishuApproval,
+  );
 
   if (llmReady && profileReady) return null;
 
@@ -54,10 +56,10 @@ export function OnboardingChecklistCard() {
       onClick: () => setActiveNav("settings"),
     },
     {
-      key: "feishu",
-      title: "连接飞书邮箱与审批",
+      key: "connections",
+      title: "连接收票邮箱 / 在线审批",
       tag: "可选",
-      done: feishuReady,
+      done: connectionsReady,
       onClick: () => setActiveNav("settings"),
     },
   ];

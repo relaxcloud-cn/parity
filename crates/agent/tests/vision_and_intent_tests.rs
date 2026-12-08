@@ -269,7 +269,7 @@ impl invoice_agent::llm::LlmClient for InspectingLlm {
                     )),
                     "unavailable tools must not be exposed in context"
                 );
-                assert!(messages[0].content.contains("当前未连接企业邮箱"));
+                assert!(messages[0].content.contains("当前未连接收票邮箱"));
                 assert!(
                     !messages[0]
                         .content
@@ -296,7 +296,7 @@ impl invoice_agent::llm::LlmClient for InspectingLlm {
                     has_mail,
                     "mail_search must be dynamically mounted after auth"
                 );
-                assert!(messages[0].content.contains("企业邮箱已连接"));
+                assert!(messages[0].content.contains("收票邮箱已连接"));
                 assert!(
                     messages[0]
                         .content

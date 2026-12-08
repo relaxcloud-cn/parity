@@ -1,5 +1,6 @@
 pub mod agents;
 pub mod atomic_cli;
+pub mod connectors;
 pub mod feishu_cli;
 pub mod mail_accounts_store;
 pub(crate) mod settings_store;

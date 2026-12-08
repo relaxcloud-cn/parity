@@ -10,10 +10,12 @@ company:
   buyer_name: "示例科技有限公司"
   buyer_tax_id: "91110000XXXXXXXXXX"
 
-# 飞书连接器默认配置（Agent 仍可按你的指令搜索收件箱或任意时间段）
-feishu:
-  default_mail_folder: "invoices"
-  approval_codes: []
+# 报销流程偏好与外部连接器开关（纯本地模式可直接关闭在线审批，通用 IMAP/POP3 邮箱在设置页「连接与集成」中配置）
+# 可通过环境变量 APPROVAL_PROVIDER=none|feishu 覆盖启用的审批连接器
+workflow:
+  use_feishu_approval: true
+  need_paper_sheet: true
+  enable_substitute_invoices: true
 
 # 外部发票链接抓取安全域名白名单（防 SSRF）
 # 省略或留空时会自动启用内置的常见电子发票/铁路/网约车/差旅平台（诺诺、百望、12306、滴滴、携程、美团、京东等），一般无需手动配置。

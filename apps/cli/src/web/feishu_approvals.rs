@@ -1,43 +1,99 @@
 use std::path::Path;
 
-use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
+use axum::routing::{get, post};
+use axum::{Json, Router};
 use chrono::Utc;
 use invoice_connector_feishu::approval::build_approval_preview_fields;
-use invoice_connector_feishu::approval_submit_normalize::cancel_feishu_approval_instance;
-use invoice_connector_feishu::auth::{FeishuAuth, FeishuCredentials};
 use invoice_core::fingerprint::format_yuan_cents;
 use invoice_core::model::{ApprovalProvider, HistoricalApproval, Invoice, InvoiceStatus};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use uuid::Uuid;
 
-use crate::feishu_cli::{build_feishu_connectors, env_or_dotenv};
+use crate::connectors::{build_approval_provider, build_connectors};
+use crate::feishu_cli::env_or_dotenv;
 use crate::web::batch::{snapshot_batch_invoices, snapshot_reimbursed_ledger, snapshot_sessions};
 use crate::web::server::ServerState;
+use crate::web::settings_api::get_feishu_approval_templates;
+
+/// 通用连接器与审批路由（同时保留 `/api/feishu/approvals/*` 兼容别名）
+pub fn approval_router() -> Router<ServerState> {
+    Router::new()
+        .route("/api/connectors", get(get_connectors))
+        .route(
+            "/api/approvals/templates",
+            get(get_feishu_approval_templates),
+        )
+        .route("/api/approvals/sync", post(post_sync_feishu_approvals))
+        .route("/api/approvals/preview", post(post_preview_feishu_approval))
+        .route("/api/approvals/submit", post(post_submit_feishu_approval))
+        .route("/api/approvals/reopen", post(post_reopen_feishu_approval))
+        .route(
+            "/api/feishu/approvals/templates",
+            get(get_feishu_approval_templates),
+        )
+        .route(
+            "/api/feishu/approvals/sync",
+            post(post_sync_feishu_approvals),
+        )
+        .route(
+            "/api/feishu/approvals/preview",
+            post(post_preview_feishu_approval),
+        )
+        .route(
+            "/api/feishu/approvals/submit",
+            post(post_submit_feishu_approval),
+        )
+        .route(
+            "/api/feishu/approvals/reopen",
+            post(post_reopen_feishu_approval),
+        )
+}
+
+fn provider_id_of(provider: &dyn ApprovalProvider) -> &'static str {
+    let raw = provider.name();
+    if raw.contains("feishu") {
+        "feishu"
+    } else {
+        raw
+    }
+}
 
 fn json_error(status: StatusCode, msg: impl Into<String>) -> Response {
     (status, Json(json!({ "error": msg.into() }))).into_response()
 }
 
+async fn get_connectors(State(state): State<ServerState>) -> Response {
+    let dotenv = state.dotenv.read().map(|d| d.clone()).unwrap_or_default();
+    let cfg = state.current_cfg();
+    let bundle = build_connectors(&dotenv, &state.feishu_token_path, &cfg);
+    Json(json!({
+        "ok": true,
+        "approvalProvider": bundle.approval_provider_id,
+        "mailSourceCount": bundle.mail_sources.len(),
+        "connectors": bundle.descriptors,
+    }))
+    .into_response()
+}
+
 fn current_approval_provider(state: &ServerState) -> Option<std::sync::Arc<dyn ApprovalProvider>> {
     let dotenv = state.dotenv.read().ok()?.clone();
     let cfg = state.current_cfg();
-    let (_, provider) = build_feishu_connectors(&dotenv, &state.feishu_token_path, &cfg);
-    provider
+    build_approval_provider(&dotenv, &state.feishu_token_path, &cfg)
 }
 
-/// 同步飞书历史报销审批到本地 `SQLite` 防重台账（可在绑定模板后自动调用，也可手动触发）
+/// 同步外部历史报销审批到本地 `SQLite` 防重台账（可在绑定模板后自动调用，也可手动触发）
 pub async fn sync_feishu_approvals_into_ledger(state: &ServerState) -> Result<usize, String> {
     let Some(provider) = current_approval_provider(state) else {
-        return Err("尚未绑定飞书审批模板或未完成飞书扫码授权".to_string());
+        return Err("尚未绑定外部审批模板或未完成审批连接器授权".to_string());
     };
     let fetched = provider
         .fetch_historical_approvals()
         .await
-        .map_err(|e| format!("拉取飞书历史审批失败：{e}"))?;
+        .map_err(|e| format!("拉取历史审批失败：{e}"))?;
     let now = Utc::now();
     let guard = state
         .ledger
@@ -46,7 +102,8 @@ pub async fn sync_feishu_approvals_into_ledger(state: &ServerState) -> Result<us
     for item in &fetched {
         let _ = guard.upsert_historical_approval(item);
     }
-    let _ = guard.set_sync_cursor("approval_history:feishu_approval", &now.to_rfc3339(), now);
+    let cursor_key = format!("approval_history:{}", provider.name());
+    let _ = guard.set_sync_cursor(&cursor_key, &now.to_rfc3339(), now);
     Ok(fetched.len())
 }
 
@@ -118,8 +175,10 @@ pub async fn post_preview_feishu_approval(
         .and_then(|d| env_or_dotenv(&d, "FEISHU_APPROVAL_CODE"))
         .unwrap_or_default();
 
-    let schema = match current_approval_provider(&state) {
-        Some(provider) => provider.fetch_approval_schema().await.ok().flatten(),
+    let provider = current_approval_provider(&state);
+    let provider_id = provider.as_deref().map(provider_id_of);
+    let schema = match &provider {
+        Some(p) => p.fetch_approval_schema().await.ok().flatten(),
         None => None,
     };
     let approval_name = schema
@@ -159,9 +218,12 @@ pub async fn post_preview_feishu_approval(
     let fields = build_approval_preview_fields(schema_form_json, &invoices, &preview_file_names);
     let total_cents: i64 = invoices.iter().map(|i| i.amount_cents).sum();
 
+    let has_connector = provider.is_some();
     Json(json!({
         "ok": true,
-        "hasFeishuApproval": current_approval_provider(&state).is_some(),
+        "provider": provider_id,
+        "hasApprovalConnector": has_connector,
+        "hasFeishuApproval": has_connector,
         "approvalCode": approval_code,
         "approvalName": approval_name,
         "invoiceCount": invoices.len(),
@@ -189,9 +251,10 @@ pub async fn post_submit_feishu_approval(
     let Some(provider) = current_approval_provider(&state) else {
         return json_error(
             StatusCode::BAD_REQUEST,
-            "尚未绑定飞书审批模板，请先在「偏好设置」中点选公司报销模板",
+            "尚未绑定外部审批模板，请先在「偏好设置 → 连接与集成」中配置审批连接器",
         );
     };
+    let provider_id = provider_id_of(provider.as_ref());
     let thread_id = state.active.lock().await.session.thread_id.clone();
     let mut invoices = match resolve_target_invoices(&state, &thread_id, &req.invoice_ids) {
         Ok(list) if !list.is_empty() => list,
@@ -205,7 +268,7 @@ pub async fn post_submit_feishu_approval(
     {
         Ok(code) => code,
         Err(err) => {
-            return json_error(StatusCode::BAD_GATEWAY, format!("飞书提交审批失败：{err}"));
+            return json_error(StatusCode::BAD_GATEWAY, format!("提交在线审批失败：{err}"));
         }
     };
 
@@ -224,8 +287,8 @@ pub async fn post_submit_feishu_approval(
             .join("；");
         let _ = guard.upsert_historical_approval(&HistoricalApproval {
             instance_id: instance_code.clone(),
-            provider: "feishu".to_string(),
-            title: format!("飞书报销审批（共 {} 笔）", invoices.len()),
+            provider: provider_id.to_string(),
+            title: format!("在线报销审批（共 {} 笔）", invoices.len()),
             status: "PENDING".to_string(),
             submitted_at: now,
             amount_cents: total_cents,
@@ -239,8 +302,9 @@ pub async fn post_submit_feishu_approval(
         let _ = guard.append_event(&invoice_core::db::LedgerEvent {
             id: Uuid::new_v4(),
             entity_id: instance_code.clone(),
-            event_type: "feishu_approval_submitted".to_string(),
+            event_type: "approval_submitted".to_string(),
             payload_json: json!({
+                "provider": provider_id,
                 "invoice_count": invoices.len(),
                 "total_cents": total_cents,
             })
@@ -276,22 +340,17 @@ pub struct ApprovalReopenRequest {
 }
 
 async fn try_cancel_remote_instance(state: &ServerState, instance_code: &str) -> (bool, String) {
-    let creds = state.dotenv.read().ok().and_then(|d| {
-        let app_id = env_or_dotenv(&d, "FEISHU_APP_ID")?;
-        let app_secret = env_or_dotenv(&d, "FEISHU_APP_SECRET")?;
-        let approval_code = env_or_dotenv(&d, "FEISHU_APPROVAL_CODE")?;
-        let open_id = env_or_dotenv(&d, "FEISHU_USER_OPEN_ID")?;
-        Some((app_id, app_secret, approval_code, open_id))
-    });
-    let Some((app_id, app_secret, approval_code, open_id)) = creds else {
-        return (false, "未配置飞书凭证，仅恢复本地票据状态".to_string());
+    let Some(provider) = current_approval_provider(state) else {
+        return (
+            false,
+            "未配置外部审批连接器，仅恢复本地票据状态".to_string(),
+        );
     };
-    let auth = FeishuAuth::new(FeishuCredentials::new(app_id, app_secret), None);
-    match cancel_feishu_approval_instance(&auth, &approval_code, instance_code, &open_id).await {
-        Ok(()) => (true, "已同步撤回飞书审批单".to_string()),
+    match provider.cancel_approval_instance(instance_code).await {
+        Ok(()) => (true, "已同步撤回远端审批单".to_string()),
         Err(err) => (
             false,
-            format!("飞书端未能自动撤回（可能已驳回或手动撤回）：{err}"),
+            format!("远端未能自动撤回（可能已驳回或手动撤回）：{err}"),
         ),
     }
 }

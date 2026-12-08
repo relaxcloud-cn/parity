@@ -77,13 +77,13 @@ function TopBarBreadcrumb({
 function RuntimeStatusPill({
   isTauri,
   hasLlm,
-  hasFeishuMail,
+  hasMailSource,
   connected,
   onOpenSettings,
 }: {
   isTauri: boolean;
   hasLlm: boolean;
-  hasFeishuMail: boolean;
+  hasMailSource: boolean;
   connected: boolean;
   onOpenSettings: () => void;
 }) {
@@ -104,8 +104,8 @@ function RuntimeStatusPill({
           <Text size="xsm" color="disabled">
             |
           </Text>
-          <Text size="xsm" color={hasFeishuMail ? "primary" : "secondary"}>
-            {hasFeishuMail ? "企业邮箱已连接" : "本地模式"}
+          <Text size="xsm" color={hasMailSource ? "primary" : "secondary"}>
+            {hasMailSource ? "收票邮箱已连接" : "本地模式"}
           </Text>
         </>
       )}
@@ -188,7 +188,7 @@ export function TopBar() {
         <RuntimeStatusPill
           isTauri={isTauri}
           hasLlm={Boolean(desktopStatus?.hasLlm)}
-          hasFeishuMail={Boolean(desktopStatus?.hasFeishuMail)}
+          hasMailSource={Boolean(desktopStatus?.hasMailSource ?? desktopStatus?.hasFeishuMail)}
           connected={Boolean(desktopStatus)}
           onOpenSettings={() => setActiveNav("settings")}
         />

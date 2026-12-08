@@ -61,23 +61,32 @@ export function buildSettingsNavItems(
   const profileReady = Boolean(
     settings.profile.name.trim() && settings.profile.name.trim() !== "张三",
   );
-  const connSub = !activeStatus?.hasFeishuMail
-    ? "未连接"
-    : activeStatus.hasFeishuApproval
-      ? "飞书邮箱与审批已就绪"
-      : "飞书邮箱已连接";
+  const hasMail = Boolean(
+    activeStatus?.hasMailSource ||
+      activeStatus?.hasFeishuMail ||
+      settings.mailAccounts.some((acc) => acc.enabled),
+  );
+  const hasApproval = Boolean(activeStatus?.hasFeishuApproval);
+  const connSub =
+    hasMail && hasApproval
+      ? "邮箱与在线审批已就绪"
+      : hasMail
+        ? "收票邮箱已连接"
+        : hasApproval
+          ? "在线审批已连接"
+          : "本地模式（可选连接）";
   return [
     {
       key: "connections",
-      label: "飞书与收票邮箱",
+      label: "连接与集成",
       sub: connSub,
-      ready: Boolean(activeStatus?.hasFeishuMail),
+      ready: hasMail || hasApproval,
       icon: Mail,
     },
     {
       key: "workflow",
       label: "报销流程偏好",
-      sub: (settings.workflow?.useFeishuApproval ?? true) ? "飞书审批" : "本地归档",
+      sub: (settings.workflow?.useFeishuApproval ?? true) ? "在线审批 + 本地归档" : "纯本地归档",
       ready: true,
       icon: SlidersHorizontal,
     },

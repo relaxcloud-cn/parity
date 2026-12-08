@@ -19,11 +19,9 @@ use invoice_cli::agents;
 use invoice_cli::atomic_cli::{
     AtomicCliEnv, BatchCommand, ToolCommand, run_batch_command, run_tool_command,
 };
-use invoice_cli::feishu_cli::{
-    build_feishu_connectors, env_or_dotenv, load_dotenv_map, run_feishu_login,
-};
+use invoice_cli::connectors::build_connectors;
+use invoice_cli::feishu_cli::{env_or_dotenv, load_dotenv_map, run_feishu_login};
 use invoice_cli::load_app_config;
-use invoice_cli::mail_accounts_store;
 use invoice_cli::web::{WebServerConfig, run_web_server};
 use invoice_core::db::Ledger;
 use invoice_core::model::AppConfig;
@@ -166,20 +164,9 @@ async fn run_agent(
         .unwrap_or_else(|| "https://api.openai.com/v1".to_string());
     let model = env_or_dotenv(dotenv, "OPENAI_MODEL").unwrap_or_else(|| "gpt-4o-mini".to_string());
 
-    let (feishu_mail, raw_appr_prov) = build_feishu_connectors(dotenv, &cli.feishu_token, cfg);
-    let appr_prov = if cfg.workflow.use_feishu_approval {
-        raw_appr_prov
-    } else {
-        None
-    };
-    let mut mail_sources = Vec::new();
-    if let Some(src) = feishu_mail {
-        mail_sources.push(src);
-    }
-    let mail_path = mail_accounts_store::mail_accounts_path_from(&cli.feishu_token);
-    mail_sources.extend(mail_accounts_store::build_generic_mail_sources(
-        &mail_path, cfg,
-    ));
+    let bundle = build_connectors(dotenv, &cli.feishu_token, cfg);
+    let appr_prov = bundle.approval_provider;
+    let mail_sources = bundle.mail_sources;
 
     let caps = PromptCapabilities {
         has_feishu_mail: !mail_sources.is_empty(),

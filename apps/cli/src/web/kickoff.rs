@@ -320,6 +320,7 @@ pub fn build_batch_kickoff(
             "startDate": default_start,
             "endDate": default_end,
             "source": default_source,
+            "hasMailSource": status.has_mail_source,
             "hasFeishuMail": status.has_mail_source,
             "mailFolder": "invoce",
             "includeInbox": false,
@@ -388,7 +389,7 @@ pub fn build_kickoff_action_prompt(action: &CardAction) -> Option<(String, Optio
         return Some((label, None));
     }
 
-    let label = format!("{start} ~ {end} · 飞书邮箱（{folder}）");
+    let label = format!("{start} ~ {end} · 收票邮箱（{folder}）");
     let inbox_note = if include_inbox {
         "，并顺带检索收件箱（INBOX）防漏归类"
     } else {
@@ -403,7 +404,7 @@ pub fn build_kickoff_action_prompt(action: &CardAction) -> Option<(String, Optio
     let prompt = format!(
         "请按我刚选定的本批次范围开始核验：\n\
          - 业务消费时间段：{start} 至 {end}（检索邮件时请适当放宽截止日以防跨月补开票漏掉，再按实际消费日期核对）\n\
-         - 收票来源：从飞书邮箱 `{folder}` 文件夹同步{inbox_note}\n\
+         - 收票来源：从已连接的收票邮箱 `{folder}` 文件夹同步{inbox_note}\n\
          - 费用侧重：{focus_label}{project_note}\n\
          请先核对已有台账与已报销防重底库，拉取并解析候选票据，给出清晰核验摘要；遇到疑似重复或归类存疑的票据请弹确认卡片。"
     );

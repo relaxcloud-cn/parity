@@ -19,8 +19,7 @@ use serde::Serialize;
 use serde_json::{Value, json};
 use uuid::Uuid;
 
-use crate::feishu_cli::build_feishu_connectors;
-use crate::mail_accounts_store::{build_generic_mail_sources, mail_accounts_path_from};
+use crate::connectors::build_connectors;
 
 #[derive(Subcommand, Debug)]
 pub enum BatchCommand {
@@ -155,14 +154,9 @@ pub fn execute_batch_command(
 
 pub fn build_atomic_registry(env: &AtomicCliEnv<'_>) -> anyhow::Result<ToolRegistry> {
     let ledger = open_ledger(env.db_path)?;
-    let (feishu_mail, appr_prov) =
-        build_feishu_connectors(env.dotenv, env.feishu_token_path, env.cfg);
-    let mut mail_sources = Vec::new();
-    if let Some(src) = feishu_mail {
-        mail_sources.push(src);
-    }
-    let mail_path = mail_accounts_path_from(env.feishu_token_path);
-    mail_sources.extend(build_generic_mail_sources(&mail_path, env.cfg));
+    let bundle = build_connectors(env.dotenv, env.feishu_token_path, env.cfg);
+    let appr_prov = bundle.approval_provider;
+    let mail_sources = bundle.mail_sources;
 
     let mut registry = ToolRegistry::new();
     register_builtin_tools(

@@ -33,7 +33,7 @@ export function BatchKickoffCard({
   const projectHints = Array.isArray(p.projectHints)
     ? p.projectHints.filter((x): x is string => typeof x === "string")
     : [];
-  const hasMail = Boolean(p.hasFeishuMail);
+  const hasMail = Boolean(p.hasMailSource ?? p.hasFeishuMail);
 
   const [startDate, setStartDate] = useState(str(p, "startDate"));
   const [endDate, setEndDate] = useState(str(p, "endDate"));
@@ -49,7 +49,7 @@ export function BatchKickoffCard({
     const folder = mailFolder.trim() || "invoce";
     const label =
       source === "mail"
-        ? `${startDate} ~ ${endDate} · 企业邮箱（${folder}）`
+        ? `${startDate} ~ ${endDate} · 收票邮箱（${folder}）`
         : `${startDate} ~ ${endDate} · 仅本地上传`;
     onAction(
       {
