@@ -1,4 +1,6 @@
 pub mod browser_fetch;
+pub mod cdp_fetch;
+mod cdp_ws;
 pub mod error;
 pub mod fetcher;
 pub mod ocr;

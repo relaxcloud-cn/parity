@@ -38,6 +38,10 @@ export function subscribeCloudDownloadSession(listener: SessionListener): () => 
   };
 }
 
+export function getActiveCloudDownloadSession(): CloudDownloadSession | null {
+  return activeSession;
+}
+
 export function clearCloudDownloadSession(): void {
   emitSession(null);
 }

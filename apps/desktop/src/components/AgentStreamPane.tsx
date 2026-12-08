@@ -5,7 +5,7 @@ import { Selector } from "@astryxdesign/core/Selector";
 import { HStack, VStack } from "@astryxdesign/core/Stack";
 import { StatusDot } from "@astryxdesign/core/StatusDot";
 import { Text } from "@astryxdesign/core/Text";
-import { Check, Copy, Plus, Sparkles, Upload } from "lucide-react";
+import { Plus, Sparkles, Upload } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import {
@@ -17,9 +17,9 @@ import { groupTimelineItems } from "../lib/toolDisplay";
 import { uploadLocalFiles } from "../lib/uploadApi";
 import { useWorkbenchStore } from "../lib/useWorkbenchStore";
 import type { UploadedAttachment } from "../types/agui";
+import { AssistantMessageRow } from "./AssistantMessageRow";
 import { CardRenderer } from "./CardRenderer";
 import { ChatComposer } from "./ChatComposer";
-import { MarkdownContent } from "./MarkdownContent";
 import { NextStepBar } from "./NextStepBar";
 import { TurnActivityBlock } from "./TurnActivityBlock";
 import { UserMessageBubble } from "./UserMessageBubble";
@@ -29,45 +29,6 @@ const QUICK_PROMPTS = [
   "同步近 30 日企业邮箱发票并执行重复报销核验（可选）",
   "同步飞书历史报销审批并初始化分类规则",
 ];
-
-function AssistantMessageRow({
-  text,
-  streaming,
-  copied,
-  onCopy,
-}: {
-  text: string;
-  streaming?: boolean | undefined;
-  copied: boolean;
-  onCopy: () => void;
-}) {
-  return (
-    <article className="group space-y-1.5">
-      <HStack justify="between" align="center">
-        <HStack align="center" gap={1.5}>
-          <Sparkles className="h-3 w-3 text-accent" />
-          <Text size="xsm" color="secondary">
-            智能核验助手
-          </Text>
-        </HStack>
-        {!streaming && text.length > 0 && (
-          <Button
-            variant="ghost"
-            size="sm"
-            label={copied ? "已复制" : "复制"}
-            icon={
-              copied ? <Check className="h-3 w-3 text-success" /> : <Copy className="h-3 w-3" />
-            }
-            onClick={onCopy}
-          />
-        )}
-      </HStack>
-      <div className="pl-0.5">
-        <MarkdownContent content={text} streaming={streaming} />
-      </div>
-    </article>
-  );
-}
 
 export function AgentStreamPane() {
   const {

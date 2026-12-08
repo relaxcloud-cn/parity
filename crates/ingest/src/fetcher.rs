@@ -5,8 +5,11 @@ use reqwest::Client;
 use reqwest::redirect::Policy;
 
 use crate::browser_fetch::{is_likely_document_link, render_spa_with_chromium};
+use crate::cdp_fetch::fetch_invoice_with_cdp;
 use crate::error::IngestError;
-use crate::url_guard::{extract_whitelisted_links, validate_download_url};
+use crate::url_guard::{
+    extract_whitelisted_links, validate_download_url, validate_public_https_url,
+};
 
 const MAX_DOWNLOAD_BYTES: usize = 20 * 1024 * 1024;
 const MAX_REDIRECTS: usize = 5;
@@ -104,6 +107,131 @@ fn save_binary_file(
     Ok(target)
 }
 
+async fn http_get_public_https(
+    client: &Client,
+    raw_url: &str,
+    referer: &str,
+) -> Result<(reqwest::Url, String, Vec<u8>), IngestError> {
+    let mut current_url = validate_public_https_url(raw_url)?;
+    for _ in 0..=MAX_REDIRECTS {
+        let resp = client
+            .get(current_url.clone())
+            .header(reqwest::header::REFERER, referer)
+            .send()
+            .await?;
+        if resp.status().is_redirection() {
+            let loc = resp
+                .headers()
+                .get(reqwest::header::LOCATION)
+                .and_then(|v| v.to_str().ok())
+                .ok_or_else(|| IngestError::UnsafeUrl("redirect missing location".to_string()))?;
+            let next = current_url
+                .join(loc)
+                .map_err(|e| IngestError::UnsafeUrl(format!("invalid redirect: {e}")))?;
+            current_url = validate_public_https_url(next.as_str())?;
+            continue;
+        }
+        let content_type = resp
+            .headers()
+            .get(reqwest::header::CONTENT_TYPE)
+            .and_then(|v| v.to_str().ok())
+            .unwrap_or("application/octet-stream")
+            .to_string();
+        let bytes = resp.bytes().await?;
+        if bytes.len() > MAX_DOWNLOAD_BYTES {
+            return Err(IngestError::FileTooLarge {
+                limit_bytes: MAX_DOWNLOAD_BYTES,
+            });
+        }
+        return Ok((current_url, content_type, bytes.to_vec()));
+    }
+    Err(IngestError::UnsafeUrl(format!(
+        "exceeded max redirects ({MAX_REDIRECTS})"
+    )))
+}
+
+fn save_captured_invoice(
+    download_dir: &Path,
+    ext: &str,
+    bytes: &[u8],
+) -> Result<PathBuf, IngestError> {
+    std::fs::create_dir_all(download_dir)?;
+    let filename = format!("fetched_{}.{ext}", uuid::Uuid::new_v4().simple());
+    let target = download_dir.join(filename);
+    std::fs::write(&target, bytes)?;
+    Ok(target)
+}
+
+async fn try_cdp_browser_download(
+    client: &Client,
+    final_url: &reqwest::Url,
+    content_type: &str,
+    download_dir: &Path,
+) -> Option<FetchedFile> {
+    let cdp = fetch_invoice_with_cdp(final_url.as_str()).await?;
+    if cdp.blocked_by_verification {
+        return Some(FetchedFile {
+            final_url: final_url.to_string(),
+            content_type: content_type.to_string(),
+            saved_path: None,
+            discovered_links: cdp.discovered_doc_urls,
+            untrusted_text_preview: Some(cdp.rendered_text_preview),
+            used_browser_fallback: true,
+            needs_manual_download: true,
+            manual_reason: Some(
+                "页面触发人机校验或安全验证，请在窗口中完成验证后点击下载原件".to_string(),
+            ),
+        });
+    }
+    if let Some((bytes, ext)) = cdp.saved_bytes
+        && let Ok(target) = save_captured_invoice(download_dir, ext, &bytes)
+    {
+        let mime = if ext == "pdf" {
+            "application/pdf"
+        } else {
+            "application/ofd"
+        };
+        return Some(FetchedFile {
+            final_url: final_url.to_string(),
+            content_type: mime.to_string(),
+            saved_path: Some(target),
+            discovered_links: cdp.discovered_doc_urls,
+            untrusted_text_preview: Some(cdp.rendered_text_preview),
+            used_browser_fallback: true,
+            needs_manual_download: false,
+            manual_reason: None,
+        });
+    }
+    for doc_url in &cdp.discovered_doc_urls {
+        if let Ok((doc_final, doc_ct, doc_bytes)) =
+            http_get_public_https(client, doc_url, final_url.as_str()).await
+            && is_binary_invoice(&doc_ct, &doc_bytes)
+            && let Ok(target) = save_binary_file(download_dir, &doc_ct, &doc_final, &doc_bytes)
+        {
+            return Some(FetchedFile {
+                final_url: doc_final.to_string(),
+                content_type: doc_ct,
+                saved_path: Some(target),
+                discovered_links: cdp.discovered_doc_urls,
+                untrusted_text_preview: Some(cdp.rendered_text_preview),
+                used_browser_fallback: true,
+                needs_manual_download: false,
+                manual_reason: None,
+            });
+        }
+    }
+    Some(FetchedFile {
+        final_url: final_url.to_string(),
+        content_type: content_type.to_string(),
+        saved_path: None,
+        discovered_links: cdp.discovered_doc_urls,
+        untrusted_text_preview: Some(cdp.rendered_text_preview),
+        used_browser_fallback: true,
+        needs_manual_download: true,
+        manual_reason: Some("云端发票页需在浏览器窗口中完成操作并下载 PDF/OFD 原件".to_string()),
+    })
+}
+
 async fn try_spa_browser_fallback(
     client: &Client,
     final_url: &reqwest::Url,
@@ -111,6 +239,11 @@ async fn try_spa_browser_fallback(
     allowed_domains: &[String],
     download_dir: &Path,
 ) -> Option<FetchedFile> {
+    if let Some(cdp_file) =
+        try_cdp_browser_download(client, final_url, &content_type, download_dir).await
+    {
+        return Some(cdp_file);
+    }
     let spa = render_spa_with_chromium(final_url.as_str(), allowed_domains).await?;
     if spa.blocked_by_verification {
         return Some(FetchedFile {

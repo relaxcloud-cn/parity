@@ -33,6 +33,8 @@ export function InboxInvoiceRow({
   onMarkReady,
   onDelete,
 }: Props) {
+  const needsCloudDownload =
+    Boolean(row.sourceUrl) && (row.amountYuan === "0.00" || row.hasOriginalFile === false);
   const menuItems: ContextMenuOption[] = [
     {
       id: "preview",
@@ -41,7 +43,7 @@ export function InboxInvoiceRow({
       onClick: () => onPreview(row.id),
     },
   ];
-  if (row.sourceUrl) {
+  if (needsCloudDownload) {
     menuItems.push({
       id: "open-download",
       label: "打开开票 / 下载窗口",
@@ -110,7 +112,7 @@ export function InboxInvoiceRow({
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-0.5">
-          {row.sourceUrl && (
+          {needsCloudDownload && (
             <button
               type="button"
               title="打开开票 / 下载窗口（桌面端自动接管下载）"

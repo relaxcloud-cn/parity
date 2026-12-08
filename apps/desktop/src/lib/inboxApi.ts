@@ -83,11 +83,13 @@ export async function streamInboxChat(
   messages: { role: "user" | "assistant"; content: string }[],
   attachments: UploadedAttachment[],
   onEvent: (ev: AgUiEvent) => void,
+  signal?: AbortSignal,
 ): Promise<void> {
   const res = await fetch("/api/inbox/chat", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ messages, attachments }),
+    ...(signal ? { signal } : {}),
   });
   if (!res.ok || !res.body) {
     throw new Error(`票夹助手请求失败（${res.status}）`);

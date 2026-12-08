@@ -24,8 +24,7 @@ export function CloudInvoiceReplaceBanner({ row }: Props) {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [uploading, setUploading] = useState(false);
 
-  const needsOriginal =
-    Boolean(row.sourceUrl) || (row.hasOriginalFile === false && row.amountYuan === "0.00");
+  const needsOriginal = row.hasOriginalFile === false || row.amountYuan === "0.00";
   if (!needsOriginal) return null;
 
   const handleUploadReplace = async (files: FileList | null) => {

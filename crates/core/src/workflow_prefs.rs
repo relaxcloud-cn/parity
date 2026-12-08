@@ -54,8 +54,12 @@ impl Default for WorkflowPreferences {
 pub const DEFAULT_ALLOWED_DOWNLOAD_DOMAINS: &[&str] = &[
     "jss.com.cn",
     "nuonuo.com",
+    "nuonuo.cn",
     "of1.cn",
     "nnfp.cn",
+    "e-inv.cn",
+    "dzfp.cn",
+    "fapiaoer.cn",
     "51fapiao.cn",
     "51fapiao.com",
     "baiwang.com",

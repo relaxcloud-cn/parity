@@ -51,6 +51,35 @@ fn merge_attachments(
     inv.extra_attachments = merged_extras;
 }
 
+fn is_pending_cloud_placeholder(inv: &Invoice) -> bool {
+    inv.amount_cents == 0 && inv.source_ref.trim().starts_with("https://")
+}
+
+fn find_cloud_placeholder<'a>(
+    batch_rows: &'a [Invoice],
+    incoming: &Invoice,
+) -> Option<&'a Invoice> {
+    if incoming.amount_cents <= 0 {
+        return None;
+    }
+    let placeholders: Vec<&Invoice> = batch_rows
+        .iter()
+        .filter(|e| is_pending_cloud_placeholder(e))
+        .collect();
+    if placeholders.is_empty() {
+        return None;
+    }
+    if placeholders.len() == 1 {
+        return Some(placeholders[0]);
+    }
+    let seller = incoming.seller_name.trim();
+    placeholders.into_iter().find(|e| {
+        (!seller.is_empty()
+            && (e.seller_name.contains(seller) || seller.contains(e.seller_name.trim())))
+            || (incoming.invoice_number.is_some() && e.invoice_number == incoming.invoice_number)
+    })
+}
+
 fn find_previous_invoice(
     guard: &Ledger,
     inv: &Invoice,
@@ -60,14 +89,15 @@ fn find_previous_invoice(
         guard.get_invoice(inv.id).ok().flatten()
     } else {
         inv.batch_id.as_deref().and_then(|bid| {
-            guard
-                .list_invoices_by_batch(bid, None)
-                .ok()?
-                .into_iter()
+            let batch_rows = guard.list_invoices_by_batch(bid, None).ok()?;
+            batch_rows
+                .iter()
                 .find(|e| {
                     (inv.invoice_number.is_some() && e.invoice_number == inv.invoice_number)
                         || e.business_fingerprint == inv.business_fingerprint
                 })
+                .or_else(|| find_cloud_placeholder(&batch_rows, inv))
+                .cloned()
         })
     };
     match same_batch_prev {
@@ -101,6 +131,7 @@ pub(crate) fn merge_existing_invoice(
         return;
     };
 
+    let replacing_cloud_placeholder = is_pending_cloud_placeholder(&prev) && inv.amount_cents > 0;
     if adopt_id {
         inv.id = prev.id;
         inv.batch_id = inv.batch_id.take().or(prev.batch_id);
@@ -108,11 +139,12 @@ pub(crate) fn merge_existing_invoice(
             .approval_instance_id
             .take()
             .or(prev.approval_instance_id);
-        if !has_explicit_status {
+        if !has_explicit_status && prev.amount_cents > 0 {
             inv.status = prev.status;
         }
     }
-    if (inv.source_ref.trim().is_empty() || inv.source_ref == "agent_upsert")
+    if !replacing_cloud_placeholder
+        && (inv.source_ref.trim().is_empty() || inv.source_ref == "agent_upsert")
         && !prev.source_ref.trim().is_empty()
     {
         inv.source_ref = prev.source_ref;
@@ -177,4 +209,85 @@ pub(crate) fn find_historical_duplicate(guard: &Ledger, inv: &Invoice) -> Option
     reconcile_invoices(std::slice::from_ref(inv), &history)
         .into_iter()
         .next()
+}
+
+#[cfg(test)]
+mod tests {
+    use chrono::Utc;
+    use invoice_core::db::INBOX_BATCH_ID;
+    use invoice_core::model::InvoiceRole;
+    use uuid::Uuid;
+
+    use super::*;
+
+    fn sample_invoice(seller_name: &str, amount_cents: i64) -> Invoice {
+        let mut inv = Invoice {
+            id: Uuid::new_v4(),
+            batch_id: Some(INBOX_BATCH_ID.to_string()),
+            approval_instance_id: None,
+            source_ref: "agent_upsert".to_string(),
+            file_path: "data/uploads/sample.pdf".to_string(),
+            extra_attachments: Vec::new(),
+            invoice_code: None,
+            invoice_number: None,
+            issue_date: None,
+            service_date: None,
+            seller_name: seller_name.to_string(),
+            buyer_name: None,
+            buyer_tax_id: None,
+            amount_cents,
+            tax_cents: None,
+            item_name: None,
+            category: InvoiceCategory::Daily,
+            project_name: None,
+            description: "餐饮费".to_string(),
+            vendor_kind: InvoiceVendorKind::GenericVat,
+            role: InvoiceRole::Normal,
+            taxi_meta: None,
+            rail_meta: None,
+            entertainment_meta: None,
+            substitute_meta: None,
+            status: InvoiceStatus::Confirmed,
+            business_fingerprint: String::new(),
+            created_at: Utc::now(),
+        };
+        inv.business_fingerprint = compute_business_fingerprint(&inv);
+        inv
+    }
+
+    #[test]
+    fn real_pdf_replaces_zero_amount_qr_placeholder_instead_of_duplicating() {
+        let ledger = Ledger::open_in_memory().expect("in-memory ledger");
+        let now = Utc::now();
+        let mut placeholder = sample_invoice("云端开票商户（税号 91110000MA00TEST01）", 0);
+        placeholder.source_ref = "https://nnfp.jss.com.cn/mock-order".to_string();
+        placeholder.invoice_number = Some("26102914014103608286".to_string());
+        placeholder.category = InvoiceCategory::NeedsReview;
+        placeholder.status = InvoiceStatus::Pending;
+        let placeholder_id = placeholder.id;
+        ledger
+            .upsert_invoice(&placeholder, now)
+            .expect("insert placeholder");
+
+        let mut real = sample_invoice("示例餐饮管理有限公司", 5000);
+        real.invoice_number = Some("26132000003559085641".to_string());
+        merge_existing_invoice(&ledger, &mut real, false, false, &[]);
+        ledger
+            .upsert_invoice(&real, now)
+            .expect("upsert real invoice");
+
+        let rows = ledger
+            .list_invoices_by_batch(INBOX_BATCH_ID, None)
+            .expect("list inbox");
+        assert_eq!(
+            rows.len(),
+            1,
+            "should replace placeholder instead of duplicating"
+        );
+        assert_eq!(rows[0].id, placeholder_id);
+        assert_eq!(rows[0].amount_cents, 5000);
+        assert_eq!(rows[0].seller_name, "示例餐饮管理有限公司");
+        assert_eq!(rows[0].status, InvoiceStatus::Confirmed);
+        assert!(!rows[0].source_ref.starts_with("https://"));
+    }
 }

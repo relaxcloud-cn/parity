@@ -17,7 +17,7 @@ pub struct BrowserSpaResult {
     pub rendered_text_preview: String,
 }
 
-fn find_chromium_binary() -> Option<PathBuf> {
+pub(crate) fn find_chromium_binary() -> Option<PathBuf> {
     if let Ok(custom) = std::env::var("INVOICE_BROWSER_BIN") {
         let p = PathBuf::from(custom.trim());
         if p.is_file() {
