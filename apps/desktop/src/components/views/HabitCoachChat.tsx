@@ -1,4 +1,4 @@
-import { ClipboardList, Loader2, RotateCcw, Sparkles } from "lucide-react";
+import { ClipboardList, RotateCcw, Sparkles } from "lucide-react";
 import { type DragEvent, useEffect, useMemo, useRef, useState } from "react";
 import {
   type FocusHabitContext,
@@ -6,7 +6,9 @@ import {
   applyHabitEvent,
   buildHabitInitialGreeting,
   buildHabitPayloadMessages,
+  buildHabitPlaceholder,
   finishHabitStreaming,
+  getHabitQuickPrompts,
   isHabitSurveySkipped,
   makeHabitUserItem,
   makeHabitWelcomeItem,
@@ -14,14 +16,15 @@ import {
   streamHabitChat,
 } from "../../lib/habitChatApi";
 import { groupTimelineItems } from "../../lib/toolDisplay";
-import { uploadLocalFiles } from "../../lib/uploadApi";
+import { UPLOAD_ACCEPT, uploadLocalFiles } from "../../lib/uploadApi";
 import { useWorkbenchStore } from "../../lib/useWorkbenchStore";
 import type { AgUiEvent, MemoryEntry, TimelineItem, UploadedAttachment } from "../../types/agui";
 import { MarkdownContent } from "../MarkdownContent";
 import { TurnActivityBlock } from "../TurnActivityBlock";
+import { DragUploadOverlay, UnifiedComposer } from "../UnifiedComposer";
 import { UserMessageBubble } from "../UserMessageBubble";
+import { FocusedHabitBar } from "./FocusedHabitBar";
 import { HabitChangeProposalCard, type ProposedHabitChange } from "./HabitChangeProposalCard";
-import { HabitCoachComposer, HabitDragOverlay } from "./HabitCoachComposer";
 import { HabitOnboardingCard, type HabitSurveyItem } from "./HabitOnboardingCard";
 
 export interface HabitSuggestionItem {
@@ -222,19 +225,13 @@ export function HabitCoachChat({
     ]);
   };
 
-  const quickPrompts =
-    memoriesCount === 0
-      ? ["引导我逐项配置报销记忆", "基于历史票据自动提炼记忆"]
-      : ["梳理并规范现有报销记忆", "调整加班打车时间段口径"];
-
+  const quickPrompts = getHabitQuickPrompts(memoriesCount);
   const hasActiveStream = timeline.some((i) => i.kind === "assistant" && i.streaming);
 
   const handleDrop = (e: DragEvent<HTMLElement>) => {
     e.preventDefault();
     setDragOver(false);
-    if (e.dataTransfer.files.length > 0) {
-      void handleAddFiles(e.dataTransfer.files);
-    }
+    if (e.dataTransfer.files.length > 0) void handleAddFiles(e.dataTransfer.files);
   };
 
   return (
@@ -251,7 +248,7 @@ export function HabitCoachChat({
       onDrop={handleDrop}
       className="relative flex h-full min-h-[480px] flex-col overflow-hidden rounded-[22px] border border-border bg-card shadow-xs"
     >
-      {dragOver && <HabitDragOverlay />}
+      {dragOver && <DragUploadOverlay title="松开即可上传图片或制度文档" />}
       <div className="flex items-center justify-between border-b border-border bg-muted px-4 py-3">
         <div className="flex items-center gap-2">
           <span className="flex h-6 w-6 items-center justify-center rounded-full bg-accent-muted text-accent">
@@ -343,12 +340,7 @@ export function HabitCoachChat({
         )}
 
         {sending && !hasActiveStream && grouped[grouped.length - 1]?.kind !== "activity" && (
-          <div className="flex justify-start">
-            <div className="inline-flex items-center gap-2 rounded-2xl rounded-bl-md bg-muted px-3.5 py-2 text-[12px] text-secondary">
-              <Loader2 className="h-3.5 w-3.5 animate-spin text-accent" />
-              正在思考并同步习惯…
-            </div>
-          </div>
+          <TurnActivityBlock tools={[]} active />
         )}
 
         {timeline.length === 1 && hasLlm && !sending && (
@@ -368,24 +360,38 @@ export function HabitCoachChat({
         <div ref={endRef} />
       </div>
 
-      <HabitCoachComposer
+      <UnifiedComposer
         inputRef={inputRef}
-        draft={draft}
-        hasLlm={hasLlm}
-        sending={sending}
+        value={draft}
+        onChange={setDraft}
+        placeholder={buildHabitPlaceholder(hasLlm, focusedHabit)}
+        accept={`${UPLOAD_ACCEPT},.txt,.md`}
+        disabled={!hasLlm || sending}
+        running={sending}
         uploading={uploading}
-        pendingAttachments={pendingAttachments}
+        canSend={hasLlm && !uploading && (draft.trim().length > 0 || pendingAttachments.length > 0)}
+        attachments={pendingAttachments}
         visionUnsupported={desktopStatus?.visionSupport === "unsupported"}
         llmModel={desktopStatus?.llmModel ?? ""}
-        focusedHabit={focusedHabit}
-        onChangeDraft={setDraft}
         onAddFiles={(files) => void handleAddFiles(files)}
         onRemoveAttachment={(path) =>
           setPendingAttachments((prev) => prev.filter((a) => a.path !== path))
         }
-        onSend={(t) => void sendText(t)}
+        onSubmit={() => void sendText(draft)}
         onStop={() => abortRef.current?.abort()}
-        onClearFocus={onClearFocus}
+        uploadTitle="上传图片、制度文档或参考票据（也支持粘贴或拖入）"
+        topBarSlot={
+          focusedHabit ? (
+            <div className="px-3 pt-2">
+              <FocusedHabitBar
+                habit={focusedHabit}
+                canQuickRun={hasLlm && !sending}
+                onQuickAction={(t) => void sendText(t)}
+                {...(onClearFocus ? { onClear: onClearFocus } : {})}
+              />
+            </div>
+          ) : undefined
+        }
       />
     </aside>
   );

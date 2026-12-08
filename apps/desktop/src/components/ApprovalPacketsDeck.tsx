@@ -21,8 +21,6 @@ import {
   useFeishuFieldOptions,
 } from "./ApprovalPacketAttachments";
 import { FeishuErrorActionCard } from "./FeishuErrorActionCard";
-import { GlareHover } from "./ui/GlareHover";
-import { Stack } from "./ui/Stack";
 
 export { type AgUiApprovalPacket, parseApprovalPackets };
 
@@ -221,72 +219,39 @@ export function ApprovalPacketsDeck({ card, packets, onAction }: Props) {
 
       <div className="flex flex-col">
         <div className="flex flex-col items-center gap-4 border-b border-border bg-muted/40 px-4 py-4 sm:flex-row sm:items-center">
-          <div className="flex shrink-0 flex-col items-center sm:w-[236px]">
-            <div className="h-[132px] w-[236px]">
-              <Stack
-                key={packets.map((p) => p.key).join("|")}
-                layout="fan"
-                spread={0.62}
-                depth={0.35}
-                radius={14}
-                tilt={20}
-                sendToBackOnClick
-                activeIndex={safeIdx}
-                onChange={selectPacket}
-                cards={packets.map((pkt, idx) => {
-                  const done = Boolean(effectiveSubmittedMap[pkt.key]);
-                  const accent = ACCENT_PALETTE[idx % ACCENT_PALETTE.length];
-                  return (
-                    <GlareHover key={pkt.key} className="h-full rounded-2xl">
-                      <div
-                        className={`flex h-full flex-col justify-between rounded-2xl border p-3.5 ${accent}`}
-                        style={{
-                          backgroundImage:
-                            idx === safeIdx
-                              ? "linear-gradient(135deg, var(--color-background-card) 0%, var(--color-accent-muted) 100%)"
-                              : "linear-gradient(135deg, var(--color-background-card) 0%, var(--color-background-muted) 100%)",
-                        }}
-                      >
-                        <div className="flex items-center justify-between gap-1">
-                          <span className="truncate rounded-full border border-border/70 bg-card/90 px-2 py-0.5 text-[10.5px] font-semibold text-primary shadow-2xs">
-                            {pkt.label}
-                          </span>
-                          <span className="tabular-nums shrink-0 text-[10.5px] text-secondary">
-                            {done ? "✓ 已提交" : `${idx + 1}/${packets.length}`}
-                          </span>
-                        </div>
-                        <div>
-                          <div className="tabular-nums text-[21px] font-bold tracking-tight text-primary">
-                            ¥{pkt.totalYuan}
-                          </div>
-                          <div className="mt-1 flex items-center justify-between text-[10.5px] text-secondary">
-                            <span>{pkt.itemCount} 笔票据</span>
-                            {pkt.dateRange && (
-                              <span className="tabular-nums truncate">{pkt.dateRange}</span>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                    </GlareHover>
-                  );
-                })}
-              />
-            </div>
-
-            {packets.length > 1 && (
-              <div className="mt-2.5 flex items-center gap-1.5 text-[10.5px] text-secondary">
-                {packets.map((p, idx) => (
-                  <span
-                    key={p.key}
-                    className={`h-1.5 rounded-full transition-all ${
-                      idx === safeIdx ? "w-4 bg-[var(--color-accent)]" : "w-1.5 bg-border"
-                    }`}
-                  />
-                ))}
-                <span className="ml-1">拖拽或点击叠卡切换</span>
+          {active && (
+            <div className="shrink-0 sm:w-[236px]">
+              <div
+                className={`flex flex-col justify-between gap-3 rounded-2xl border p-3.5 ${ACCENT_PALETTE[safeIdx % ACCENT_PALETTE.length]}`}
+                style={{
+                  backgroundImage:
+                    "linear-gradient(135deg, var(--color-background-card) 0%, var(--color-accent-muted) 100%)",
+                }}
+              >
+                <div className="flex items-center justify-between gap-1">
+                  <span className="truncate rounded-full border border-border/70 bg-card/90 px-2 py-0.5 text-[10.5px] font-semibold text-primary shadow-2xs">
+                    {active.label}
+                  </span>
+                  <span className="tabular-nums shrink-0 text-[10.5px] text-secondary">
+                    {effectiveSubmittedMap[active.key]
+                      ? "✓ 已提交"
+                      : `${safeIdx + 1}/${packets.length}`}
+                  </span>
+                </div>
+                <div>
+                  <div className="tabular-nums text-[21px] font-bold tracking-tight text-primary">
+                    ¥{active.totalYuan}
+                  </div>
+                  <div className="mt-1 flex items-center justify-between text-[10.5px] text-secondary">
+                    <span>{active.itemCount} 笔票据</span>
+                    {active.dateRange && (
+                      <span className="tabular-nums truncate">{active.dateRange}</span>
+                    )}
+                  </div>
+                </div>
               </div>
-            )}
-          </div>
+            </div>
+          )}
 
           <div className="w-full min-w-0 flex-1 space-y-1.5">
             {packets.map((pkt, idx) => {

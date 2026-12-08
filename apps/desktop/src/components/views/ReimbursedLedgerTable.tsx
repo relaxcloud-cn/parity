@@ -1,3 +1,4 @@
+import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import { Selector } from "@astryxdesign/core/Selector";
 import { CheckCircle2, Download, Eye, FolderOpen, RotateCcw, Search } from "lucide-react";
 import { Fragment, useMemo, useState } from "react";
@@ -265,29 +266,17 @@ export function ReimbursedLedgerTable({
             />
           </div>
 
-          <div className="flex rounded-full bg-muted p-0.5 text-[11px]">
-            {(
-              [
-                { key: "all", label: "全部分类" },
-                { key: "daily", label: "日常" },
-                { key: "travel", label: "差旅" },
-                { key: "entertainment", label: "招待" },
-              ] as const
-            ).map((opt) => (
-              <button
-                key={opt.key}
-                type="button"
-                onClick={() => setCatFilter(opt.key)}
-                className={`transition-colors rounded-full px-2.5 py-1 font-medium ${
-                  catFilter === opt.key
-                    ? "bg-card text-primary shadow-[0_1px_2px_rgba(0,0,0,0.08)]"
-                    : "text-secondary"
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
+          <SegmentedControl
+            label="分类筛选"
+            size="sm"
+            value={catFilter}
+            onChange={(val) => setCatFilter(val as "all" | InvoiceCategory)}
+          >
+            <SegmentedControlItem value="all" label="全部分类" />
+            <SegmentedControlItem value="daily" label="日常" />
+            <SegmentedControlItem value="travel" label="差旅" />
+            <SegmentedControlItem value="entertainment" label="招待" />
+          </SegmentedControl>
 
           <Selector
             label="来源筛选"

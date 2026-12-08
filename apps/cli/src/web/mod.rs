@@ -22,6 +22,7 @@ pub(crate) mod rules;
 pub(crate) mod server;
 pub(crate) mod session;
 pub(crate) mod settings_api;
+pub(crate) mod sse_helper;
 pub(crate) mod state;
 pub(crate) mod storage_cleanup;
 pub(crate) mod storage_stats;

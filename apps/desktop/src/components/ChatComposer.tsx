@@ -1,3 +1,5 @@
+import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
+import { ListPlus, Slash } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   attachMentionContext,
@@ -14,9 +16,9 @@ import {
 import { UPLOAD_ACCEPT } from "../lib/uploadApi";
 import { useWorkbenchStore } from "../lib/useWorkbenchStore";
 import type { InvoiceRow, UploadedAttachment } from "../types/agui";
-import { ComposerToolbar, PendingAttachmentsBar } from "./ChatComposerParts";
 import { InvoiceMentionMenu, MentionedInvoicesBar } from "./InvoiceMentionMenu";
 import { SlashCommandMenu } from "./SlashCommandMenu";
+import { UnifiedComposer, UsageStatusButton, autoResizeTextarea } from "./UnifiedComposer";
 
 interface ChatComposerProps {
   running: boolean;
@@ -48,28 +50,29 @@ function formatCompactTokens(tokens: number): string {
   return tokens >= 1000 ? `${(tokens / 1000).toFixed(1)}k` : String(tokens);
 }
 
-function autoResizeTextarea(el: HTMLTextAreaElement | null) {
-  if (!el) return;
-  el.style.height = "auto";
-  el.style.height = `${Math.min(el.scrollHeight, 132)}px`;
-}
-
-function extractClipboardFiles(items: DataTransferItemList): File[] {
-  const files: File[] = [];
-  for (const item of Array.from(items)) {
-    if (item.kind === "file") {
-      const f = item.getAsFile();
-      if (f) files.push(f);
-    }
-  }
-  return files;
-}
-
 function formatSubmittedPrompt(text: string, markAsSubstitute: boolean, hasFiles: boolean): string {
   if (!markAsSubstitute || !hasFiles) return text;
   const tag =
     "【用户指定以下附件为替票（role=substitute），仅用于冲抵无票支出，请勿混作正常报销票】";
   return text ? `${tag}\n${text}` : tag;
+}
+
+function buildUsageDisplay(
+  running: boolean,
+  liveTurnTokens: number,
+  contextTokens: number,
+  contextWindowTokens: number,
+  llmModel: string,
+  sessionUsage: { prompt_tokens: number; completion_tokens: number; total_tokens: number },
+) {
+  const windowTokens = contextWindowTokens > 0 ? contextWindowTokens : 64_000;
+  const ctxPct = Math.min(100, Math.round((contextTokens / windowTokens) * 100));
+  const usageLabel =
+    running && liveTurnTokens > 0
+      ? `~${formatCompactTokens(liveTurnTokens)}`
+      : `${formatCompactTokens(contextTokens)} / ${formatCompactTokens(windowTokens)}`;
+  const usageTitle = `模型 ${llmModel || "默认"} · 当前上下文 ${contextTokens.toLocaleString()} / ${windowTokens.toLocaleString()} tokens (${ctxPct}%) · 本批次累计 ${sessionUsage.total_tokens.toLocaleString()} tokens（输入 ${sessionUsage.prompt_tokens.toLocaleString()} · 输出 ${sessionUsage.completion_tokens.toLocaleString()}）`;
+  return { ctxPct, usageLabel, usageTitle };
 }
 
 export function ChatComposer({
@@ -100,9 +103,11 @@ export function ChatComposer({
   const [menuDismissed, setMenuDismissed] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(0);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const inputRef = useRef(input);
   inputRef.current = input;
+  const enableSubstitute = useWorkbenchStore(
+    (s) => s.config?.workflow?.enableSubstituteInvoices ?? true,
+  );
   const pendingMentionInvoice = useWorkbenchStore((s) => s.pendingMentionInvoice);
   const requestMentionInvoice = useWorkbenchStore((s) => s.requestMentionInvoice);
 
@@ -268,122 +273,127 @@ export function ChatComposer({
     }
   };
 
-  const handlePaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
-    const files = extractClipboardFiles(e.clipboardData.items);
-    if (files.length > 0) {
-      e.preventDefault();
-      void onAddFiles(files);
-    }
-  };
-
-  const windowTokens = contextWindowTokens > 0 ? contextWindowTokens : 64_000;
-  const ctxPct = Math.min(100, Math.round((contextTokens / windowTokens) * 100));
-  const usageLabel =
-    running && liveTurnTokens > 0
-      ? `~${formatCompactTokens(liveTurnTokens)}`
-      : `${formatCompactTokens(contextTokens)} / ${formatCompactTokens(windowTokens)}`;
-  const usageTitle = `模型 ${llmModel || "默认"} · 当前上下文 ${contextTokens.toLocaleString()} / ${windowTokens.toLocaleString()} tokens (${ctxPct}%) · 本批次累计 ${sessionUsage.total_tokens.toLocaleString()} tokens（输入 ${sessionUsage.prompt_tokens.toLocaleString()} · 输出 ${sessionUsage.completion_tokens.toLocaleString()}）`;
+  const { ctxPct, usageLabel, usageTitle } = buildUsageDisplay(
+    running,
+    liveTurnTokens,
+    contextTokens,
+    contextWindowTokens,
+    llmModel,
+    sessionUsage,
+  );
+  const hasText = input.trim().length > 0;
 
   return (
-    <div className="px-4 pt-2 pb-3.5">
-      <div className="relative">
-        {showMentionMenu && (
-          <InvoiceMentionMenu
-            invoices={mentionCandidates}
-            query={mentionMatch?.query ?? ""}
-            selectedIndex={safeMentionIdx}
-            onHover={setSelectedIndex}
-            onSelect={insertMention}
-          />
-        )}
-
-        {showMenu && (
-          <SlashCommandMenu
-            commands={matchedCommands}
-            selectedIndex={safeIndex}
-            onHover={setSelectedIndex}
-            onSelect={(cmd) => {
-              void executeCommand(cmd);
-              textareaRef.current?.focus();
-            }}
-          />
-        )}
-
-        <div className="rounded-2xl border border-border bg-muted/60 transition-colors focus-within:border-accent focus-within:bg-surface">
-          <MentionedInvoicesBar
-            invoices={mentionedInvoices}
-            onInspect={(id) => onInspectInvoice?.(id)}
-            onRemove={(id) => setMentionedInvoices((prev) => prev.filter((item) => item.id !== id))}
-          />
-          <PendingAttachmentsBar
-            attachments={pendingAttachments}
-            visionUnsupported={visionUnsupported}
-            llmModel={llmModel}
-            markAsSubstitute={markAsSubstitute}
-            onToggleSubstitute={setMarkAsSubstitute}
-            onRemove={onRemoveAttachment}
-          />
-
-          <div className="px-4 pt-3 pb-1.5">
-            <textarea
-              ref={textareaRef}
-              rows={1}
-              value={input}
-              onChange={(e) => {
-                setInput(e.target.value);
-                setCursorPos(e.currentTarget.selectionStart ?? e.target.value.length);
-                setMenuDismissed(false);
-                setSelectedIndex(0);
-                autoResizeTextarea(e.currentTarget);
-              }}
-              onClick={(e) => setCursorPos(e.currentTarget.selectionStart ?? input.length)}
-              onKeyUp={(e) => setCursorPos(e.currentTarget.selectionStart ?? input.length)}
-              onKeyDown={handleKeyDown}
-              onPaste={handlePaste}
-              placeholder={
-                running
-                  ? "Enter 立即插话纠偏 · Alt+Enter 结束后追加…"
-                  : "输入指令，按 @ 引用票据修改描述，按 / 快捷操作，或拖入发票…"
-              }
-              className="max-h-[132px] w-full resize-none bg-transparent text-[13px] leading-relaxed text-primary outline-none placeholder:text-secondary"
+    <UnifiedComposer
+      inputRef={textareaRef}
+      value={input}
+      onChange={(val) => {
+        setInput(val);
+        setMenuDismissed(false);
+        setSelectedIndex(0);
+      }}
+      onCursorChange={setCursorPos}
+      onKeyDown={handleKeyDown}
+      placeholder={
+        running
+          ? "Enter 立即插话纠偏 · Alt+Enter 结束后追加…"
+          : "输入指令，按 @ 引用票据修改描述，按 / 快捷操作，或拖入发票…"
+      }
+      accept={UPLOAD_ACCEPT}
+      running={running}
+      uploading={uploading}
+      canSend={canSend}
+      attachments={pendingAttachments}
+      visionUnsupported={visionUnsupported}
+      llmModel={llmModel}
+      onAddFiles={(files) => void onAddFiles(files)}
+      onRemoveAttachment={onRemoveAttachment}
+      onSubmit={() => void submit("steer")}
+      onStop={() => void onAbort()}
+      showSubmitWhenRunning={hasText}
+      submitTitle={running ? "立即插话纠偏（Enter）" : "发送（Enter）"}
+      submitAriaLabel={running ? "插话纠偏" : "发送"}
+      uploadTitle="上传发票 PDF / OFD 或图片收据"
+      popupSlot={
+        <>
+          {showMentionMenu && (
+            <InvoiceMentionMenu
+              invoices={mentionCandidates}
+              query={mentionMatch?.query ?? ""}
+              selectedIndex={safeMentionIdx}
+              onHover={setSelectedIndex}
+              onSelect={insertMention}
             />
-          </div>
-
-          <input
-            ref={fileInputRef}
-            type="file"
-            multiple
-            accept={UPLOAD_ACCEPT}
-            onChange={(e) => {
-              if (e.target.files && e.target.files.length > 0) {
-                void onAddFiles(e.target.files);
-                e.target.value = "";
-              }
-            }}
-            className="hidden"
+          )}
+          {showMenu && (
+            <SlashCommandMenu
+              commands={matchedCommands}
+              selectedIndex={safeIndex}
+              onHover={setSelectedIndex}
+              onSelect={(cmd) => {
+                void executeCommand(cmd);
+                textareaRef.current?.focus();
+              }}
+            />
+          )}
+        </>
+      }
+      topBarSlot={
+        <MentionedInvoicesBar
+          invoices={mentionedInvoices}
+          onInspect={(id) => onInspectInvoice?.(id)}
+          onRemove={(id) => setMentionedInvoices((prev) => prev.filter((item) => item.id !== id))}
+        />
+      }
+      attachmentExtraSlot={
+        enableSubstitute ? (
+          <CheckboxInput
+            label="作为替票导入（仅用于冲抵无票支出，不混入正常报销票）"
+            size="sm"
+            value={markAsSubstitute}
+            onChange={setMarkAsSubstitute}
           />
-          <ComposerToolbar
-            running={running}
-            uploading={uploading}
-            canSend={canSend}
-            hasText={input.trim().length > 0}
-            llmModel={llmModel}
-            usageLabel={usageLabel}
-            contextPct={ctxPct}
-            usageTitle={usageTitle}
-            onPickFile={() => fileInputRef.current?.click()}
-            onToggleSlash={() => {
-              setInput((prev) => (prev.startsWith("/") ? "" : "/"));
-              setMenuDismissed(false);
-              textareaRef.current?.focus();
-            }}
-            onOpenUsage={onOpenUsage}
-            onAbort={() => void onAbort()}
-            onFollowUp={() => void submit("follow_up")}
-            onSubmit={() => void submit("steer")}
-          />
-        </div>
-      </div>
-    </div>
+        ) : undefined
+      }
+      leftToolbarSlot={
+        <button
+          type="button"
+          onClick={() => {
+            setInput((prev) => (prev.startsWith("/") ? "" : "/"));
+            setMenuDismissed(false);
+            textareaRef.current?.focus();
+          }}
+          title="系统快捷操作（/新建、/精简、/导出）"
+          className="inline-flex h-7 items-center gap-1 rounded-full px-2 text-xs text-secondary transition-colors hover:bg-muted hover:text-primary"
+        >
+          <Slash className="h-3 w-3" />
+          <span>快捷操作</span>
+        </button>
+      }
+      rightStatusSlot={
+        <UsageStatusButton
+          running={running}
+          llmModel={llmModel}
+          usageLabel={usageLabel}
+          ctxPct={ctxPct}
+          usageTitle={usageTitle}
+          onClick={onOpenUsage}
+        />
+      }
+      extraSubmitSlot={
+        running && hasText ? (
+          <button
+            type="button"
+            disabled={uploading}
+            onClick={() => void submit("follow_up")}
+            title="追加到本轮完成后执行（Alt+Enter）"
+            aria-label="追加指令"
+            className="flex h-7 w-7 items-center justify-center rounded-full border border-border bg-card text-secondary transition-colors hover:bg-muted hover:text-primary disabled:opacity-40"
+          >
+            <ListPlus className="h-3.5 w-3.5" />
+          </button>
+        ) : undefined
+      }
+    />
   );
 }

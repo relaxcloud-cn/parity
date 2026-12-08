@@ -16,7 +16,6 @@ import type {
 } from "../../types/agui";
 import { BrandLogo } from "../BrandLogo";
 import { CountUp } from "../ui/CountUp";
-import { ShinyText } from "../ui/ShinyText";
 import { FlowConnectorSvg, resolveActiveChannelIndices } from "./TopologyConnectors";
 
 interface Props {
@@ -254,9 +253,7 @@ export function AgentTopologyPanel({
             <BrandLogo className={`relative h-9 w-9 ${isBusy ? "animate-pulse" : ""}`} />
           </span>
           <div className="mt-2 text-[12.5px] font-semibold text-primary">智能调度中枢</div>
-          <div className="mt-0.5 max-w-[144px] truncate text-[11px] text-secondary">
-            <ShinyText text={hubPhase} active={isBusy} />
-          </div>
+          <div className="mt-0.5 max-w-[144px] truncate text-[11px] text-secondary">{hubPhase}</div>
         </div>
 
         <FlowConnectorSvg
@@ -279,13 +276,9 @@ export function AgentTopologyPanel({
               isBusy ? "animate-pulse bg-accent-bg" : "bg-[#16a34a]"
             }`}
           />
-          {isBusy ? (
-            <ShinyText
-              text={`正在执行 · ${hubPhase}${liveRun?.promptPreview ? ` · ${liveRun.promptPreview}` : ""}`}
-            />
-          ) : (
-            "全部链路就绪"
-          )}
+          {isBusy
+            ? `正在执行 · ${hubPhase}${liveRun?.promptPreview ? ` · ${liveRun.promptPreview}` : ""}`
+            : "全部链路就绪"}
         </span>
 
         <div className="tabular-nums flex items-center gap-6">

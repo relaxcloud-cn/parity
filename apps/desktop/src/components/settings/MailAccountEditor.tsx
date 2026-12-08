@@ -1,4 +1,5 @@
 import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
+import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import { ChevronDown, ChevronUp, Loader2, RefreshCw } from "lucide-react";
 import { useState } from "react";
 import type { MailAccountUpdate, MailProtocol } from "../../types/settings";
@@ -216,22 +217,15 @@ export function MailAccountEditor({
           </button>
         </div>
 
-        <div className="inline-flex rounded-xl bg-muted p-0.5 text-[11px]">
-          {(["imap", "pop3"] as const).map((proto) => (
-            <button
-              key={proto}
-              type="button"
-              onClick={() => switchProtocol(proto)}
-              className={`transition-colors rounded-[9px] px-2.5 py-1 font-medium uppercase ${
-                draft.protocol === proto
-                  ? "bg-card text-primary shadow-[0_1px_2px_rgba(0,0,0,0.08)]"
-                  : "text-secondary hover:text-primary"
-              }`}
-            >
-              {proto}
-            </button>
-          ))}
-        </div>
+        <SegmentedControl
+          label="邮箱协议"
+          size="sm"
+          value={draft.protocol}
+          onChange={(val) => switchProtocol(val as MailProtocol)}
+        >
+          <SegmentedControlItem value="imap" label="IMAP" />
+          <SegmentedControlItem value="pop3" label="POP3" />
+        </SegmentedControl>
       </div>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

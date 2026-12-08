@@ -1,7 +1,7 @@
+import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import { Check, Layers, Loader2, Paperclip, Send } from "lucide-react";
 import type { ApprovalPreviewAttachment } from "../lib/approvalApi";
 import type { InvoiceRow } from "../types/agui";
-import { Stack } from "./ui/Stack";
 
 type ExpenseSubject = "交通费" | "餐费" | "住宿费" | "其他";
 
@@ -169,85 +169,60 @@ export function ApprovalPacketSidebar({
           待提审批单（{packets.length} 单）
         </span>
         {canSplit && (
-          <div className="inline-flex rounded-full bg-muted p-0.5 text-[10.5px]">
-            <button
-              type="button"
-              disabled={disabled}
-              onClick={() => onToggleMerge(false)}
-              className={`rounded-full px-2 py-0.5 font-medium ${
-                !mergeAll ? "bg-card text-primary shadow-2xs" : "text-secondary"
-              }`}
-            >
-              按类拆单
-            </button>
-            <button
-              type="button"
-              disabled={disabled}
-              onClick={() => onToggleMerge(true)}
-              className={`rounded-full px-2 py-0.5 font-medium ${
-                mergeAll ? "bg-card text-primary shadow-2xs" : "text-secondary"
-              }`}
-            >
-              合并
-            </button>
-          </div>
+          <SegmentedControl
+            label="拆单模式"
+            size="sm"
+            isDisabled={Boolean(disabled)}
+            value={mergeAll ? "merge" : "split"}
+            onChange={(val) => onToggleMerge(val === "merge")}
+          >
+            <SegmentedControlItem value="split" label="按类拆单" />
+            <SegmentedControlItem value="merge" label="合并" />
+          </SegmentedControl>
         )}
       </div>
 
       {packets.length > 0 && (
-        <div className="mt-4">
-          <div className="mx-auto h-[148px] w-full max-w-[252px]">
-            <Stack
-              key={packets.map((p) => p.key).join("|")}
-              layout="fan"
-              spread={0.65}
-              depth={0.35}
-              radius={16}
-              tilt={22}
-              sendToBackOnClick
-              onChange={onPacketChange}
-              cards={packets.map((pkt, idx) => {
-                const accent = SUBJECT_ACCENT[pkt.subject];
-                return (
-                  <div
-                    key={pkt.key}
-                    className={`flex h-full flex-col justify-between rounded-2xl border bg-gradient-to-br p-4 ${accent}`}
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="rounded-full bg-surface px-2.5 py-0.5 text-[11px] font-semibold text-primary shadow-2xs">
-                        {pkt.label}
-                      </span>
-                      <span className="tabular-nums text-[11px] font-medium text-secondary">
-                        第 {idx + 1} / {packets.length} 单
-                      </span>
-                    </div>
-                    <div>
-                      <div className="tabular-nums text-[24px] font-bold tracking-tight text-primary">
-                        ¥{pkt.totalYuan}
-                      </div>
-                      <div className="mt-1 flex items-center justify-between text-[11px] text-secondary">
-                        <span>共 {pkt.invoices.length} 笔票据</span>
-                        <span className="tabular-nums truncate">{pkt.dateRange}</span>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            />
-          </div>
+        <div className="mt-3 space-y-2">
           {packets.length > 1 && (
-            <div className="mt-3 flex items-center justify-center gap-2 text-[10.5px] text-secondary">
-              <div className="flex items-center gap-1">
-                {packets.map((p, idx) => (
-                  <span
-                    key={p.key}
-                    className={`h-1.5 rounded-full transition-all ${
-                      idx === activePacketIdx ? "w-4 bg-accent-bg" : "w-1.5 bg-black/15"
-                    }`}
-                  />
-                ))}
+            <div className="flex flex-wrap gap-1.5">
+              {packets.map((pkt, idx) => (
+                <button
+                  key={pkt.key}
+                  type="button"
+                  onClick={() => onPacketChange(idx)}
+                  className={`rounded-lg border px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                    idx === activePacketIdx
+                      ? "border-accent bg-accent-muted text-accent"
+                      : "border-border bg-card text-secondary hover:text-primary"
+                  }`}
+                >
+                  {pkt.label}
+                </button>
+              ))}
+            </div>
+          )}
+          {activePacket && (
+            <div
+              className={`flex flex-col justify-between gap-3 rounded-2xl border bg-gradient-to-br p-3.5 ${SUBJECT_ACCENT[activePacket.subject]}`}
+            >
+              <div className="flex items-center justify-between">
+                <span className="rounded-full bg-surface px-2.5 py-0.5 text-[11px] font-semibold text-primary shadow-2xs">
+                  {activePacket.label}
+                </span>
+                <span className="tabular-nums text-[11px] font-medium text-secondary">
+                  第 {activePacketIdx + 1} / {packets.length} 单
+                </span>
               </div>
-              <span>拖拽或点击顶部卡片翻到下一单</span>
+              <div>
+                <div className="tabular-nums text-[22px] font-bold tracking-tight text-primary">
+                  ¥{activePacket.totalYuan}
+                </div>
+                <div className="mt-1 flex items-center justify-between text-[11px] text-secondary">
+                  <span>共 {activePacket.invoices.length} 笔票据</span>
+                  <span className="tabular-nums truncate">{activePacket.dateRange}</span>
+                </div>
+              </div>
             </div>
           )}
         </div>

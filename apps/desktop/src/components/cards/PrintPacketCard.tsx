@@ -7,7 +7,6 @@ import { FileArchive, Printer } from "lucide-react";
 import { useState } from "react";
 import { useWorkbenchStore } from "../../lib/useWorkbenchStore";
 import type { AgUiCard, CardAction } from "../../types/agui";
-import { ClickSpark } from "../ui/ClickSpark";
 import { CountUp } from "../ui/CountUp";
 
 interface Props {
@@ -96,20 +95,18 @@ export function PrintPacketCard({ card, onAction }: Props) {
               )
             }
           />
-          <ClickSpark>
-            <Button
-              variant="secondary"
-              size="sm"
-              label="导出明细与归档"
-              icon={<FileArchive className="h-3.5 w-3.5" />}
-              onClick={() =>
-                onAction(
-                  { card_id: card.card_id, action: "export_zip", payload: { layout, interleaved } },
-                  "已导出明细与票据归档",
-                )
-              }
-            />
-          </ClickSpark>
+          <Button
+            variant="secondary"
+            size="sm"
+            label="导出明细与归档"
+            icon={<FileArchive className="h-3.5 w-3.5" />}
+            onClick={() =>
+              onAction(
+                { card_id: card.card_id, action: "export_zip", payload: { layout, interleaved } },
+                "已导出明细与票据归档",
+              )
+            }
+          />
         </HStack>
       </VStack>
     </Card>

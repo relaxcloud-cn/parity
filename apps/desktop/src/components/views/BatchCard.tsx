@@ -9,7 +9,6 @@ import { useState } from "react";
 import type { SessionSummary } from "../../types/agui";
 import { CountUp } from "../ui/CountUp";
 import { FolderIcon } from "../ui/FolderIcon";
-import { SpotlightCard } from "../ui/SpotlightCard";
 
 function formatShortDate(iso: string): string {
   const d = new Date(iso);
@@ -170,7 +169,7 @@ export function BatchCard({
 
   return (
     <div onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}>
-      <SpotlightCard
+      <div
         className={
           isCurrent
             ? "rounded-[14px] ring-1 ring-[var(--color-border-blue)] shadow-xs"
@@ -296,7 +295,7 @@ export function BatchCard({
             )}
           </VStack>
         </Card>
-      </SpotlightCard>
+      </div>
     </div>
   );
 }

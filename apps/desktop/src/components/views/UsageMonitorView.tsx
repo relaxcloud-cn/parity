@@ -1,3 +1,4 @@
+import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import { Activity, Clock, Cpu, Flame } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { fetchUsageOverview } from "../../lib/agentBridge";
@@ -132,22 +133,16 @@ function RecentRunsTable({
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1 rounded-full bg-muted p-0.5">
+        <SegmentedControl
+          label="智能体筛选"
+          size="sm"
+          value={selectedAgentId}
+          onChange={onSelectAgent}
+        >
           {AGENT_FILTERS.map((f) => (
-            <button
-              key={f.id}
-              type="button"
-              onClick={() => onSelectAgent(f.id)}
-              className={`transition-colors rounded-full px-2.5 py-1 text-[11px] font-medium ${
-                selectedAgentId === f.id
-                  ? "bg-card text-primary shadow-xs"
-                  : "text-secondary hover:text-primary"
-              }`}
-            >
-              {f.label}
-            </button>
+            <SegmentedControlItem key={f.id} value={f.id} label={f.label} />
           ))}
-        </div>
+        </SegmentedControl>
       </div>
 
       {visible.length === 0 ? (

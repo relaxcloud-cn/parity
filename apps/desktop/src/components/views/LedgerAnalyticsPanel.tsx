@@ -1,3 +1,4 @@
+import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import { BarChart3, PieChart } from "lucide-react";
 import { useState } from "react";
 import type {
@@ -270,28 +271,16 @@ export function LedgerAnalyticsPanel({ stats, selectedMonth, onSelectMonth }: Pr
             </h3>
           </div>
 
-          <div className="flex rounded-full bg-muted p-0.5 text-[10.5px]">
-            {(
-              [
-                { key: "category", label: "费用类型" },
-                { key: "project", label: "按项目" },
-                { key: "vendor", label: "高频销方" },
-              ] as const
-            ).map((opt) => (
-              <button
-                key={opt.key}
-                type="button"
-                onClick={() => setTab(opt.key)}
-                className={`transition-colors rounded-full px-2.5 py-0.5 font-medium ${
-                  tab === opt.key
-                    ? "bg-card text-primary shadow-[0_1px_2px_rgba(0,0,0,0.08)]"
-                    : "text-secondary"
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
+          <SegmentedControl
+            label="费用结构维度"
+            size="sm"
+            value={tab}
+            onChange={(val) => setTab(val as "category" | "project" | "vendor")}
+          >
+            <SegmentedControlItem value="category" label="费用类型" />
+            <SegmentedControlItem value="project" label="按项目" />
+            <SegmentedControlItem value="vendor" label="高频销方" />
+          </SegmentedControl>
         </div>
 
         <div className="mt-3.5 flex-1">

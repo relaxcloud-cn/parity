@@ -7,7 +7,6 @@ import { ShieldCheck } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { AgUiCard, CardAction } from "../../types/agui";
 import { ApprovalPacketsDeck, parseApprovalPackets } from "../ApprovalPacketsDeck";
-import { ClickSpark } from "../ui/ClickSpark";
 import { CountUp } from "../ui/CountUp";
 
 interface NormalizedApprovalItem {
@@ -140,19 +139,17 @@ export function ApprovalConfirmCard({ card, onAction }: Props) {
               onClick={() => setArmed(true)}
             />
           ) : (
-            <ClickSpark>
-              <Button
-                variant="destructive"
-                size="sm"
-                label="再次点击确认提交（提交后不可撤销）"
-                onClick={() =>
-                  onAction(
-                    { card_id: card.card_id, action: "approve_submit", payload: { selectedIds } },
-                    `已确认提交 ${selectedIds.length} 笔审批`,
-                  )
-                }
-              />
-            </ClickSpark>
+            <Button
+              variant="destructive"
+              size="sm"
+              label="再次点击确认提交（提交后不可撤销）"
+              onClick={() =>
+                onAction(
+                  { card_id: card.card_id, action: "approve_submit", payload: { selectedIds } },
+                  `已确认提交 ${selectedIds.length} 笔审批`,
+                )
+              }
+            />
           )}
         </HStack>
       </VStack>

@@ -176,6 +176,21 @@ export function markHabitSurveySkipped(): void {
   }
 }
 
+export function buildHabitPlaceholder(
+  hasLlm: boolean,
+  focusedHabit?: FocusHabitContext | null,
+): string {
+  if (!hasLlm) return "请先前往「偏好设置」完成智能引擎配置…";
+  if (focusedHabit) return `直接说想怎么改「${focusedHabit.label}」，或粘贴/拖入截图…`;
+  return "输入报销记忆指令，粘贴截图，或拖入制度文档 / 票据…";
+}
+
+export function getHabitQuickPrompts(memoriesCount: number): string[] {
+  return memoriesCount === 0
+    ? ["引导我逐项配置报销记忆", "基于历史票据自动提炼记忆"]
+    : ["梳理并规范现有报销记忆", "调整加班打车时间段口径"];
+}
+
 export function buildHabitPayloadMessages(
   timeline: TimelineItem[],
 ): Array<{ role: "user" | "assistant"; content: string }> {

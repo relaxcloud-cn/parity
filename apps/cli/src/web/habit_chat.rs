@@ -1,15 +1,12 @@
 use std::collections::HashSet;
-use std::convert::Infallible;
 use std::sync::Arc;
 
 use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
-use axum::response::sse::{Event, KeepAlive, Sse};
 use axum::response::{IntoResponse, Response};
 use chrono::Utc;
-use invoice_agent::agui::{AgUiEvent, EventSink};
-use invoice_agent::llm::Message;
+use invoice_agent::agui::AgUiEvent;
 use invoice_agent::runtime::{AgentRuntime, AgentSession};
 use invoice_agent::tool::ToolRegistry;
 use invoice_agent::tools::file_tools::InspectFileTool;
@@ -19,18 +16,13 @@ use invoice_core::model::MemoryEntry;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio::sync::mpsc;
-use tokio_stream::StreamExt;
-use tokio_stream::wrappers::UnboundedReceiverStream;
 
 use crate::web::server::ServerState;
 use crate::web::session::snapshot_memories;
+use crate::web::sse_helper::{
+    ChannelSseSink, ChatHistoryMessage, agui_sse_response, emit_no_llm_notice, push_recent_history,
+};
 use crate::web::stream::{UploadedAttachment, build_prompt_with_attachments};
-
-#[derive(Debug, Deserialize)]
-pub struct HabitChatMessage {
-    pub role: String,
-    pub content: String,
-}
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -43,7 +35,7 @@ pub struct FocusHabitContext {
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct HabitChatRequest {
-    pub messages: Vec<HabitChatMessage>,
+    pub messages: Vec<ChatHistoryMessage>,
     #[serde(default)]
     pub focus_habit: Option<FocusHabitContext>,
     #[serde(default)]
@@ -64,27 +56,9 @@ pub struct ApplyHabitChangesRequest {
     pub changes: Vec<HabitChangeItem>,
 }
 
-struct HabitSseSink {
-    tx: mpsc::UnboundedSender<AgUiEvent>,
-    state: ServerState,
-}
-
-impl HabitSseSink {
-    fn emit_snapshot(&self) {
-        let (memories, suggestions) = snapshot_memories_and_suggestions(&self.state);
-        let _ = self.tx.send(AgUiEvent::StateSnapshot {
-            snapshot: json!({
-                "memories": memories,
-                "suggestions": suggestions,
-            }),
-        });
-    }
-}
-
-impl EventSink for HabitSseSink {
-    fn emit(&self, event: AgUiEvent) {
-        let _ = self.tx.send(event);
-    }
+fn habit_snapshot(state: &ServerState) -> Value {
+    let (memories, suggestions) = snapshot_memories_and_suggestions(state);
+    json!({ "memories": memories, "suggestions": suggestions })
 }
 
 fn snapshot_memories_and_suggestions(state: &ServerState) -> (Vec<MemoryEntry>, Vec<Value>) {
@@ -166,43 +140,26 @@ fn build_habit_coach_prompt(
     )
 }
 
-fn emit_no_llm_notice(tx: &mpsc::UnboundedSender<AgUiEvent>, sink: &HabitSseSink) {
-    let msg_id = "habit_no_llm".to_string();
-    let _ = tx.send(AgUiEvent::TextMessageStart {
-        message_id: msg_id.clone(),
-        role: "assistant".to_string(),
-    });
-    let _ = tx.send(AgUiEvent::TextMessageContent {
-        message_id: msg_id.clone(),
-        delta: "当前还没有接好大模型引擎。你可以先去左侧「系统设置」一键接入模型，我就能在这里陪你一起梳理报销习惯。".to_string(),
-    });
-    let _ = tx.send(AgUiEvent::TextMessageEnd { message_id: msg_id });
-    sink.emit_snapshot();
-    let _ = tx.send(AgUiEvent::RunFinished {
-        run_id: "habit_no_llm".to_string(),
-    });
-}
-
 async fn run_habit_chat_turn(
     state: ServerState,
     tx: mpsc::UnboundedSender<AgUiEvent>,
-    prior_messages: Vec<HabitChatMessage>,
+    prior_messages: Vec<ChatHistoryMessage>,
     focus_habit: Option<FocusHabitContext>,
     attachments: Vec<UploadedAttachment>,
     last_user: String,
 ) {
-    let sink = HabitSseSink {
-        tx: tx.clone(),
-        state: state.clone(),
-    };
-
     let Some(llm) = state
         .runtime
         .read()
         .ok()
         .and_then(|g| g.as_ref().map(|rt| rt.llm_client()))
     else {
-        emit_no_llm_notice(&tx, &sink);
+        emit_no_llm_notice(
+            &tx,
+            "habit_no_llm",
+            "当前还没有接好大模型引擎。你可以先去左侧「系统设置」一键接入模型，我就能在这里陪你一起梳理报销习惯。",
+            habit_snapshot(&state),
+        );
         return;
     };
 
@@ -213,20 +170,7 @@ async fn run_habit_chat_turn(
 
     let coach_runtime = AgentRuntime::new(llm, registry);
     let mut session = AgentSession::new(build_habit_coach_prompt(&state, focus_habit.as_ref()), 6);
-
-    let prior_len = prior_messages.len().saturating_sub(1);
-    let skip = prior_len.saturating_sub(12);
-    for msg in &prior_messages[skip..prior_len] {
-        let text = msg.content.trim();
-        if text.is_empty() {
-            continue;
-        }
-        if msg.role == "assistant" {
-            session.messages.push(Message::assistant(text, Vec::new()));
-        } else if msg.role == "user" {
-            session.messages.push(Message::user(text));
-        }
-    }
+    push_recent_history(&mut session, &prior_messages, 12);
 
     let vision_unsupported = state.current_status().vision_support == "unsupported";
     let (prompt, image_paths) = build_prompt_with_attachments(
@@ -238,6 +182,7 @@ async fn run_habit_chat_turn(
     .await;
 
     let started_at = Utc::now();
+    let sink = ChannelSseSink(tx.clone());
     let res = coach_runtime
         .start_turn_with_images(&mut session, prompt, image_paths, &sink)
         .await;
@@ -254,7 +199,9 @@ async fn run_habit_chat_turn(
             message: err.to_string(),
         });
     }
-    sink.emit_snapshot();
+    let _ = tx.send(AgUiEvent::StateSnapshot {
+        snapshot: habit_snapshot(&state),
+    });
 }
 
 /// `POST /api/memories/chat`：报销习惯页专属独立 Agent 流式 SSE 对话（不污染工作台主上下文）
@@ -286,14 +233,7 @@ pub async fn post_habit_chat(
         req.attachments,
         last_user,
     ));
-
-    let stream = UnboundedReceiverStream::new(rx).map(|ev| {
-        let data = serde_json::to_string(&ev).unwrap_or_else(|_| "{}".to_string());
-        Ok::<Event, Infallible>(Event::default().data(data))
-    });
-    Sse::new(stream)
-        .keep_alive(KeepAlive::default())
-        .into_response()
+    agui_sse_response(rx)
 }
 
 /// `POST /api/memories/apply-changes`：仅在用户点击确认卡片后批量应用勾选的报销习惯变更

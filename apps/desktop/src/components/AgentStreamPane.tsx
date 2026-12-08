@@ -5,7 +5,7 @@ import { Selector } from "@astryxdesign/core/Selector";
 import { HStack, VStack } from "@astryxdesign/core/Stack";
 import { StatusDot } from "@astryxdesign/core/StatusDot";
 import { Text } from "@astryxdesign/core/Text";
-import { Plus, Sparkles, Upload } from "lucide-react";
+import { Plus, Sparkles } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import {
@@ -22,6 +22,7 @@ import { CardRenderer } from "./CardRenderer";
 import { ChatComposer } from "./ChatComposer";
 import { NextStepBar } from "./NextStepBar";
 import { TurnActivityBlock } from "./TurnActivityBlock";
+import { DragUploadOverlay } from "./UnifiedComposer";
 import { UserMessageBubble } from "./UserMessageBubble";
 
 const QUICK_PROMPTS = [
@@ -179,17 +180,7 @@ export function AgentStreamPane() {
         onDrop={handleDrop}
         className="no-print relative flex h-full flex-col overflow-hidden"
       >
-        {dragOver && (
-          <div className="pointer-events-none absolute inset-2 z-20 flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-accent bg-surface/95">
-            <Upload className="h-7 w-7 text-accent" />
-            <Text size="sm" weight="semibold">
-              松开即可上传发票 PDF / OFD 或图片收据
-            </Text>
-            <Text size="xsm" color="secondary">
-              支持多文件上传，图片将自动发送给模型识别
-            </Text>
-          </div>
-        )}
+        {dragOver && <DragUploadOverlay title="松开即可上传发票 PDF / OFD 或图片收据" />}
 
         <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
           <HStack align="center" gap={2}>

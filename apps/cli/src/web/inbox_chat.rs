@@ -1,13 +1,11 @@
-use std::convert::Infallible;
 use std::path::PathBuf;
 use std::sync::Arc;
 
 use axum::Json;
 use axum::extract::State;
-use axum::response::sse::{Event, KeepAlive, Sse};
+use axum::response::Response;
 use chrono::Utc;
-use invoice_agent::agui::{AgUiEvent, EventSink};
-use invoice_agent::llm::Message;
+use invoice_agent::agui::AgUiEvent;
 use invoice_agent::runtime::{AgentRuntime, AgentSession};
 use invoice_agent::tool::ToolRegistry;
 use invoice_agent::tools::approval_history_tools::ApprovalHistoryQueryTool;
@@ -19,49 +17,29 @@ use invoice_agent::tools::search_tools::WebSearchTool;
 use invoice_agent::tools::{register_mail_sources, register_ocr_fallback_tools};
 use invoice_core::db::INBOX_BATCH_ID;
 use serde::Deserialize;
-use serde_json::json;
+use serde_json::{Value, json};
 use tokio::sync::mpsc;
-use tokio_stream::StreamExt;
-use tokio_stream::wrappers::UnboundedReceiverStream;
 
 use crate::feishu_cli::build_feishu_connectors;
 use crate::mail_accounts_store::{build_generic_mail_sources, mail_accounts_path_from};
 use crate::web::batch::snapshot_batch_invoices;
 use crate::web::server::ServerState;
+use crate::web::sse_helper::{
+    ChannelSseSink, ChatHistoryMessage, agui_sse_response, emit_no_llm_notice, push_recent_history,
+};
 use crate::web::stream::{UploadedAttachment, build_prompt_with_attachments};
-
-#[derive(Debug, Deserialize)]
-pub struct InboxChatMessage {
-    pub role: String,
-    pub content: String,
-}
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct InboxChatRequest {
-    pub messages: Vec<InboxChatMessage>,
+    pub messages: Vec<ChatHistoryMessage>,
     #[serde(default)]
     pub attachments: Vec<UploadedAttachment>,
 }
 
-struct InboxSseSink {
-    tx: mpsc::UnboundedSender<AgUiEvent>,
-    state: ServerState,
-}
-
-impl InboxSseSink {
-    fn emit_snapshot(&self) {
-        let invoices = snapshot_batch_invoices(&self.state.ledger, INBOX_BATCH_ID);
-        let _ = self.tx.send(AgUiEvent::StateSnapshot {
-            snapshot: json!({ "inboxInvoices": invoices }),
-        });
-    }
-}
-
-impl EventSink for InboxSseSink {
-    fn emit(&self, event: AgUiEvent) {
-        let _ = self.tx.send(event);
-    }
+fn inbox_snapshot(state: &ServerState) -> Value {
+    let invoices = snapshot_batch_invoices(&state.ledger, INBOX_BATCH_ID);
+    json!({ "inboxInvoices": invoices })
 }
 
 fn build_inbox_agent_prompt(state: &ServerState) -> String {
@@ -131,62 +109,32 @@ fn build_inbox_tools(state: &ServerState) -> ToolRegistry {
     registry
 }
 
-fn emit_no_llm_notice(tx: &mpsc::UnboundedSender<AgUiEvent>, sink: &InboxSseSink) {
-    let msg_id = "inbox_no_llm".to_string();
-    let _ = tx.send(AgUiEvent::TextMessageStart {
-        message_id: msg_id.clone(),
-        role: "assistant".to_string(),
-    });
-    let _ = tx.send(AgUiEvent::TextMessageContent {
-        message_id: msg_id.clone(),
-        delta: "当前尚未配置大模型引擎，请先前往左侧「偏好设置」接入模型，即可自动解析和整理票夹。"
-            .to_string(),
-    });
-    let _ = tx.send(AgUiEvent::TextMessageEnd { message_id: msg_id });
-    sink.emit_snapshot();
-    let _ = tx.send(AgUiEvent::RunFinished {
-        run_id: "inbox_no_llm".to_string(),
-    });
-}
-
 async fn run_inbox_chat_turn(
     state: ServerState,
     tx: mpsc::UnboundedSender<AgUiEvent>,
-    prior_messages: Vec<InboxChatMessage>,
+    prior_messages: Vec<ChatHistoryMessage>,
     attachments: Vec<UploadedAttachment>,
     last_user: String,
 ) {
-    let sink = InboxSseSink {
-        tx: tx.clone(),
-        state: state.clone(),
-    };
     let Some(llm) = state
         .runtime
         .read()
         .ok()
         .and_then(|g| g.as_ref().map(|rt| rt.llm_client()))
     else {
-        emit_no_llm_notice(&tx, &sink);
+        emit_no_llm_notice(
+            &tx,
+            "inbox_no_llm",
+            "当前尚未配置大模型引擎，请先前往左侧「偏好设置」接入模型，即可自动解析和整理票夹。",
+            inbox_snapshot(&state),
+        );
         return;
     };
 
     let runtime = AgentRuntime::new(llm, build_inbox_tools(&state));
     let mut session = AgentSession::new(build_inbox_agent_prompt(&state), 12);
     session.thread_id = INBOX_BATCH_ID.to_string();
-
-    let prior_len = prior_messages.len().saturating_sub(1);
-    let skip = prior_len.saturating_sub(12);
-    for msg in &prior_messages[skip..prior_len] {
-        let text = msg.content.trim();
-        if text.is_empty() {
-            continue;
-        }
-        if msg.role == "assistant" {
-            session.messages.push(Message::assistant(text, Vec::new()));
-        } else if msg.role == "user" {
-            session.messages.push(Message::user(text));
-        }
-    }
+    push_recent_history(&mut session, &prior_messages, 12);
 
     let vision_unsupported = state.current_status().vision_support == "unsupported";
     let (prompt, image_paths) = build_prompt_with_attachments(
@@ -198,10 +146,13 @@ async fn run_inbox_chat_turn(
     .await;
 
     let started_at = Utc::now();
+    let sink = ChannelSseSink(tx.clone());
     let res = runtime
         .start_turn_with_images(&mut session, prompt, image_paths, &sink)
         .await;
-    sink.emit_snapshot();
+    let _ = tx.send(AgUiEvent::StateSnapshot {
+        snapshot: inbox_snapshot(&state),
+    });
 
     if let Err(err) = res {
         let _ = tx.send(AgUiEvent::RunError {
@@ -214,7 +165,7 @@ async fn run_inbox_chat_turn(
 pub async fn post_inbox_chat(
     State(state): State<ServerState>,
     Json(req): Json<InboxChatRequest>,
-) -> Sse<impl tokio_stream::Stream<Item = Result<Event, Infallible>>> {
+) -> Response {
     let (tx, rx) = mpsc::unbounded_channel::<AgUiEvent>();
     let last_user = req
         .messages
@@ -230,10 +181,5 @@ pub async fn post_inbox_chat(
         req.attachments,
         last_user,
     ));
-
-    let stream = UnboundedReceiverStream::new(rx).map(|ev| {
-        let data = serde_json::to_string(&ev).unwrap_or_else(|_| "{}".to_string());
-        Ok::<_, Infallible>(Event::default().data(data))
-    });
-    Sse::new(stream).keep_alive(KeepAlive::default())
+    agui_sse_response(rx)
 }

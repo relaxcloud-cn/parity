@@ -39,22 +39,17 @@ export function ThemeSettingsCard({ onChanged }: ThemeSettingsCardProps) {
           </Text>
         </HStack>
 
-        <VStack gap={1.5}>
-          <Text size="xsm" weight="medium" color="secondary">
-            明暗外观
-          </Text>
-          <SegmentedControl
-            label="明暗外观"
-            value={colorMode}
-            onChange={(val) => handleSelectMode(val as ColorMode)}
-            size="sm"
-            layout="fill"
-          >
-            <SegmentedControlItem value="light" label="浅色" />
-            <SegmentedControlItem value="dark" label="深色" />
-            <SegmentedControlItem value="system" label="跟随系统" />
-          </SegmentedControl>
-        </VStack>
+        <SegmentedControl
+          label="明暗外观"
+          value={colorMode}
+          onChange={(val) => handleSelectMode(val as ColorMode)}
+          size="sm"
+          layout="fill"
+        >
+          <SegmentedControlItem value="light" label="浅色" />
+          <SegmentedControlItem value="dark" label="深色" />
+          <SegmentedControlItem value="system" label="跟随系统" />
+        </SegmentedControl>
 
         <VStack gap={1.5}>
           <Text size="xsm" weight="medium" color="secondary">
