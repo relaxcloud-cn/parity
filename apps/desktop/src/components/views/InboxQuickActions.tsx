@@ -54,12 +54,12 @@ export function buildInboxQuickActions(
   const actions: InboxQuickAction[] = [
     {
       id: "audit",
-      label: "体检缺件与重复",
+      label: "核查缺件与重复",
       desc: "排查缺行程单、缺付款截图及历史重复",
       icon: ShieldAlert,
       ...(pending + dup > 0 ? { badge: `${pending + dup}` } : {}),
       kind: "prompt",
-      prompt: "帮我全面体检待报销票夹：列出缺少行程单、缺少付款截图、信息不全或疑似重复的票据",
+      prompt: "帮我全面核查待报销票夹：列出缺少行程单、缺少付款截图、信息不全或疑似重复的票据",
     },
     {
       id: "proof",

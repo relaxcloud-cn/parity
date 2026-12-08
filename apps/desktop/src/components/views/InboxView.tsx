@@ -9,6 +9,7 @@ import { Text } from "@astryxdesign/core/Text";
 import { ArrowRightCircle, FolderInput, Inbox, PlusCircle, UploadCloud } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
+import { subscribeCloudInvoiceDownloaded } from "../../lib/cloudDownload";
 import { deleteInboxInvoices, fetchInbox, promoteInboxInvoices } from "../../lib/inboxApi";
 import { UPLOAD_ACCEPT, uploadLocalFiles } from "../../lib/uploadApi";
 import { useWorkbenchStore } from "../../lib/useWorkbenchStore";
@@ -72,6 +73,20 @@ export function InboxView() {
     if (uploaded.length > 0) {
       setIncomingUploads((prev) => [...prev, ...uploaded]);
     }
+  }, []);
+
+  useEffect(() => {
+    return subscribeCloudInvoiceDownloaded(({ savedPath, fileName }) => {
+      setIncomingUploads((prev) => [
+        ...prev,
+        {
+          path: savedPath,
+          filename: fileName,
+          isImage: false,
+          url: `/api/artifacts/${savedPath}`,
+        },
+      ]);
+    });
   }, []);
 
   useEffect(() => {

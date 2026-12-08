@@ -1,6 +1,7 @@
 import { AnimatePresence } from "motion/react";
 import { useEffect } from "react";
 import { useShallow } from "zustand/react/shallow";
+import { CloudDownloadAssistBar } from "./components/CloudDownloadAssistBar";
 import { NavRail } from "./components/NavRail";
 import { TopBar } from "./components/TopBar";
 import { UpdateBanner } from "./components/UpdateBanner";
@@ -46,6 +47,7 @@ export function App() {
 
   useEffect(() => {
     return subscribeCloudInvoiceDownloaded(({ invoiceId, savedPath, fileName }) => {
+      if (useWorkbenchStore.getState().activeNav === "inbox") return;
       void startPrompt(
         `已在内置窗口完成云端发票下载（文件：${fileName}，本地路径：${savedPath}），请解析该原件并将完整金额、日期、税额和文件路径更新合并到原记录（ID: ${invoiceId}），完成后执行防重核验。`,
       );
@@ -92,6 +94,7 @@ export function App() {
           </main>
         </div>
       </div>
+      <CloudDownloadAssistBar />
       <OriginalFilePreviewModal />
       <UpdateBanner />
     </div>

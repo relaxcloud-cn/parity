@@ -75,7 +75,7 @@ const WELCOME_MSG: ChatMsg = {
   id: "welcome",
   role: "assistant",
   content:
-    "把发票 PDF/OFD、付款截图、开票二维码或发票链接直接拖进页面或 `Ctrl+V` 粘贴即可。也可以直接点下方快捷操作让我帮你收票、配对和体检：",
+    "把发票 PDF/OFD、付款截图、开票二维码或发票链接直接拖进页面或 `Ctrl+V` 粘贴即可。也可以直接点下方快捷操作让我帮你收票、配对和核查：",
 };
 
 export function InboxAgentChat({

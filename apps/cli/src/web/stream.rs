@@ -241,7 +241,9 @@ pub(crate) async fn build_prompt_with_attachments(
     let mut lines = Vec::new();
     let mut image_paths = Vec::new();
     for att in attachments {
-        let safe = att.path.starts_with("data/uploads/") && !att.path.contains("..");
+        let safe = (att.path.starts_with("data/uploads/")
+            || att.path.starts_with("data/attachments/"))
+            && !att.path.contains("..");
         if !safe {
             continue;
         }

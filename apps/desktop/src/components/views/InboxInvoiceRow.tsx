@@ -1,6 +1,8 @@
 import { Badge } from "@astryxdesign/core/Badge";
+import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
 import { ContextMenu, type ContextMenuOption } from "@astryxdesign/core/ContextMenu";
-import { ArrowRightCircle, Check, Eye, Trash2 } from "lucide-react";
+import { ArrowRightCircle, Check, ExternalLink, Eye, Trash2 } from "lucide-react";
+import { openCloudInvoiceDownload } from "../../lib/cloudDownload";
 import type { InvoiceCategory, InvoiceRow } from "../../types/agui";
 
 const CATEGORY_LABEL: Record<InvoiceCategory, string> = {
@@ -39,6 +41,14 @@ export function InboxInvoiceRow({
       onClick: () => onPreview(row.id),
     },
   ];
+  if (row.sourceUrl) {
+    menuItems.push({
+      id: "open-download",
+      label: "打开开票 / 下载窗口",
+      icon: <ExternalLink size={14} />,
+      onClick: () => void openCloudInvoiceDownload(row.sourceUrl ?? "", row.id, row.vendor),
+    });
+  }
   if (canImportCurrent) {
     menuItems.push({
       id: "import-current",
@@ -71,12 +81,15 @@ export function InboxInvoiceRow({
           checked ? "border-accent bg-accent-muted/40" : "border-border bg-card hover:bg-muted/50"
         }`}
       >
-        <input
-          type="checkbox"
-          checked={checked}
-          onChange={() => onToggleSelect(row.id)}
-          className="mt-1 h-4 w-4 cursor-pointer accent-[var(--color-accent)]"
-        />
+        <div className="pt-0.5">
+          <CheckboxInput
+            label={`选择 ${row.vendor}`}
+            isLabelHidden
+            size="sm"
+            value={checked}
+            onChange={() => onToggleSelect(row.id)}
+          />
+        </div>
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-2">
             <span className="truncate text-[13px] font-semibold text-primary">{row.vendor}</span>
@@ -96,14 +109,26 @@ export function InboxInvoiceRow({
             {row.status === "duplicate_suspected" && <Badge variant="warning" label="疑似重复" />}
           </div>
         </div>
-        <button
-          type="button"
-          title="预览原件与附件"
-          onClick={() => onPreview(row.id)}
-          className="shrink-0 cursor-pointer rounded-md p-1.5 text-secondary transition-colors hover:bg-muted hover:text-primary"
-        >
-          <Eye className="h-4 w-4" />
-        </button>
+        <div className="flex shrink-0 items-center gap-0.5">
+          {row.sourceUrl && (
+            <button
+              type="button"
+              title="打开开票 / 下载窗口（桌面端自动接管下载）"
+              onClick={() => void openCloudInvoiceDownload(row.sourceUrl ?? "", row.id, row.vendor)}
+              className="cursor-pointer rounded-md p-1.5 text-accent transition-colors hover:bg-accent-muted"
+            >
+              <ExternalLink className="h-4 w-4" />
+            </button>
+          )}
+          <button
+            type="button"
+            title="预览原件与附件"
+            onClick={() => onPreview(row.id)}
+            className="cursor-pointer rounded-md p-1.5 text-secondary transition-colors hover:bg-muted hover:text-primary"
+          >
+            <Eye className="h-4 w-4" />
+          </button>
+        </div>
       </div>
     </ContextMenu>
   );

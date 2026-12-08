@@ -1,9 +1,8 @@
+use std::net::IpAddr;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use invoice_core::model::default_allowed_download_domains;
-use invoice_ingest::url_guard::validate_download_url;
 use serde::Serialize;
 use tauri::webview::DownloadEvent;
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
@@ -50,16 +49,44 @@ fn build_download_target(download_dir: &PathBuf, url: &tauri::Url) -> (PathBuf, 
     (target, file_name)
 }
 
-/// 打开受白名单约束的内置可见下载窗口，用户完成页面校验并点击下载后自动接管 PDF/OFD 落盘
+fn validate_public_https_url(raw_url: &str) -> Result<tauri::Url, String> {
+    let url = tauri::Url::parse(raw_url.trim()).map_err(|e| format!("无效链接：{e}"))?;
+    if url.scheme() != "https" {
+        return Err("仅允许打开 HTTPS 协议的开票或下载页面".to_string());
+    }
+    let Some(host) = url.host_str() else {
+        return Err("链接缺少有效域名".to_string());
+    };
+    let lower = host.to_ascii_lowercase();
+    if lower == "localhost" || lower.ends_with(".local") || lower.ends_with(".internal") {
+        return Err("禁止访问本机或内网地址".to_string());
+    }
+    if let Ok(ip) = lower.parse::<IpAddr>() {
+        let forbidden = match ip {
+            IpAddr::V4(v4) => {
+                v4.is_private()
+                    || v4.is_loopback()
+                    || v4.is_link_local()
+                    || v4.is_unspecified()
+                    || v4.is_broadcast()
+            }
+            IpAddr::V6(v6) => v6.is_loopback() || v6.is_unspecified() || v6.is_unique_local(),
+        };
+        if forbidden {
+            return Err("禁止访问内网或回环 IP 地址".to_string());
+        }
+    }
+    Ok(url)
+}
+
+/// 打开内置可见浏览器下载窗口，用户完成页面输入/校验并点击下载后自动接管 PDF/OFD 落盘
 pub fn open_whitelisted_download_window(
     app: &AppHandle,
     raw_url: &str,
     invoice_id: String,
     download_dir: PathBuf,
 ) -> Result<(), String> {
-    let allowed = default_allowed_download_domains();
-    let validated = validate_download_url(raw_url, &allowed).map_err(|e| e.to_string())?;
-    let tauri_url = tauri::Url::parse(validated.as_str()).map_err(|e| e.to_string())?;
+    let tauri_url = validate_public_https_url(raw_url)?;
 
     if let Some(existing) = app.get_webview_window(DOWNLOAD_WINDOW_LABEL) {
         let _ = existing.close();
