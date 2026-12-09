@@ -235,14 +235,17 @@ jobs:
             echo "::error::Built Parity.app not found."
             exit 1
           fi
-          codesign --verify --deep --strict --verbose=2 "$APP"
-          codesign -dvv --entitlements - "$APP" 2>&1 | grep -E "flags|Authority|allow-" || true
           if [ -n "${APPLE_SIGNING_IDENTITY:-}" ]; then
+            # Only enforce the checks when we actually intended to sign: a fork
+            # without Apple secrets produces an unsigned app and must not fail.
+            codesign --verify --deep --strict --verbose=2 "$APP"
+            codesign -dvv --entitlements - "$APP" 2>&1 | grep -E "flags|Authority|allow-" || true
             xcrun stapler validate "$APP"
             echo "Notarization ticket validated."
             STATE="signed + notarized"
           else
-            echo "::warning::No signing identity configured - skipped the notarization ticket check."
+            echo "::warning::No signing identity configured - skipped the signature and ticket checks."
+            codesign -dvv "$APP" 2>&1 | grep -E "flags|Authority" | head -3 || true
             STATE="unsigned (ad-hoc)"
           fi
           {
