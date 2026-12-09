@@ -13,7 +13,7 @@
   </p>
 
   <p>
-    <a href="https://github.com/relaxcloud-cn/parity/releases/latest"><img src="https://img.shields.io/badge/%E2%9A%93%20%E4%B8%8B%E8%BD%BD%E6%9C%80%E6%96%B0%E7%89%88-v0.2.1-10B981?style=for-the-badge" alt="Download" /></a>
+    <a href="https://github.com/relaxcloud-cn/parity/releases/latest"><img src="https://img.shields.io/badge/%E2%9A%93%20%E4%B8%8B%E8%BD%BD%E6%9C%80%E6%96%B0%E7%89%88-v0.2.2-10B981?style=for-the-badge" alt="Download" /></a>
     <a href="#quick-start"><img src="https://img.shields.io/badge/%E2%9A%80%2030%20%E7%A7%92%E4%B8%8A%E6%89%8B-0EA5E9?style=for-the-badge" alt="Quick Start" /></a>
     <a href="#features"><img src="https://img.shields.io/badge/%E2%9C%A8%20%E6%8A%80%E8%83%BD%E5%85%A8%E8%A7%A3-7C3AED?style=for-the-badge" alt="Features" /></a>
     <a href="README_EN.md"><img src="https://img.shields.io/badge/%F0%9F%8C%8D%20English-F59E0B?style=for-the-badge" alt="English" /></a>

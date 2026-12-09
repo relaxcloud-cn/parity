@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-10
+
 ### Added
 - Product-grade README suite: value-first hero with logo, live Release / CI / License / Stars / Downloads badges and download CTAs, a screenshot gallery (Inbox, habit memory, MCP marketplace, theme matrix), a "how it compares" table, and an FAQ that answers the privacy, non-Feishu and foreign-currency questions directly.
 - `README_EN.md` rewritten as a global-facing narrative (local-first deterministic expense & invoice agent workbench), with China e-invoice support repositioned as an optional ready-to-use connector and skill pack.
