@@ -12,6 +12,7 @@ import {
   type AppUpdateInfo,
   type UpdateProgress,
   checkForAppUpdate,
+  formatUpdateSummary,
   getAutoCheckUpdateEnabled,
   installAppUpdate,
   setAutoCheckUpdateEnabled,
@@ -129,9 +130,9 @@ export function AppUpdateSettingsCard({ onNotice }: Props) {
                     发现新版本
                   </Text>
                 </HStack>
-                <Text type="supporting" color="secondary" maxLines={2}>
-                  {formatUpdateMessage(installing, progress, result.notes)}
-                </Text>
+                <p className="line-clamp-2 text-[12px] leading-relaxed text-secondary">
+                  {formatUpdateMessage(installing, progress, formatUpdateSummary(result.notes))}
+                </p>
               </VStack>
               <Button
                 size="sm"

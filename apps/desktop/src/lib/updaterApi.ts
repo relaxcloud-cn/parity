@@ -1,10 +1,25 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
+import pkg from "../../package.json";
 import { isTauriRuntime } from "./agentBridge";
 
 const GITHUB_RELEASES_API = "https://api.github.com/repos/relaxcloud-cn/parity/releases/latest";
 const GITHUB_RELEASES_URL = "https://github.com/relaxcloud-cn/parity/releases/latest";
-export const APP_VERSION = "0.1.0";
+export const APP_VERSION: string = pkg.version;
 const AUTO_UPDATE_STORAGE_KEY = "parity_auto_check_update";
+
+/** 将 GitHub Release 原始 Markdown 清洗为面向已安装用户的简洁更新摘要 */
+export function formatUpdateSummary(raw?: string): string {
+  if (!raw?.trim()) return "";
+  const beforeInstallGuide = raw.split(/\n###?\s*macOS\s*首次安装说明/i)[0] ?? raw;
+  const cleaned = beforeInstallGuide
+    .replace(/```[\s\S]*?```/g, " ")
+    .replace(/^#{1,6}\s*/gm, "")
+    .replace(/[*_`~]/g, "")
+    .replace(/^\s*[-+]\s+/gm, "· ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return cleaned;
+}
 
 export function getAutoCheckUpdateEnabled(): boolean {
   try {

@@ -6,10 +6,12 @@ import { HStack, VStack } from "@astryxdesign/core/Stack";
 import { Text } from "@astryxdesign/core/Text";
 import { Download, ExternalLink, RefreshCw, X } from "lucide-react";
 import { useEffect, useState } from "react";
+import { isTauriRuntime } from "../lib/agentBridge";
 import {
   type AppUpdateInfo,
   type UpdateProgress,
   checkForAppUpdate,
+  formatUpdateSummary,
   getAutoCheckUpdateEnabled,
   installAppUpdate,
 } from "../lib/updaterApi";
@@ -46,7 +48,7 @@ export function UpdateBanner() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!getAutoCheckUpdateEnabled()) return;
+    if (!isTauriRuntime() || !getAutoCheckUpdateEnabled()) return;
     let cancelled = false;
     const timer = window.setTimeout(() => {
       void checkForAppUpdate()
@@ -109,13 +111,14 @@ export function UpdateBanner() {
             )}
           </HStack>
 
-          <Text type="supporting" color="secondary" maxLines={2}>
+          <p className="line-clamp-2 text-[12px] leading-relaxed text-secondary">
             {formatProgressText(
               installing,
               progress,
-              update.notes?.trim() || `当前版本 v${update.currentVersion}，点击即可升级。`,
+              formatUpdateSummary(update.notes) ||
+                `当前版本 v${update.currentVersion}，点击即可自动更新并重启。`,
             )}
-          </Text>
+          </p>
 
           {error && (
             <Text type="supporting" color="secondary">

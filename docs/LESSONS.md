@@ -90,3 +90,12 @@
 - **根因**: 一方面 `FeishuMailSource::search_messages` 在未传 `folder` 时未传 `folder_id`（飞书 Mail v1 强制要求 `folder_id` 或 `label_id`，否则报 `code 4039`）；另一方面 `is_feishu_auth_error` 对 `"403"` 做了裸 `.contains()` 匹配，导致 `4039` 被误判为 HTTP 403 授权失效。
 - **正确做法**: 数值错误码一律按数字边界精确匹配（前后不可紧跟 ASCII 数字）；飞书 Mail v1 未指定目录时默认传 `folder_id=INBOX`。
 - **自动化防线**: [L3] `crates/agent/src/tools/feishu_auth.rs::tests::numeric_error_codes_require_digit_boundaries` + `crates/connector-feishu/tests/feishu_connector_tests.rs`（mock 服务端对缺失 `folder_id`/`label_id` 返回 `code 4039`）。
+
+### L-006: 前端版本号禁止硬编码，且禁止将原始 Release Markdown 塞入 `maxLines` 悬浮截断框
+
+- **日期 / 领域**: 2026-12-09 | desktop / updater
+- **关联 Commit**: `fix(updater)`（本提交）
+- **症状**: 发版 `v0.2.0` 后，Web 开发模式启动仍反复弹出 `v0.2.0`「前往 Release 下载」提示；且悬停更新说明时弹出大块白底纯文本 Tooltip，将原始 Markdown 符号与面向首次装机的 macOS `xattr` 终端命令全部暴露给已安装用户。
+- **根因**: 一是 `apps/desktop/src/lib/updaterApi.ts` 硬编码了 `APP_VERSION = "0.1.0"`，发版同步 `package.json` / `tauri.conf.json` / `Cargo.toml` 时漏改；二是 Astryx `<Text maxLines={2}>` 截断超长文本时会自动把原始字符串塞入原生悬浮 Tooltip，未对 Release `body` 做清洗过滤；三是未限制自动更新浮层仅在支持一键安装的 Tauri 桌面端自动弹出。
+- **正确做法**: 前端版本号直接从 `package.json` 单一事实源导入（`pkg.version`），杜绝多处硬编码失步；展示给用户的更新摘要必须过滤首次安装排障段落与 Markdown 标记，并用普通 `line-clamp-2` 渲染；右下角自动更新浮层仅在 `isTauriRuntime()` 下自动触发。
+- **自动化防线**: [L1] `updaterApi.ts` 编译期绑定 `package.json` 版本号（TypeScript `resolveJsonModule` 强类型校验）+ `formatUpdateSummary()` 统一清洗 Release 摘要。
