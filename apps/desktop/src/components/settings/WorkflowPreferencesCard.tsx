@@ -1,4 +1,7 @@
+import { Card } from "@astryxdesign/core/Card";
 import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
+import { HStack, VStack } from "@astryxdesign/core/Stack";
+import { Text } from "@astryxdesign/core/Text";
 import { SlidersHorizontal } from "lucide-react";
 import { useState } from "react";
 import { updateSettings } from "../../lib/settingsApi";
@@ -15,22 +18,26 @@ interface WorkflowPreferencesCardProps {
 
 function ToggleRow({
   title,
-  description,
+  badge,
   checked,
   disabled,
   onChange,
 }: {
   title: string;
-  description: string;
+  badge?: string;
   checked: boolean;
   disabled: boolean;
   onChange: (next: boolean) => void;
 }) {
   return (
-    <div className="flex items-center justify-between gap-6 py-4">
-      <div className="min-w-0">
-        <div className="text-[13px] font-medium text-primary">{title}</div>
-        <p className="mt-1 text-[12px] text-secondary">{description}</p>
+    <div className="flex items-center justify-between gap-4 px-3.5 py-2.5">
+      <div className="flex min-w-0 items-center gap-2">
+        <span className="text-[12.5px] font-medium text-primary">{title}</span>
+        {badge && (
+          <span className="rounded-full bg-card px-2 py-0.5 text-[10.5px] text-secondary">
+            {badge}
+          </span>
+        )}
       </div>
       <button
         type="button"
@@ -38,13 +45,13 @@ function ToggleRow({
         aria-checked={checked}
         disabled={disabled}
         onClick={() => onChange(!checked)}
-        className={`relative inline-flex h-6 w-10 shrink-0 cursor-pointer items-center rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
-          checked ? "bg-accent-bg" : "bg-black/15"
+        className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+          checked ? "bg-accent-bg" : "bg-border"
         }`}
       >
         <span
-          className={`inline-block h-4.5 w-4.5 rounded-full bg-white shadow-xs transition-transform ${
-            checked ? "translate-x-[19px]" : "translate-x-[3px]"
+          className={`inline-block h-3.5 w-3.5 rounded-full bg-white shadow-xs transition-transform ${
+            checked ? "translate-x-[18px]" : "translate-x-[3px]"
           }`}
         />
       </button>
@@ -77,33 +84,23 @@ export function WorkflowPreferencesCard({
   const locked = disabled || saving;
 
   return (
-    <div className="space-y-4">
-      <section className="rounded-[20px] border border-border bg-card p-6 shadow-xs">
-        <div className="flex items-center gap-3 pb-4">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accent-muted text-accent">
-            <SlidersHorizontal className="h-4.5 w-4.5" />
-          </span>
-          <div>
-            <h3 className="text-[14.5px] font-semibold tracking-[-0.01em] text-primary">
-              报销流程偏好
-            </h3>
-            <p className="mt-0.5 text-[12px] text-secondary">配置审批流转、单据输出与核算口径</p>
-          </div>
-        </div>
+    <Card padding={4}>
+      <VStack gap={4}>
+        <HStack align="center" gap={2}>
+          <SlidersHorizontal className="h-4 w-4 text-accent" />
+          <Text size="base" weight="semibold">
+            报销流程偏好
+          </Text>
+        </HStack>
 
-        <div className="border-t border-border pt-2">
-          <div className="pt-2 text-[11px] font-medium tracking-[0.02em] text-secondary">
+        <VStack gap={1.5}>
+          <Text size="xsm" weight="medium" color="secondary">
             审批与单据输出
-          </div>
-
-          <div className="divide-y divide-border">
+          </Text>
+          <div className="divide-y divide-border rounded-xl border border-border bg-muted/40">
             <ToggleRow
               title="飞书审批流转"
-              description={
-                feishuConfigured
-                  ? "核验完成后优先发起飞书报销审批"
-                  : "尚未配置飞书审批，当前采用本地归档模式"
-              }
+              {...(!feishuConfigured ? { badge: "未接入" } : {})}
               checked={workflow.useFeishuApproval}
               disabled={locked}
               onChange={(v) =>
@@ -114,107 +111,85 @@ export function WorkflowPreferencesCard({
               }
             />
 
-            <div className="pb-4">
-              <ToggleRow
-                title="纸质粘贴单输出"
-                description="启用 A4 报销粘贴单预览与打印流程"
-                checked={workflow.needPaperSheet}
-                disabled={locked}
-                onChange={(v) =>
-                  void patch(
-                    { needPaperSheet: v },
-                    v ? "已启用纸质粘贴单输出" : "已切换为无纸化归档",
-                  )
-                }
-              />
-
-              {workflow.needPaperSheet && (
-                <div className="space-y-3 rounded-2xl border border-border/70 bg-muted/50 px-4 py-3.5">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                      <div className="text-[12.5px] font-medium text-primary">拼版规格</div>
-                      <p className="mt-0.5 text-[11.5px] text-secondary">A4 粘贴单默认排版密度</p>
-                    </div>
-                    <SegmentedControl
-                      label="拼版规格"
-                      size="sm"
-                      value={workflow.defaultPrintLayout}
-                      onChange={(v) =>
-                        void patch({ defaultPrintLayout: v as "2-up" | "1-up" }, "已更新拼版规格")
-                      }
-                    >
-                      <SegmentedControlItem value="2-up" label="A4 双联" />
-                      <SegmentedControlItem value="1-up" label="A4 单联" />
-                    </SegmentedControl>
-                  </div>
-
-                  <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-3">
-                    <div>
-                      <div className="text-[12.5px] font-medium text-primary">装订顺序</div>
-                      <p className="mt-0.5 text-[11.5px] text-secondary">
-                        粘贴汇总页与附票排列方式
-                      </p>
-                    </div>
-                    <SegmentedControl
-                      label="装订顺序"
-                      size="sm"
-                      value={workflow.defaultPrintInterleaved ? "interleaved" : "grouped"}
-                      onChange={(v) =>
-                        void patch(
-                          { defaultPrintInterleaved: v === "interleaved" },
-                          "已更新装订顺序",
-                        )
-                      }
-                    >
-                      <SegmentedControlItem value="interleaved" label="逐单附票" />
-                      <SegmentedControlItem value="grouped" label="单票分离" />
-                    </SegmentedControl>
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section className="rounded-[20px] border border-border bg-card px-6 py-4 shadow-xs">
-        <div className="pb-1 text-[11px] font-medium tracking-[0.02em] text-secondary">
-          核算与合规口径
-        </div>
-
-        <div className="divide-y divide-border">
-          <div className="flex flex-wrap items-center justify-between gap-4 py-4">
-            <div className="min-w-0">
-              <div className="text-[13px] font-medium text-primary">外币折算口径</div>
-              <p className="mt-1 text-[12px] text-secondary">境外收据默认人民币折算基准</p>
-            </div>
-            <SegmentedControl
-              label="外币折算口径"
-              size="sm"
-              value={workflow.defaultFxMode}
+            <ToggleRow
+              title="纸质粘贴单输出"
+              checked={workflow.needPaperSheet}
+              disabled={locked}
               onChange={(v) =>
-                void patch({ defaultFxMode: v as "rate" | "actual" }, "已更新外币折算口径")
+                void patch({ needPaperSheet: v }, v ? "已启用纸质粘贴单输出" : "已切换为无纸化归档")
               }
-            >
-              <SegmentedControlItem value="rate" label="交易日参考汇率" />
-              <SegmentedControlItem value="actual" label="实付入账额" />
-            </SegmentedControl>
-          </div>
+            />
 
-          <ToggleRow
-            title="无票支出替票冲抵"
-            description="允许国内无票支付凭证以合规发票冲抵"
-            checked={workflow.enableSubstituteInvoices}
-            disabled={locked}
-            onChange={(v) =>
-              void patch(
-                { enableSubstituteInvoices: v },
-                v ? "已启用无票支出替票冲抵" : "已禁用替票冲抵",
-              )
-            }
-          />
-        </div>
-      </section>
-    </div>
+            {workflow.needPaperSheet && (
+              <>
+                <div className="flex flex-wrap items-center justify-between gap-3 px-3.5 py-2.5">
+                  <span className="text-[12.5px] text-secondary">拼版规格</span>
+                  <SegmentedControl
+                    label="拼版规格"
+                    size="sm"
+                    value={workflow.defaultPrintLayout}
+                    onChange={(v) =>
+                      void patch({ defaultPrintLayout: v as "2-up" | "1-up" }, "已更新拼版规格")
+                    }
+                  >
+                    <SegmentedControlItem value="2-up" label="A4 双联" />
+                    <SegmentedControlItem value="1-up" label="A4 单联" />
+                  </SegmentedControl>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-3 px-3.5 py-2.5">
+                  <span className="text-[12.5px] text-secondary">装订顺序</span>
+                  <SegmentedControl
+                    label="装订顺序"
+                    size="sm"
+                    value={workflow.defaultPrintInterleaved ? "interleaved" : "grouped"}
+                    onChange={(v) =>
+                      void patch({ defaultPrintInterleaved: v === "interleaved" }, "已更新装订顺序")
+                    }
+                  >
+                    <SegmentedControlItem value="interleaved" label="逐单附票" />
+                    <SegmentedControlItem value="grouped" label="单票分离" />
+                  </SegmentedControl>
+                </div>
+              </>
+            )}
+          </div>
+        </VStack>
+
+        <VStack gap={1.5}>
+          <Text size="xsm" weight="medium" color="secondary">
+            核算与合规口径
+          </Text>
+          <div className="divide-y divide-border rounded-xl border border-border bg-muted/40">
+            <div className="flex flex-wrap items-center justify-between gap-3 px-3.5 py-2.5">
+              <span className="text-[12.5px] font-medium text-primary">外币折算口径</span>
+              <SegmentedControl
+                label="外币折算口径"
+                size="sm"
+                value={workflow.defaultFxMode}
+                onChange={(v) =>
+                  void patch({ defaultFxMode: v as "rate" | "actual" }, "已更新外币折算口径")
+                }
+              >
+                <SegmentedControlItem value="rate" label="交易日参考汇率" />
+                <SegmentedControlItem value="actual" label="实付入账额" />
+              </SegmentedControl>
+            </div>
+
+            <ToggleRow
+              title="无票支出替票冲抵"
+              checked={workflow.enableSubstituteInvoices}
+              disabled={locked}
+              onChange={(v) =>
+                void patch(
+                  { enableSubstituteInvoices: v },
+                  v ? "已启用无票支出替票冲抵" : "已关闭替票冲抵",
+                )
+              }
+            />
+          </div>
+        </VStack>
+      </VStack>
+    </Card>
   );
 }
