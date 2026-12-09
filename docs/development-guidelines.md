@@ -121,6 +121,8 @@ macOS 分发到 App Store 之外时，必须同时完成 **Developer ID 签名**
 | 或 Apple ID + app-specific 密码 | 公证 | Apple ID → 登录 Apple ID → 生成 app 专用密码 |
 
 > 公证与 Tauri 的 **更新包签名**（`TAURI_SIGNING_PRIVATE_KEY`）是两把不同的钥匙，缺一不可。
+>
+> **`.cer` 文件只含公钥，不含私钥。** 签名必须有「当初生成 CSR 时的那把私钥」，它保存在生成 CSR 的那台 Mac 的登录钥匙串里。若私钥不在本机，只能用钥匙串助理重新生成 CSR、再走一遍申请流程。
 
 #### 6.2.2 GitHub Actions Secrets
 
