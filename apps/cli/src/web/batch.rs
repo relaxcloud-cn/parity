@@ -90,6 +90,7 @@ fn to_invoice_row(inv: &Invoice) -> InvoiceRowDto {
         description: inv.description.clone(),
         amount_yuan: format_cents_yuan(inv.amount_cents),
         category: inv.category,
+        expense_type: inv.expense_type.clone(),
         project_name: inv.project_name.clone(),
         status: inv.status,
         invoice_number: inv.invoice_number.clone(),

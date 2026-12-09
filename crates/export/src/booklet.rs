@@ -133,14 +133,16 @@ fn wrap_sheet_html(inner_html: &str) -> String {
         r#"<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8" />
 <style>
-@page {{ size: A4 portrait; margin: 12mm; }}
+@page {{ size: A4 portrait; margin: 10mm; }}
 * {{ box-sizing: border-box; }}
-body {{ margin: 0; padding: 2px; background: #fff; color: #000; font-family: "Songti SC", "SimSun", "Noto Serif CJK SC", "PingFang SC", serif; font-size: 12px; line-height: 1.5; }}
-h2 {{ margin: 0 0 12px; text-align: center; font-size: 18px; font-weight: 700; letter-spacing: 0.25em; }}
+body {{ margin: 0; padding: 2px; background: #fff; color: #000; font-family: "Songti SC", "SimSun", "Noto Serif CJK SC", "PingFang SC", serif; font-size: 12px; line-height: 1.45; }}
+h2 {{ margin: 0 0 8px; text-align: center; font-size: 17px; font-weight: 700; letter-spacing: 0.25em; }}
 table {{ width: calc(100% - 2px); margin: 0 auto; border-collapse: collapse; table-layout: fixed; border: 1px solid #000; }}
-th, td {{ border: 1px solid #000; padding: 6px 8px; vertical-align: middle; word-break: break-word; }}
-tr.h-9 td {{ height: 42px; }}
-p {{ margin: 8px 0 0; font-size: 10.5px; color: #333; }}
+th, td {{ border: 1px solid #000; padding: 5px 7px; vertical-align: middle; word-break: break-word; }}
+tr.data-row td {{ height: 30px; min-height: 30px; }}
+tr.h-9 td {{ height: 34px; }}
+p {{ margin: 6px 0 0; font-size: 10.5px; color: #333; }}
+.no-print, .print\:hidden {{ display: none !important; }}
 .text-center {{ text-align: center; }}
 .text-right {{ text-align: right; }}
 .font-semibold {{ font-weight: 600; }}

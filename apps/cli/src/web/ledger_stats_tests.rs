@@ -52,6 +52,7 @@ fn build_invoice(spec: &TestInv<'_>) -> Invoice {
         buyer_tax_id: None,
         item_name: None,
         category: spec.category,
+        expense_type: None,
         project_name: spec.project.map(ToString::to_string),
         status: spec.status,
         description: "测试消费".to_string(),

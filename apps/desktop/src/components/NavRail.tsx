@@ -4,12 +4,13 @@ import {
   FileCheck2,
   FolderKanban,
   Inbox,
-  LayoutGrid,
+  Loader2,
   SlidersHorizontal,
 } from "lucide-react";
 import type { ComponentType } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { useThemeStore } from "../lib/theme";
+import { useInboxIngestStore } from "../lib/useInboxIngestStore";
 import { useWorkbenchStore } from "../lib/useWorkbenchStore";
 import type { NavSection } from "../types/agui";
 
@@ -22,11 +23,14 @@ interface NavItem {
 const PRIMARY_ITEMS: NavItem[] = [
   { key: "batches", label: "全部批次", icon: FolderKanban },
   { key: "inbox", label: "待报销票夹", icon: Inbox },
-  { key: "workbench", label: "工作台", icon: LayoutGrid },
   { key: "approvals", label: "报销台账", icon: FileCheck2 },
   { key: "memory", label: "报销记忆", icon: BookMarked },
   { key: "usage", label: "运行开销", icon: Activity },
 ];
+
+function isNavActive(activeNav: NavSection, key: NavSection): boolean {
+  return activeNav === key || (key === "batches" && activeNav === "workbench");
+}
 
 function navButtonClass(isP5r: boolean, active: boolean): string {
   if (isP5r) {
@@ -41,6 +45,7 @@ function navButtonClass(isP5r: boolean, active: boolean): string {
 
 export function NavRail() {
   const isP5r = useThemeStore((s) => s.themeId === "p5r");
+  const inboxRunning = useInboxIngestStore((s) => s.running);
   const { activeNav, setActiveNav, pendingSuggestionCount, inboxCount, sidebarCollapsed } =
     useWorkbenchStore(
       useShallow((s) => ({
@@ -54,7 +59,7 @@ export function NavRail() {
 
   const renderBtn = (item: NavItem) => {
     const Icon = item.icon;
-    const active = activeNav === item.key;
+    const active = isNavActive(activeNav, item.key);
     const badge =
       item.key === "memory" ? pendingSuggestionCount : item.key === "inbox" ? inboxCount : 0;
     const badgeText = badge > 9 ? "9+" : String(badge);
@@ -86,7 +91,11 @@ export function NavRail() {
         onClick={() => setActiveNav(item.key)}
         className={`flex w-full items-center gap-2.5 px-2.5 py-2 text-left text-[12.5px] transition-colors ${navButtonClass(isP5r, active)}`}
       >
-        <Icon className="h-[16px] w-[16px] shrink-0" />
+        {item.key === "inbox" && inboxRunning ? (
+          <Loader2 className="h-[16px] w-[16px] shrink-0 animate-spin text-accent" />
+        ) : (
+          <Icon className="h-[16px] w-[16px] shrink-0" />
+        )}
         <span className="min-w-0 flex-1 truncate">{item.label}</span>
         {badge > 0 && (
           <span className="flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-[var(--color-error)] px-1 text-[10px] font-semibold leading-none text-[var(--color-on-error)]">

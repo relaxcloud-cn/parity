@@ -85,6 +85,7 @@ export interface InvoiceRow {
   description: string;
   amountYuan: string;
   category: InvoiceCategory;
+  expenseType?: string;
   projectName?: string;
   status: InvoiceStatus;
   invoiceNumber?: string;

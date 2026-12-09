@@ -40,6 +40,7 @@ fn sample_didi_invoice() -> Invoice {
         buyer_tax_id: Some("91110000XXXXXXXXXX".to_string()),
         item_name: Some("*运输服务*客运服务费".to_string()),
         category: InvoiceCategory::Daily,
+        expense_type: None,
         project_name: None,
         status: InvoiceStatus::Pending,
         description: "公司 -> 示例高铁站".to_string(),

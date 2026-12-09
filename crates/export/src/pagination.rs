@@ -4,9 +4,9 @@ use chrono::NaiveDate;
 use invoice_core::model::{Invoice, InvoiceCategory, InvoiceRole, InvoiceVendorKind};
 use serde::{Deserialize, Serialize};
 
-/// 严格对应《报销贴票单据模板.xls》的硬性排版容量
-pub const DAILY_ROWS_PER_FORM: usize = 4;
-pub const DAILY_FORMS_PER_PAGE: usize = 3;
+/// 对应 1/2 纵版 A4 纸质报销单排版容量（每页 A4 竖排最多 2 张半页单，每张日常单固定 5 行）
+pub const DAILY_ROWS_PER_FORM: usize = 5;
+pub const DAILY_FORMS_PER_PAGE: usize = 2;
 pub const TRAVEL_ROWS_PER_SHEET: usize = 2;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -58,27 +58,46 @@ pub struct ReimbursementPlan {
     pub grand_total_cents: i64,
 }
 
-fn daily_purpose_line(inv: &Invoice) -> String {
-    if let Some(taxi) = &inv.taxi_meta {
-        let route = format!("{} → {}", taxi.origin, taxi.destination);
-        if taxi.itinerary_pdf_path.is_some() {
-            return format!("{route}（网约车，附行程单）");
-        }
-        return route;
+fn resolve_daily_expense_type(inv: &Invoice) -> String {
+    if let Some(et) = inv.expense_type.as_deref().map(str::trim)
+        && !et.is_empty()
+    {
+        return et.to_string();
     }
-    inv.description.clone()
+    if inv.vendor_kind == InvoiceVendorKind::Didi {
+        return "交通费".to_string();
+    }
+    let desc = inv.description.trim();
+    if let Some(prefix) = desc.split(['（', '(', ':', '：', '·']).next() {
+        let p = prefix.trim();
+        let len = p.chars().count();
+        if (2..=10).contains(&len) {
+            return p.to_string();
+        }
+    }
+    "日常费用".to_string()
 }
 
 fn build_daily_pages(invoices: &[Invoice]) -> Vec<DailyPage> {
-    let items: Vec<DailyItem> = invoices
+    let mut grouped: Vec<(String, i64)> = Vec::new();
+    for inv in invoices
         .iter()
         .filter(|i| i.category == InvoiceCategory::Daily)
-        .map(|i| DailyItem {
-            date: i
-                .effective_date()
-                .map_or_else(String::new, |d| d.to_string()),
-            purpose: daily_purpose_line(i),
-            amount_cents: i.amount_cents,
+    {
+        let key = resolve_daily_expense_type(inv);
+        if let Some((_, sum)) = grouped.iter_mut().find(|(k, _)| k == &key) {
+            *sum += inv.amount_cents;
+        } else {
+            grouped.push((key, inv.amount_cents));
+        }
+    }
+
+    let items: Vec<DailyItem> = grouped
+        .into_iter()
+        .map(|(purpose, amount_cents)| DailyItem {
+            date: String::new(),
+            purpose,
+            amount_cents,
         })
         .collect();
 

@@ -38,6 +38,7 @@ fn make_rail_invoice(
         buyer_tax_id: Some("91110000XXXXXXXXXX".to_string()),
         item_name: Some("*运输服务*铁路客票".to_string()),
         category: InvoiceCategory::Travel,
+        expense_type: None,
         project_name: Some("示例项目甲".to_string()),
         status: InvoiceStatus::Pending,
         description: format!("{train_no} 示例常驻站 -> 示例目的地A"),

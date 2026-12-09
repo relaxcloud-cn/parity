@@ -56,6 +56,7 @@ fn sample_duplicate_invoice() -> Invoice {
         buyer_tax_id: None,
         item_name: None,
         category: InvoiceCategory::Travel,
+        expense_type: None,
         project_name: None,
         status: InvoiceStatus::Pending,
         description: "G3936".to_string(),

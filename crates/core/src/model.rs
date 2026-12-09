@@ -8,14 +8,10 @@ use uuid::Uuid;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum InvoiceCategory {
-    /// 日常报销（常驻城市本地交通/日常费用等）
-    Daily,
-    /// 差旅报销（外地出差与关联项目费用）
-    Travel,
-    /// 招待费报销（餐饮/客户招待）
-    Entertainment,
-    /// 待人工确认
-    NeedsReview,
+    Daily,         // 日常报销（常驻城市本地交通/日常费用等）
+    Travel,        // 差旅报销（外地出差与关联项目费用）
+    Entertainment, // 招待费报销（餐饮/客户招待）
+    NeedsReview,   // 待人工确认
 }
 
 impl InvoiceCategory {
@@ -156,9 +152,12 @@ pub struct Invoice {
     /// 货物或应税劳务、服务名称
     pub item_name: Option<String>,
     pub category: InvoiceCategory,
+    /// 费用类型（对齐飞书审批类型，如交通费/技术研发费/办公费，贴票单按此汇总）
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expense_type: Option<String>,
     pub project_name: Option<String>,
     pub status: InvoiceStatus,
-    /// 明细说明（写入《日常报销》用途栏或审批备注）
+    /// 详细用途与审批说明（用于飞书审批事由与明细）
     pub description: String,
     /// 发票原件路径（PDF/OFD）
     pub file_path: String,

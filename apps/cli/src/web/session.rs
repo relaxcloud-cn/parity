@@ -29,6 +29,8 @@ pub struct InvoiceRowDto {
     pub amount_yuan: String,
     pub category: InvoiceCategory,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub expense_type: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub project_name: Option<String>,
     pub status: InvoiceStatus,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -74,6 +76,7 @@ pub fn snapshot_invoices(ledger: &Arc<Mutex<Ledger>>) -> Vec<InvoiceRowDto> {
                         description: inv.description.clone(),
                         amount_yuan: format_cents_yuan(inv.amount_cents),
                         category: inv.category,
+                        expense_type: inv.expense_type.clone(),
                         project_name: inv.project_name.clone(),
                         status: inv.status,
                         invoice_number: inv.invoice_number.clone(),

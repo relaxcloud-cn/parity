@@ -136,7 +136,9 @@ export const SourceInvoiceRow = memo(function SourceInvoiceRow({
             </HStack>
 
             <Text type="supporting" color="secondary" maxLines={1}>
-              {row.description}
+              {row.expenseType && !row.description.startsWith(row.expenseType)
+                ? `${row.expenseType} · ${row.description}`
+                : row.description}
             </Text>
 
             <HStack hAlign="between" vAlign="center" gap={2} style={{ minHeight: 24 }}>

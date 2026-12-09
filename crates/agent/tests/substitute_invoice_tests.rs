@@ -37,6 +37,7 @@ fn make_record(
         buyer_tax_id: Some("91110000000000000X".to_string()),
         item_name: None,
         category,
+        expense_type: None,
         project_name: Some("华东交付项目".to_string()),
         status: InvoiceStatus::NeedsInput,
         description: desc.to_string(),

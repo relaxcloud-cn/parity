@@ -117,6 +117,7 @@ struct UpsertInvoiceArgs {
     buyer_tax_id: Option<String>,
     item_name: Option<String>,
     category: Option<InvoiceCategory>,
+    expense_type: Option<String>,
     project_name: Option<String>,
     status: Option<InvoiceStatus>,
     #[serde(default)]
@@ -164,6 +165,10 @@ fn build_invoice_from_args(args: Value) -> Result<Invoice, AgentError> {
         buyer_tax_id: input.buyer_tax_id,
         item_name: input.item_name,
         category: input.category.unwrap_or(InvoiceCategory::NeedsReview),
+        expense_type: input
+            .expense_type
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty()),
         project_name: input.project_name,
         status: input.status.unwrap_or(InvoiceStatus::Pending),
         description: input.description,
@@ -216,11 +221,15 @@ fn ledger_upsert_schema() -> Value {
             "buyer_name": { "type": "string" },
             "buyer_tax_id": { "type": "string" },
             "category": { "type": "string", "enum": ["daily", "travel", "entertainment", "needs_review"] },
+            "expense_type": {
+                "type": "string",
+                "description": "结构化费用类型（严格对齐公司飞书审批模板的「报销类型」选项，如「交通费」「技术研发费」「办公费」「餐费」「住宿费」「招待费」；严禁自造模板外名称，贴票报销单将按此字段分组汇总金额）"
+            },
             "project_name": { "type": "string" },
-            "status": { "type": "string", "enum": ["pending", "needs_input", "confirmed", "skipped_duplicate", "submitted"] },
+            "status": { "type": "string", "enum": ["pending", "needs_input", "duplicate_suspected", "confirmed", "skipped_duplicate", "submitted"] },
             "description": {
                 "type": "string",
-                "description": "最终用于打印贴票单与提交审批的正式费用事由/摘要（简洁、客观、规范）。若命中 <memory> 中的客户、地标或项目映射，必须写出具体客户/项目名称（如「拜访XX客户市内交通」「XX项目差旅交通」），严禁笼统泛写为「拜访客户」「因公外出」；严禁写入「疑似」「存疑」「可能」「待确认」「请确认」「建议归入」「私人行程」等核验推理措辞（核验疑点仅在 show_card 卡片或对话中说明）。"
+                "description": "用于飞书审批与后续查账的详细费用事由（写清具体客户/项目、日期范围、笔数与业务背景，严禁笼统泛写或写入「疑似/存疑/待确认」等核验推理措辞）。"
             },
             "file_path": { "type": "string" },
             "extra_attachments": {

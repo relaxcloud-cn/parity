@@ -46,6 +46,7 @@ fn make_daily_taxi(day: u32, cents: i64) -> Invoice {
         buyer_tax_id: Some("91110000XXXXXXXXXX".to_string()),
         item_name: Some("*运输服务*客运服务费".to_string()),
         category: InvoiceCategory::Daily,
+        expense_type: None,
         project_name: None,
         status: InvoiceStatus::Confirmed,
         description: "日常打车".to_string(),
@@ -69,20 +70,27 @@ fn make_daily_taxi(day: u32, cents: i64) -> Invoice {
 }
 
 #[test]
-fn daily_pagination_rolls_over_at_4_items_and_paginates_at_12_items() {
-    // 13 笔日常报销 -> 第 1 页 3 张单（4+4+4=12），第 2 页 1 张单（1）
-    let batch: Vec<Invoice> = (1..=13).map(|d| make_daily_taxi(d, 1000)).collect();
+fn daily_aggregation_groups_by_expense_type_and_paginates_half_a4() {
+    // 2 笔同类交通费合并为 1 行 + 10 笔不同费用类型 = 11 行 -> 第 1 页 2 张半页单（5+5=10），第 2 页 1 张半页单（1）
+    let mut batch: Vec<Invoice> = vec![make_daily_taxi(1, 1500), make_daily_taxi(2, 2500)];
+    for idx in 1..=10_u32 {
+        let mut inv = make_daily_taxi(idx + 2, 1000);
+        inv.expense_type = Some(format!("费用科目{idx}"));
+        batch.push(inv);
+    }
 
     let plan = build_reimbursement_plan(&batch);
 
     assert_eq!(plan.daily_pages.len(), 2);
-    assert_eq!(plan.daily_pages[0].forms.len(), 3);
-    assert_eq!(plan.daily_pages[0].forms[0].items.len(), 4);
-    assert_eq!(plan.daily_pages[0].forms[0].subtotal_cents, 4000);
+    assert_eq!(plan.daily_pages[0].forms.len(), 2);
+    assert_eq!(plan.daily_pages[0].forms[0].items.len(), 5);
+    assert_eq!(plan.daily_pages[0].forms[0].items[0].purpose, "交通费");
+    assert_eq!(plan.daily_pages[0].forms[0].items[0].amount_cents, 4000);
+    assert_eq!(plan.daily_pages[0].forms[0].subtotal_cents, 8000);
     assert_eq!(plan.daily_pages[1].forms.len(), 1);
     assert_eq!(plan.daily_pages[1].forms[0].items.len(), 1);
     assert_eq!(plan.daily_pages[1].forms[0].subtotal_cents, 1000);
-    assert_eq!(plan.grand_total_cents, 13_000);
+    assert_eq!(plan.grand_total_cents, 14_000);
 }
 
 #[test]
@@ -145,10 +153,11 @@ fn export_generates_valid_xlsx_printable_html_and_zip_archive() {
 
     let plan = build_reimbursement_plan(&invoices);
     let html = render_printable_html(&plan, &sample_profile(), "2026-11-30").unwrap();
-    assert!(html.contains("费用报销单"));
+    assert!(html.contains("日常费用报销单"));
     assert!(html.contains("招待费申请表"));
     assert!(html.contains("肆拾贰元伍角整"));
-    assert!(html.contains("滴滴发票需提供行程单"));
+    assert!(html.contains("交通费发票需提供行程单"));
+    assert!(html.contains("half-a4"));
 
     let xlsx_bytes = build_summary_xlsx_bytes(&invoices).unwrap();
     assert_eq!(&xlsx_bytes[..2], b"PK", "xlsx must be a valid OOXML zip");

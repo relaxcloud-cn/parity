@@ -23,6 +23,7 @@ import {
   printBookletSectionsPdf,
 } from "../../lib/printBooklet";
 import { type SheetTab, useWorkbenchStore } from "../../lib/useWorkbenchStore";
+import type { DailySheetMode } from "./DailyExpenseSheet";
 import { EditableReimbursementSheet } from "./EditableReimbursementSheet";
 
 const SHEET_TABS: { key: SheetTab; label: string; sheetName: string }[] = [
@@ -126,6 +127,7 @@ export function PrintPreviewModal() {
     })),
   );
   const [viewMode, setViewMode] = useState<ModalViewMode>("pdf");
+  const [dailyMode, setDailyMode] = useState<DailySheetMode>("grouped");
   const [includeOriginals, setIncludeOriginals] = useState(true);
   const [previewPdfUrl, setPreviewPdfUrl] = useState<string | null>(null);
   const [buildingPreview, setBuildingPreview] = useState(false);
@@ -189,10 +191,10 @@ export function PrintPreviewModal() {
   }, [printModalOpen, setPrintModalOpen]);
 
   useEffect(() => {
-    if (!printModalOpen || viewMode !== "pdf") return;
+    if (!printModalOpen || viewMode !== "pdf" || !dailyMode) return;
     const timer = window.setTimeout(() => void rebuildPdfPreview(), 60);
     return () => window.clearTimeout(timer);
-  }, [printModalOpen, viewMode, rebuildPdfPreview]);
+  }, [printModalOpen, viewMode, dailyMode, rebuildPdfPreview]);
 
   if (!printModalOpen) return null;
 
@@ -245,6 +247,18 @@ export function PrintPreviewModal() {
               {SHEET_TABS.map((t) => (
                 <SegmentedControlItem key={t.key} value={t.key} label={t.label} />
               ))}
+            </SegmentedControl>
+          )}
+
+          {byTab.daily.length > 0 && (
+            <SegmentedControl
+              label="日常单排版"
+              value={dailyMode}
+              onChange={(v) => setDailyMode(v as DailySheetMode)}
+              size="sm"
+            >
+              <SegmentedControlItem value="grouped" label="按类型汇总" />
+              <SegmentedControlItem value="detailed" label="按票据明细" />
             </SegmentedControl>
           )}
 
@@ -366,7 +380,12 @@ export function PrintPreviewModal() {
                 : "hidden"
             }
           >
-            <EditableReimbursementSheet tab={t.key} invoices={byTab[t.key]} config={config} />
+            <EditableReimbursementSheet
+              tab={t.key}
+              invoices={byTab[t.key]}
+              config={config}
+              dailyMode={dailyMode}
+            />
           </div>
         ))}
 

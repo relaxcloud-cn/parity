@@ -21,6 +21,8 @@ pub struct UpdateInvoiceRequest {
     #[serde(default)]
     pub category: Option<InvoiceCategory>,
     #[serde(default)]
+    pub expense_type: Option<String>,
+    #[serde(default)]
     pub status: Option<InvoiceStatus>,
     #[serde(default)]
     pub project_name: Option<String>,
@@ -44,6 +46,14 @@ fn apply_invoice_request_fields(inv: &mut invoice_core::model::Invoice, req: Upd
     }
     if let Some(cat) = req.category {
         inv.category = cat;
+    }
+    if let Some(et) = req.expense_type {
+        let trimmed = et.trim();
+        inv.expense_type = if trimmed.is_empty() {
+            None
+        } else {
+            Some(trimmed.to_string())
+        };
     }
     if let Some(st) = req.status {
         inv.status = st;

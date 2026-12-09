@@ -209,6 +209,7 @@ fn build_invoice_from_fields(
         buyer_tax_id: fields.buyer_tax_id,
         item_name: fields.item_name,
         category: InvoiceCategory::NeedsReview,
+        expense_type: None,
         project_name: None,
         status: InvoiceStatus::Pending,
         description,

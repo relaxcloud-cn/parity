@@ -5,8 +5,8 @@ use invoice_core::model::UserProfile;
 
 use crate::error::ExportError;
 use crate::pagination::{
-    DAILY_FORMS_PER_PAGE, DAILY_ROWS_PER_FORM, DailyForm, EntertainmentForm, ReimbursementPlan,
-    TRAVEL_ROWS_PER_SHEET, TravelRow,
+    DAILY_ROWS_PER_FORM, DailyForm, EntertainmentForm, ReimbursementPlan, TRAVEL_ROWS_PER_SHEET,
+    TravelRow,
 };
 
 fn esc(s: &str) -> String {
@@ -23,20 +23,11 @@ fn fmt_nonzero(cents: i64) -> String {
     }
 }
 
-fn render_daily_form(
-    out: &mut String,
-    profile: &UserProfile,
-    date: &str,
-    form: Option<&DailyForm>,
-) {
-    let name = form.map_or("", |_| profile.name.as_str());
-    let dept = form.map_or("", |_| profile.department.as_str());
-    let dt = form.map_or("", |_| date);
-
+fn render_daily_form(out: &mut String, profile: &UserProfile, date: &str, form: &DailyForm) {
     let _ = writeln!(
         out,
-        "<div class=\"daily-form\">\
-         <div class=\"sheet-title\">费用报销单</div>\
+        "<div class=\"half-a4 daily-form\">\
+         <div class=\"sheet-title\">日常费用报销单</div>\
          <table class=\"xls-table daily-table\">\
          <colgroup><col style=\"width:14%\"><col style=\"width:20%\"><col style=\"width:12%\">\
          <col style=\"width:20%\"><col style=\"width:12%\"><col style=\"width:22%\"></colgroup>\
@@ -44,18 +35,18 @@ fn render_daily_form(
          <tr><td class=\"lbl\">姓名</td><td class=\"val\">{}</td>\
          <td class=\"lbl\">部门</td><td class=\"val\">{}</td>\
          <td class=\"lbl\">日期</td><td class=\"val num-l\">{}</td></tr>\
-         <tr class=\"hdr\"><td colspan=\"4\">用途（明细）</td><td colspan=\"2\">金额</td></tr>",
-        esc(name),
-        esc(dept),
-        esc(dt),
+         <tr class=\"hdr\"><td colspan=\"4\">摘要</td><td colspan=\"2\">金额</td></tr>",
+        esc(&profile.name),
+        esc(&profile.department),
+        esc(date),
     );
 
     for idx in 0..DAILY_ROWS_PER_FORM {
-        if let Some(it) = form.and_then(|f| f.items.get(idx)) {
+        if let Some(it) = form.items.get(idx) {
             let _ = writeln!(
                 out,
                 "<tr class=\"data-row\"><td colspan=\"4\" class=\"left\">{}</td>\
-                 <td colspan=\"2\" class=\"num\">{}</td></tr>",
+                 <td colspan=\"2\" class=\"num\">¥{}</td></tr>",
                 esc(&it.purpose),
                 format_yuan_cents(it.amount_cents),
             );
@@ -66,16 +57,18 @@ fn render_daily_form(
         }
     }
 
-    let total_str = form.map_or_else(String::new, |f| {
-        let cap = to_chinese_capital(f.subtotal_cents).unwrap_or_default();
-        format!("¥{}（大写：{}）", format_yuan_cents(f.subtotal_cents), cap)
-    });
+    let cap = to_chinese_capital(form.subtotal_cents).unwrap_or_default();
+    let total_str = format!(
+        "¥{}（大写：{}）",
+        format_yuan_cents(form.subtotal_cents),
+        cap
+    );
     let _ = writeln!(
         out,
         "<tr><td class=\"lbl\">金额合计</td><td colspan=\"5\" class=\"total-val\">{}</td></tr>\
-         <tr><td class=\"lbl\">部门负责人（签字）</td><td colspan=\"5\">&nbsp;</td></tr>\
+         <tr class=\"sign-row\"><td class=\"lbl\">财务负责人（签字）</td><td colspan=\"5\">&nbsp;</td></tr>\
          </tbody></table>\
-         <div class=\"note\">注：此表可报销交通费、日常费用等。交通费要写明详细行程。滴滴发票需提供行程单</div>\
+         <div class=\"note\">注：此表用于费用报销，交通费发票需提供行程单。</div>\
          </div>",
         esc(&total_str),
     );
@@ -94,7 +87,7 @@ fn render_travel_sheet(out: &mut String, profile: &UserProfile, rows: &[TravelRo
 
     let _ = writeln!(
         out,
-        "<section class=\"page\"><div class=\"sheet-wrap\">\
+        "<section class=\"page\"><div class=\"half-a4 sheet-wrap\">\
          <div class=\"sheet-title\">差旅费报销表</div>\
          <table class=\"xls-table travel-table\">\
          <colgroup><col style=\"width:17%\"><col style=\"width:21%\"><col style=\"width:11%\">\
@@ -163,7 +156,7 @@ fn render_entertainment_sheet(out: &mut String, profile: &UserProfile, form: &En
     let capital = to_chinese_capital(form.amount_cents).unwrap_or_default();
     let _ = writeln!(
         out,
-        "<section class=\"page\"><div class=\"sheet-wrap\">\
+        "<section class=\"page\"><div class=\"half-a4 sheet-wrap\">\
          <div class=\"sheet-title\">招待费申请表</div>\
          <table class=\"xls-table ent-table\">\
          <colgroup><col style=\"width:18%\"><col style=\"width:11%\"><col style=\"width:16%\">\
@@ -209,18 +202,18 @@ const SHEET_CSS: &str = "\
 body{font-family:\"Songti SC\",\"SimSun\",\"STSong\",\"PingFang SC\",serif;color:#000;font-size:12px;margin:0;padding:16px;background:#fff;}\
 .page{page-break-after:always;max-width:740px;margin:0 auto 24px;}\
 .page:last-child{page-break-after:auto;}\
-.daily-form{margin-bottom:22px;}\
-.sheet-wrap{margin-bottom:16px;}\
-.sheet-title{text-align:center;font-size:18px;font-weight:700;letter-spacing:4px;margin:0 0 8px;}\
+.half-a4{height:136mm;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-start;padding-bottom:6mm;}\
+.half-a4 + .half-a4{border-top:1px dashed #bbb;padding-top:6mm;}\
+.sheet-title{text-align:center;font-size:17px;font-weight:700;letter-spacing:4px;margin:0 0 6px;}\
 .xls-table{width:100%;border-collapse:collapse;table-layout:fixed;}\
-.xls-table td{border:1px solid #000;padding:6px 8px;text-align:center;vertical-align:middle;word-break:break-all;}\
+.xls-table td{border:1px solid #000;padding:5px 7px;text-align:center;vertical-align:middle;word-break:break-all;}\
 .xls-table .lbl,.xls-table .hdr td{font-weight:600;background:#fafafa;}\
 .xls-table .left{text-align:left;}\
 .xls-table .num{text-align:right;font-variant-numeric:tabular-nums;}\
 .xls-table .num-c{text-align:center;font-variant-numeric:tabular-nums;}\
 .xls-table .num-l{text-align:center;font-variant-numeric:tabular-nums;}\
-.xls-table .data-row td{height:30px;}\
-.xls-table .sign-row td{height:34px;}\
+.xls-table .data-row td{height:26px;}\
+.xls-table .sign-row td{height:28px;}\
 .xls-table .total-val{text-align:left;font-weight:600;font-variant-numeric:tabular-nums;}\
 .note{font-size:10.5px;color:#333;margin-top:4px;line-height:1.4;}\
 @media print{body{padding:0;}.page{max-width:none;margin:0;}}";
@@ -245,8 +238,8 @@ pub fn render_printable_html(
 
     for page in &plan.daily_pages {
         html.push_str("<section class=\"page\">\n");
-        for idx in 0..DAILY_FORMS_PER_PAGE {
-            render_daily_form(&mut html, profile, report_date, page.forms.get(idx));
+        for form in &page.forms {
+            render_daily_form(&mut html, profile, report_date, form);
         }
         html.push_str("</section>\n");
     }

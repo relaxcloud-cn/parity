@@ -163,6 +163,7 @@ pub(crate) fn merge_existing_invoice(
     if inv.category == InvoiceCategory::NeedsReview {
         inv.category = prev.category;
     }
+    inv.expense_type = inv.expense_type.take().or(prev.expense_type);
     inv.project_name = inv.project_name.take().or(prev.project_name);
     merge_attachments(inv, prev.file_path, prev.extra_attachments, remove_extras);
     inv.taxi_meta = inv.taxi_meta.take().or(prev.taxi_meta);
@@ -182,28 +183,33 @@ pub(crate) fn merge_existing_invoice(
 
 pub(crate) fn find_historical_duplicate(guard: &Ledger, inv: &Invoice) -> Option<DedupMatch> {
     let mut history = guard.list_historical_approvals().unwrap_or_default();
-    if let Ok(submitted) = guard.list_invoices(Some(InvoiceStatus::Submitted)) {
-        for sub in submitted {
-            if inv.batch_id.as_deref() == sub.batch_id.as_deref() && sub.id == inv.id {
+    if let Ok(all_invoices) = guard.list_invoices(None) {
+        for other in all_invoices {
+            if other.id == inv.id {
                 continue;
             }
-            let inst_id = sub
-                .approval_instance_id
-                .clone()
-                .unwrap_or_else(|| format!("reimbursed:{}", sub.id));
-            if !history.iter().any(|h| h.instance_id == inst_id) {
-                history.push(HistoricalApproval {
-                    instance_id: inst_id,
-                    provider: "reimbursed_ledger".to_string(),
-                    title: format!("已报销台账 · {}", sub.seller_name),
-                    status: "APPROVED".to_string(),
-                    submitted_at: sub.created_at,
-                    amount_cents: sub.amount_cents,
-                    invoice_number: sub.invoice_number.clone(),
-                    business_fingerprint: Some(sub.business_fingerprint.clone()),
-                    summary: sub.description.clone(),
-                });
+            let same_batch = other.batch_id.as_deref() == inv.batch_id.as_deref();
+            let is_reimbursed_or_other_active = other.status == InvoiceStatus::Submitted
+                || (!same_batch && other.status == InvoiceStatus::Confirmed);
+            if !is_reimbursed_or_other_active {
+                continue;
             }
+            let status_label = if other.status == InvoiceStatus::Submitted {
+                "已报销台账"
+            } else {
+                "其他报销批次"
+            };
+            history.push(HistoricalApproval {
+                instance_id: format!("ledger:{}", other.id),
+                provider: "reimbursed_ledger".to_string(),
+                title: format!("{status_label} · {}", other.seller_name),
+                status: "APPROVED".to_string(),
+                submitted_at: other.created_at,
+                amount_cents: other.amount_cents,
+                invoice_number: other.invoice_number.clone(),
+                business_fingerprint: Some(other.business_fingerprint.clone()),
+                summary: other.description.clone(),
+            });
         }
     }
     reconcile_invoices(std::slice::from_ref(inv), &history)
@@ -239,6 +245,7 @@ mod tests {
             tax_cents: None,
             item_name: None,
             category: InvoiceCategory::Daily,
+            expense_type: None,
             project_name: None,
             description: "餐饮费".to_string(),
             vendor_kind: InvoiceVendorKind::GenericVat,
@@ -289,5 +296,50 @@ mod tests {
         assert_eq!(rows[0].seller_name, "示例餐饮管理有限公司");
         assert_eq!(rows[0].status, InvoiceStatus::Confirmed);
         assert!(!rows[0].source_ref.starts_with("https://"));
+    }
+
+    #[test]
+    fn duplicate_detection_catches_shared_approval_instance_and_other_confirmed_batch() {
+        let ledger = Ledger::open_in_memory().expect("in-memory ledger");
+        let now = Utc::now();
+
+        // 两张已提交发票共享同一个飞书审批单号
+        let mut sub1 = sample_invoice("示例出行", 10_000);
+        sub1.batch_id = Some("batch-dec".to_string());
+        sub1.status = InvoiceStatus::Submitted;
+        sub1.invoice_number = Some("26110000000000000001".to_string());
+        sub1.approval_instance_id = Some("INST-SHARED".to_string());
+        sub1.business_fingerprint = compute_business_fingerprint(&sub1);
+        ledger.upsert_invoice(&sub1, now).expect("insert sub1");
+
+        let mut sub2 = sample_invoice("示例科技", 20_000);
+        sub2.batch_id = Some("batch-dec".to_string());
+        sub2.status = InvoiceStatus::Submitted;
+        sub2.invoice_number = Some("26110000000000000002".to_string());
+        sub2.approval_instance_id = Some("INST-SHARED".to_string());
+        sub2.business_fingerprint = compute_business_fingerprint(&sub2);
+        ledger.upsert_invoice(&sub2, now).expect("insert sub2");
+
+        // 另一张在其他批次里处于 confirmed 状态
+        let mut other_confirmed = sample_invoice("示例酒店", 30_000);
+        other_confirmed.batch_id = Some("batch-nov".to_string());
+        other_confirmed.status = InvoiceStatus::Confirmed;
+        other_confirmed.invoice_number = Some("26110000000000000003".to_string());
+        other_confirmed.business_fingerprint = compute_business_fingerprint(&other_confirmed);
+        ledger
+            .upsert_invoice(&other_confirmed, now)
+            .expect("insert other_confirmed");
+
+        // 票夹中重新导入与 sub2 相同的发票 -> 必须命中疑似重复
+        let mut dup_sub2 = sample_invoice("示例科技", 20_000);
+        dup_sub2.invoice_number = Some("26110000000000000002".to_string());
+        dup_sub2.business_fingerprint = compute_business_fingerprint(&dup_sub2);
+        assert!(find_historical_duplicate(&ledger, &dup_sub2).is_some());
+
+        // 票夹中重新导入与 other_confirmed 相同的发票 -> 也必须命中疑似重复
+        let mut dup_other = sample_invoice("示例酒店", 30_000);
+        dup_other.invoice_number = Some("26110000000000000003".to_string());
+        dup_other.business_fingerprint = compute_business_fingerprint(&dup_other);
+        assert!(find_historical_duplicate(&ledger, &dup_other).is_some());
     }
 }
