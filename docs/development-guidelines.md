@@ -107,6 +107,65 @@
 3. 落盘策略：打包版每次启动 **覆盖刷新**（升级后拿到新技能），源码开发目录 **只补齐缺失文件**（不覆盖开发者本地改动）；
 4. 新增其他运行时资产（OCR 模型、模板、字体等）时，要么同样嵌入二进制，要么在打包流程中显式声明并验证其存在，不得依赖“仓库里本来就有”。
 
+### 6.2 macOS 签名与 Apple 公证
+
+macOS 分发到 App Store 之外时，必须同时完成 **Developer ID 签名** 与 **Apple 公证（notarization）**，否则浏览器下载的用户会看到「Parity.app 已损坏，无法打开」。
+
+#### 6.2.1 需要准备的东西
+
+| 材料 | 用途 | 获取方式 |
+|---|---|---|
+| **Developer ID Application** 证书 | 代码签名 | Apple Developer → Certificates, Identifiers & Profiles → Create → 选 **Developer ID Application**（不是 Apple Development / Apple Distribution） |
+| 证书导出 `.p12` + 口令 | CI 导入钥匙串 | 钥匙串访问 → 我的证书 → 导出 → 设口令 → `openssl base64 -A -in cert.p12` |
+| App Store Connect API Key（推荐） | 公证 | App Store Connect → 用户和访问 → 集成 → 创建（Developer 权限）→ 下载 `.p8`（**只可见一次**） |
+| 或 Apple ID + app-specific 密码 | 公证 | Apple ID → 登录 Apple ID → 生成 app 专用密码 |
+
+> 公证与 Tauri 的 **更新包签名**（`TAURI_SIGNING_PRIVATE_KEY`）是两把不同的钥匙，缺一不可。
+
+#### 6.2.2 GitHub Actions Secrets
+
+在仓库 Settings → Secrets and variables → Actions 中配置：
+
+| Secret | 说明 |
+|---|---|
+| `APPLE_CERTIFICATE` | `.p12` 的 base64（`openssl base64 -A -in cert.p12`） |
+| `APPLE_CERTIFICATE_PASSWORD` | `.p12` 的口令 |
+| `KEYCHAIN_PASSWORD` | CI 临时钥匙串口令（可任意填） |
+| `APPLE_API_KEY` | App Store Connect API Key ID |
+| `APPLE_API_ISSUER` | API Key 的 Issuer UUID |
+| `APPLE_API_KEY_P8` | 下载到的 `.p8` 内容（纯文本） |
+
+**或者**用 Apple ID 路线（三个必须**同时**存在，缺一会被 bundler 报错）：
+
+| Secret | 说明 |
+|---|---|
+| `APPLE_ID` | Apple ID 邮箱 |
+| `APPLE_PASSWORD` | **app 专用密码**（不是 Apple ID 登录密码） |
+| `APPLE_TEAM_ID` | Team ID |
+
+工作流（`.github/workflows/release.yml`）已实现上述两条路线：**未配置任何 Secret 时自动降级为未签名（ad-hoc）构建**，fork 也能跑通。
+
+#### 6.2.3 本地（macOS）签名
+
+```bash
+# 1. 双击证书导入「登录」钥匙串，确认身份
+security find-identity -v -p codesigning
+#   1) ABC123... "Developer ID Application: Your Name (TEAMID)"
+
+# 2. 指定身份构建（Apple ID / API Key 路线与 CI 相同）
+export APPLE_SIGNING_IDENTITY="Developer ID Application: Your Name (TEAMID)"
+cd apps/desktop/src-tauri && cargo tauri build --target aarch64-apple-darwin
+```
+
+#### 6.2.4 关键注意事项（踩坑点）
+
+1. **entitlements 必须是 XML 文本 plist**：二进制 plist 会被 Apple 判定为 `Embedded entitlements are invalid`；本仓库使用 `apps/desktop/src-tauri/entitlements.plist`（WKWebView 需要 `allow-jit` / `allow-unsigned-executable-memory` / `disable-library-validation`）。
+2. **公证失败是「软失败」**：bundler 在凭证缺失或错误时只打 warning，构建仍然成功，产物是 **已签名但未公证** 的 app。因此工作流末尾必须显式跑 `xcrun stapler validate`，绿勾不代表公证成功。
+3. **发布是 draft**：release 建为 draft，验证步骤失败时请勿手动发布该 draft。
+4. **`bundle.macOS.files` 里的文件不会被自动签名**：放入 Mach-O 会被公证拒绝，需自行签名或改放其他位置。
+5. **`hardenedRuntime` 默认为 true**（公证前提），不要关闭。
+
+
 ---
 
 ## 七、可观测性：CrowdStrike/ECS 日志与 Agent 轨迹

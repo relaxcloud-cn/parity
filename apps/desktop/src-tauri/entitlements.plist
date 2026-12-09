@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+  <dict>
+    <!-- Hardened runtime entitlements required by the embedded WKWebView.
+         JavaScriptCore needs JIT + writable executable memory, and Tauri's
+         WebKit process loads plug-ins that are not signed by our identity.
+         Keep this file as plain XML (a binary plist is rejected by Apple's
+         notary as "Embedded entitlements are invalid"). -->
+    <key>com.apple.security.cs.allow-jit</key>
+    <true/>
+    <key>com.apple.security.cs.allow-unsigned-executable-memory</key>
+    <true/>
+    <key>com.apple.security.cs.disable-library-validation</key>
+    <true/>
+  </dict>
+</plist>

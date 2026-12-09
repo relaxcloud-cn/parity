@@ -138,7 +138,7 @@ Yes. Every deterministic capability is exposed as an atomic CLI tool (`invoice-c
 | Linux (x64) | `.deb` / `.rpm` / `.AppImage` |
 
 > **macOS says "Parity.app is damaged and can't be opened"?**
-> Open-source builds are ad-hoc signed (no Apple notarization), so Gatekeeper quarantines browser downloads. Drag `Parity.app` into `/Applications` and run:
+> Official release builds are signed with a Developer ID certificate and notarized by Apple — drag them into `/Applications` and open. Older, un-notarized builds are quarantined by Gatekeeper; for those, run:
 > ```bash
 > xattr -dr com.apple.quarantine /Applications/Parity.app
 > ```
@@ -250,7 +250,6 @@ flowchart LR
 |---|---|
 | More inbox & expense connectors | Outlook / Gmail / DingTalk / WeCom / self-hosted expense systems |
 | More receipt parsers | International receipt layouts, hotel folios, card statements, more itinerary providers |
-| Apple Developer ID notarization | Removes the `xattr` step — install and go |
 | MCP ecosystem | Official registry sync, one-click install and version upgrades for community servers |
 | Visual rule editor | Turn YAML rules and approval templates into forms |
 

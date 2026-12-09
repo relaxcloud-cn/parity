@@ -117,3 +117,12 @@
 - **根因**: 运行时资产与二进制之间没有分发契约；`tauri.conf.json` 也未声明 `bundle.resources`，仓库目录里的文件默认不会跟着安装包走。
 - **正确做法**: ① 所有运行时资产要么随二进制嵌入，要么在打包流程中显式声明并验证存在，不得“仓库里本来就有”；② 嵌入副本与仓库源文件必须逐字节一致，不一致由测试阻断；③ 落盘策略区分环境：打包版每次启动覆盖刷新（升级生效），源码开发目录只补齐缺失文件（不覆盖本地改动）。
 - **自动化防线**: [L3] `crates/agent/tests/embedded_assets_tests.rs`（内置清单与 `skills/`、`prompts/` 文件树逐项比对 + 落盘行为测试）+ [L2] `apps/cli/src/web/server.rs::ensure_skill_dir_populated` 与 `apps/desktop/src-tauri/src/bootstrap.rs` 的启动补齐逻辑；规则写入 [开发规范](development-guidelines.md) 第 6.1 节。
+
+### L-009: 公证/签名这类“外部副作用”禁止用构建绿灯当成功信号
+
+- **日期 / 领域**: 2026-12-09 | repo / packaging
+- **关联 Commit**: `baseline`（本提交）
+- **症状**: Apple 公证的凭证缺失或失效时，Tauri bundler 只打一条 warning 就继续，CI 依旧绿灯，产出的是 **已签名但未公证** 的 app；用户下载后仍会看到「Parity.app 已损坏，无法打开」，且报错信息完全指不到 CI 头上。同类坑还有：entitlements 被存成二进制 plist 时，Apple 公证报 `Embedded entitlements are invalid`，而构建本身毫无异常。
+- **根因**: 把“外部服务的结果”当成了“本地构建的返回值”；且配置文件的合法性（XML vs 二进制）没有任何校验。
+- **正确做法**: ① 凡是需要外部系统确认的步骤（公证、上传、发布），必须在 CI 里显式校验其产物（`xcrun stapler validate`），并把发布物保持为 draft，确认通过后再手动发布；② 关键配置文件必须能被静态校验（plist 必须是 XML 文本、必须被 `tauri.conf.json` 真实引用）；③ 凭证必须成组出现，缺一即整体降级为未签名构建，不允许半配置状态进入 bundler。
+- **自动化防线**: [L2] `scripts/check-macos-signing.sh`（校验 entitlements 为 XML plist、包含 WKWebView 必需的三项 entitlement、被 `tauri.conf.json` 引用、工作流含导入证书/准备凭证/`stapler validate` 三个步骤），已接入 `just lint`、pre-commit 与 CI / Release；凭证成组逻辑写在 `.github/workflows/release.yml` 的 `Prepare Apple notarization credentials` 步骤（API Key 与 Apple ID 两条路线都要求完整才启用）。

@@ -30,6 +30,7 @@ jobs:
           ./scripts/check-privacy.sh
           ./scripts/check-no-custom-css.sh
           ./scripts/check-readme-assets.sh
+          ./scripts/check-macos-signing.sh
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@1.94.0
@@ -118,12 +119,83 @@ jobs:
           fi
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
 
+      # --- macOS Developer ID signing & Apple notarization -------------------
+      # All steps below are no-ops when the Apple secrets are not configured,
+      # so an unsigned build is still produced (ad-hoc signed) for forks.
+      - name: Import Apple Developer ID certificate
+        if: matrix.platform == 'macos-aarch64'
+        shell: bash
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "${APPLE_CERTIFICATE:-}" ] || [ -z "${APPLE_CERTIFICATE_PASSWORD:-}" ]; then
+            echo "::warning::APPLE_CERTIFICATE / APPLE_CERTIFICATE_PASSWORD not configured - building unsigned (ad-hoc) macOS bundle."
+            exit 0
+          fi
+          KEYCHAIN_PASSWORD="${KEYCHAIN_PASSWORD:-$(head -c 24 /dev/urandom | base64)}"
+          echo "$APPLE_CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" build.keychain
+          security default-keychain -s build.keychain
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" build.keychain
+          security set-keychain-settings -t 3600 -u build.keychain
+          security import "$RUNNER_TEMP/certificate.p12" -k build.keychain \
+            -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: \
+            -s -k "$KEYCHAIN_PASSWORD" build.keychain
+          CERT_ID=$(security find-identity -v -p codesigning build.keychain \
+            | grep "Developer ID Application" | head -1 | awk -F'"' '{print $2}')
+          if [ -z "$CERT_ID" ]; then
+            echo "::error::No 'Developer ID Application' identity found in the imported certificate."
+            exit 1
+          fi
+          echo "APPLE_SIGNING_IDENTITY=$CERT_ID" >> "$GITHUB_ENV"
+          echo "Signing identity: $CERT_ID"
+
+      - name: Prepare Apple notarization credentials
+        if: matrix.platform == 'macos-aarch64'
+        shell: bash
+        env:
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          # The bundler only accepts the Apple ID route when id + password + team id
+          # are all present (a partial set is a hard error), so export exactly one
+          # complete credential set - never a half-configured one.
+          if [ -n "${APPLE_API_KEY:-}" ] && [ -n "${APPLE_API_ISSUER:-}" ] && [ -n "${APPLE_API_KEY_P8:-}" ]; then
+            printf '%s' "$APPLE_API_KEY_P8" > "$RUNNER_TEMP/AuthKey.p8"
+            {
+              echo "APPLE_API_KEY=$APPLE_API_KEY"
+              echo "APPLE_API_ISSUER=$APPLE_API_ISSUER"
+              echo "APPLE_API_KEY_PATH=$RUNNER_TEMP/AuthKey.p8"
+            } >> "$GITHUB_ENV"
+            echo "Notarization: App Store Connect API key"
+          elif [ -n "${APPLE_ID:-}" ] && [ -n "${APPLE_PASSWORD:-}" ] && [ -n "${APPLE_TEAM_ID:-}" ]; then
+            {
+              echo "APPLE_ID=$APPLE_ID"
+              echo "APPLE_PASSWORD=$APPLE_PASSWORD"
+              echo "APPLE_TEAM_ID=$APPLE_TEAM_ID"
+            } >> "$GITHUB_ENV"
+            echo "Notarization: Apple ID + app-specific password"
+          else
+            echo "::warning::No complete notarization credential set configured - the bundle will be signed but NOT notarized."
+          fi
+
       - name: Build and upload Tauri release bundles
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
         with:
           projectPath: apps/desktop
           tagName: ${{ steps.meta.outputs.tag }}
@@ -135,7 +207,8 @@ jobs:
             下载对应平台安装包后直接安装即可使用，已安装旧版本将在启动时自动检测更新。
 
             ### macOS 首次安装说明
-            开源版暂未接入 Apple Developer ID 公证，浏览器下载的 `.dmg` 安装后若提示「“Parity.app”已损坏，无法打开」，请将 `Parity.app` 拖入「应用程序」后在终端执行（如提示权限不足请加 `sudo`）：
+            macOS 安装包使用 Developer ID 签名并已通过 Apple 公证，直接打开即可安装。
+            若浏览器下载后仍提示「“Parity.app”已损坏，无法打开」（仅早期未公证版本会出现），请将 `Parity.app` 拖入「应用程序」后在终端执行（如提示权限不足请加 `sudo`）：
             ```bash
             xattr -dr com.apple.quarantine /Applications/Parity.app
             ```
@@ -144,3 +217,26 @@ jobs:
           prerelease: false
           includeUpdaterJson: true
           args: ${{ matrix.args }}
+
+      # Notarization auth problems fail soft inside the bundler: the build can
+      # succeed with a signed-but-un-notarized app. Verify the stapled ticket
+      # explicitly - the release stays a draft until it is published by hand.
+      - name: Verify macOS signature and notarization ticket
+        if: matrix.platform == 'macos-aarch64'
+        shell: bash
+        run: |
+          set -euo pipefail
+          APP=$(find "$GITHUB_WORKSPACE/apps/desktop/src-tauri/target" -maxdepth 6 \
+            -type d -name "Parity.app" | head -1)
+          if [ -z "$APP" ]; then
+            echo "::error::Built Parity.app not found."
+            exit 1
+          fi
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          codesign -dvv --entitlements - "$APP" 2>&1 | grep -E "flags|Authority|allow-" || true
+          if [ -n "${APPLE_SIGNING_IDENTITY:-}" ]; then
+            xcrun stapler validate "$APP"
+            echo "Notarization ticket validated."
+          else
+            echo "::warning::No signing identity configured - skipped the notarization ticket check."
+          fi

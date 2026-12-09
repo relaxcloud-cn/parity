@@ -136,7 +136,7 @@
 | Linux (x64) | `.deb` / `.rpm` / `.AppImage` |
 
 > **macOS 首次打开提示「已损坏，无法打开」？**
-> 开源版为自签名（未购买 Apple Developer ID 公证），浏览器下载的文件会被附加隔离属性（`com.apple.quarantine`）。把 `Parity.app` 拖入「应用程序」后执行：
+> 官方 Release 的 macOS 安装包已用 Developer ID 签名并通过 Apple 公证，拖入「应用程序」直接打开即可。若你拿到的是早期未公证版本（浏览器下载会被附加隔离属性 `com.apple.quarantine`），把 `Parity.app` 拖入「应用程序」后执行：
 > ```bash
 > xattr -dr com.apple.quarantine /Applications/Parity.app
 > ```
@@ -248,7 +248,6 @@ flowchart LR
 |---|---|
 | 更多收件箱与费控连接器 | Outlook / Gmail / 钉钉 / 企业微信 / 自建费控系统 |
 | 更多票据解析器 | 境外 receipt 版式、酒店 folio、信用卡水单、更多行程单平台 |
-| macOS Apple 公证与签名 | 消除 `xattr` 步骤，下载即装即用 |
 | MCP 生态 | 官方 Registry 同步、社区服务器一键安装与版本升级 |
 | 可视化规则编辑器 | 把 YAML 规则与报销模板变成表单配置 |
 

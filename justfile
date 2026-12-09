@@ -29,6 +29,10 @@ check-no-custom-css:
 check-readme-assets:
     ./scripts/check-readme-assets.sh
 
+# 校验 macOS 签名 / 公证配置（entitlements 必须是 XML plist，工作流必须含签名与公证步骤）
+check-macos-signing:
+    ./scripts/check-macos-signing.sh
+
 # 运行 Rust 静态检查（fmt + clippy -D warnings）
 lint-rust:
     cargo fmt --all -- --check
@@ -43,7 +47,7 @@ lint-web:
     fi
 
 # 全量 Lint 门禁
-lint: check-size check-privacy check-no-custom-css check-readme-assets lint-rust lint-web
+lint: check-size check-privacy check-no-custom-css check-readme-assets check-macos-signing lint-rust lint-web
 
 # 运行全部测试
 test:
