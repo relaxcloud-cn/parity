@@ -2,7 +2,7 @@
   <img src="docs/assets/parity-logo.svg" alt="Parity" width="88" />
 
   <h1>Parity（对数）</h1>
-  <p><b>本地优先的智能发票报销工作台</b><br/>把月底的「找票 → 配对 → 防重 → 贴票 → 打印 → 提交」压缩成一格格可点确认的卡片。</p>
+  <p><b>本地优先的 Agent-Native 智能报销工作台</b><br/>说一句「帮我整理本月报销」，Agent 自动去邮箱找票、抓取开票短链、配对行程、查重归类、生成贴票单与打印包——只在需要你拍板的地方弹出确认卡。</p>
 
   <p>
     <a href="https://github.com/relaxcloud-cn/parity/releases/latest"><img src="https://img.shields.io/github/v/release/relaxcloud-cn/parity?label=Release&color=10B981&sort=semver" alt="Latest Release" /></a>
@@ -27,13 +27,13 @@
 <table>
 <tr>
 <td width="50%" valign="top"><b>你现在的月底</b><br/><br/>翻邮箱找 PDF/OFD → 云端开票短链一个个点开 → 网约车发票和行程单手动配对 → 担心 12306 补开票重复报 → 按模板贴票 → 拼版打印 → 手填审批单。<br/><br/>3 小时，5 次返工，1 次被财务打回。</td>
-<td width="50%" valign="top"><b>用 Parity</b><br/><br/>拖进「待报销票夹」→ 月底一键移入批次 → Agent 用确定性工具核验（防重 / 抬头 / 替票隔离）→ 存疑处弹卡片，你点一下确认 → 生成 1:1 贴票单 + A4 一页两张拼版 PDF → Dry-Run 核对后提交。<br/><br/>30 分钟，零返工，全程可追溯。</td>
+<td width="50%" valign="top"><b>用 Parity</b><br/><br/>一句话交给 Agent：自动去邮箱（IMAP / 飞书邮箱）搜票、打开云端开票短链下载原件，随手丢进票夹的票据也一并纳入 → 按你的报销记忆自动配对、防重、校验抬头与隔离替票 → 存疑处弹出可点确认卡，你只需拍板 → 生成 1:1 贴票单 + A4 一页两张拼版 PDF → Dry-Run 核对后提交。<br/><br/>30 分钟，零返工，全程可追溯。</td>
 </tr>
 </table>
 
 **三条不可让步的底线**
 
-1. **算账不交给大模型**：金额全程整型 `i64`（分），去重、抬头校验、汇总、拼版由 Rust 确定性工具执行并落盘本地 SQLite 账本。
+1. **算账不交给大模型**：金额精确到分、零浮点误差；去重、抬头校验、汇总、拼版全部由本地确定性工具执行并落盘 SQLite 账本。
 2. **写操作不静默发生**：提交审批等外部写操作必须先出 Dry-Run 确认卡，凭一次性令牌执行。
 3. **数据不离开本机**：发票原件、账本、报销记忆全部本地存储；只有你主动配置与主动拉取时才出网。
 
@@ -62,9 +62,9 @@
 
 ## 核心能力
 
-### 收票 · 随手丢进来就行
-- **待报销票夹（Inbox）**：PDF / OFD / 图片拖入即收，按「正常票 / 替票 / 待补票」分池，月底一键移入批次。
-- **多源采集**：通用 IMAP / POP3 邮箱、飞书邮箱、本地文件夹、云端开票短链（无头浏览器兜底），票据进来先落本地再解析。
+### 收票 · Agent 自动翻邮箱，也支持随手丢
+- **Agent 自动找票**：按你的时间范围与出差/项目上下文，自动检索通用 IMAP / POP3 邮箱与飞书邮箱，提取 PDF / OFD 附件，并自动追踪云端开票短链（含 SPA 无头浏览器兜底），原件先落本地再解析。
+- **待报销票夹（Inbox）**：零散收到的 PDF / OFD / 截图也能随时拖入，按「正常票 / 替票 / 待补票」分池，月底一键移入批次交给 Agent 统一处理。
 - **中国电子发票开箱可用**：12306 OFD/PDF 解析、网约车发票 + 行程单自动配对、本地 OCR 与多模态视觉兜底。
 
 ### 核验 · 少问一句，也绝不多算错一分
@@ -93,7 +93,7 @@
 
 | | 手工 Excel | 直接丢给 ChatGPT / Claude | 传统费控 SaaS | **Parity** |
 |---|---|---|---|---|
-| 金额精度 | 单元格浮点，月末对不上 | 大模型算账会漂移 | 平台侧计算，规则黑盒 | `i64` 整分 + Rust 确定性工具 |
+| 金额精度 | 单元格浮点，月末对不上 | 大模型算账会漂移 | 平台侧计算，规则黑盒 | 精确到分 + 本地确定性算账 |
 | 重复报销 | 全靠人眼 | 只提醒，不会拦 | 规则死板 | 强主键 + 业务指纹双层，拦 180 天补开票 |
 | 无票支出 | 塞进备注里 | 混进正常票 | 直接拒收 | 正常票 / 替票 / 待补票三池隔离，替票也要过校验 |
 | 数据归属 | 表格上云 | 内容上云 | 全部上云 | Local-First，原件与账本只在本机 |
@@ -268,13 +268,5 @@ Parity 面向真实财务票据场景设计，仓库强制执行多层隐私防�
 ## 参与贡献与开源协议
 
 欢迎通过 Issue 或 Pull Request 参与共建！提交前请阅读 [CONTRIBUTING.md](CONTRIBUTING.md) 与 [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)，并确保 `just ci` 全部通过。
-
-<p align="center">
-  <img src="https://img.shields.io/badge/Rust-2024%20Edition-orange.svg" alt="Rust 2024" />
-  <img src="https://img.shields.io/badge/Tauri-v2-24C8D8.svg" alt="Tauri v2" />
-  <img src="https://img.shields.io/badge/React-19-61DAFB.svg" alt="React 19" />
-  <img src="https://img.shields.io/badge/Protocol-AG--UI-7C3AED.svg" alt="AG-UI" />
-  <img src="https://img.shields.io/badge/Privacy-Local--First-10B981.svg" alt="Local-First" />
-</p>
 
 本项目基于 [MIT License](LICENSE) 开源。

@@ -2,7 +2,7 @@
   <img src="docs/assets/parity-logo.svg" alt="Parity" width="88" />
 
   <h1>Parity（对数）</h1>
-  <p><b>A local-first, deterministic expense &amp; invoice agent workbench</b><br/>Turns "find → pair → dedupe → paste → print → submit" into a stream of one-click confirmation cards.</p>
+  <p><b>A local-first, agent-native expense &amp; invoice workbench</b><br/>Say "reconcile this month's expenses" — the agent hunts your mailbox for invoices, fetches cloud links, pairs itineraries, dedupes, builds cover sheets &amp; print packets, and only asks you via one-click confirmation cards.</p>
 
   <p>
     <a href="https://github.com/relaxcloud-cn/parity/releases/latest"><img src="https://img.shields.io/github/v/release/relaxcloud-cn/parity?label=Release&color=10B981&sort=semver" alt="Latest Release" /></a>
@@ -27,13 +27,13 @@
 <table>
 <tr>
 <td width="50%" valign="top"><b>Month-end, today</b><br/><br/>Dig through mail for PDFs and OFD files → click every cloud invoice link → manually pair ride-hailing invoices with trip itineraries → worry about a re-issued train ticket being reimbursed twice → paste tickets onto templates → impose pages → fill the approval form by hand.<br/><br/>3 hours, 5 revisions, 1 rejection from finance.</td>
-<td width="50%" valign="top"><b>With Parity</b><br/><br/>Drop files into the <b>Inbox</b> → promote them into a batch in one click → the agent runs deterministic checks (dedupe, buyer tax ID, substitute isolation) → anything ambiguous becomes a card you click once → generate 1:1 cover sheets + 2-up A4 imposition → submit after a Dry-Run review.<br/><br/>30 minutes, zero revisions, fully auditable.</td>
+<td width="50%" valign="top"><b>With Parity</b><br/><br/>Hand it to the agent in one prompt: it scans your mailbox (IMAP / Feishu Mail) for invoices, opens cloud invoice links and pulls in anything dropped into your <b>Inbox</b> → pairs itineraries, dedupes, checks tax IDs and isolates substitutes using your habit memory → surfaces one-click cards only where human judgment is needed → generates 1:1 cover sheets + 2-up A4 imposition → submits after a Dry-Run review.<br/><br/>30 minutes, zero revisions, fully auditable.</td>
 </tr>
 </table>
 
 **Three non-negotiable guarantees**
 
-1. **No LLM arithmetic.** Every amount is an integer `i64` in minor units. Deduplication, buyer-tax-ID validation, aggregation and page imposition run as deterministic Rust tools backed by a local SQLite ledger.
+1. **No LLM arithmetic.** Amounts are stored in exact minor units with zero floating-point drift; deduplication, tax-ID checks, aggregation and page imposition all run as deterministic local tools backed by SQLite.
 2. **No silent writes.** External write actions (approval submission, mail sends) must clear a Dry-Run confirmation card backed by a one-shot token.
 3. **No data egress by default.** Originals, the ledger and your habit memory live on your machine. Parity only talks to the network when you configure a provider or explicitly pull mail / links.
 
@@ -64,9 +64,9 @@
 
 ## Feature tour
 
-### Ingest — drop it in, keep working
-- **Inbox**: PDF / OFD / images land in a triage queue split into *normal · substitute · pending-receipt*, promoted into a batch when the month closes.
-- **Many sources**: generic IMAP / POP3 mail, local folders, drag & drop, and cloud invoice short links (with a headless-browser fallback for SPA-only issuers).
+### Ingest — the agent hunts your mailbox for you
+- **Autonomous mailbox search**: given a date window or trip context, the agent searches generic IMAP / POP3 and Feishu Mail, pulls PDF / OFD attachments, and follows cloud invoice short links (with a headless-browser fallback for SPA-only issuers) — saving originals locally before parsing.
+- **Inbox**: stray PDFs, OFD files and screenshots can also be dropped in anytime, triaged into *normal · substitute · pending-receipt* and promoted into a batch at month end.
 - **China e-invoice support out of the box**: 12306 OFD/PDF parsing, ride-hailing invoice + itinerary pairing, local OCR and a multimodal VLM fallback — shipped as ready-to-use connectors and skill packs, not as a hard dependency.
 
 ### Verify — ask less, but never mis-compute
@@ -95,7 +95,7 @@
 
 | | Spreadsheet by hand | Paste it into ChatGPT / Claude | Traditional expense SaaS | **Parity** |
 |---|---|---|---|---|
-| Money precision | Floating-point cells, drifts at month end | The model hallucinates totals | Vendor-side math, black-box rules | Integer-cent `i64` + deterministic Rust tools |
+| Money precision | Floating-point cells, drifts at month end | The model hallucinates totals | Vendor-side math, black-box rules | Exact minor units + deterministic local math |
 | Duplicate claims | Purely human vigilance | Warns, never blocks | Rigid rules | Strong key + business fingerprint, catches re-issued tickets |
 | Expenses without a receipt | Buried in a notes column | Mixed in with real invoices | Rejected outright | Three isolated pools; substitutes still validated |
 | Data custody | Sheet goes to the cloud | Content goes to the cloud | Everything goes to the cloud | Local-first: originals and ledger stay on your disk |
@@ -268,13 +268,5 @@ flowchart LR
 ## Contributing & license
 
 Contributions are welcome! Please read [CONTRIBUTING.md](CONTRIBUTING.md) and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md), and make sure `just ci` passes before opening a PR.
-
-<p align="center">
-  <img src="https://img.shields.io/badge/Rust-2024%20Edition-orange.svg" alt="Rust 2024" />
-  <img src="https://img.shields.io/badge/Tauri-v2-24C8D8.svg" alt="Tauri v2" />
-  <img src="https://img.shields.io/badge/React-19-61DAFB.svg" alt="React 19" />
-  <img src="https://img.shields.io/badge/Protocol-AG--UI-7C3AED.svg" alt="AG-UI" />
-  <img src="https://img.shields.io/badge/Privacy-Local--First-10B981.svg" alt="Local-First" />
-</p>
 
 Licensed under the [MIT License](LICENSE).
