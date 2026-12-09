@@ -100,6 +100,8 @@ pub fn build_runtime_and_status(
             config_path.to_path_buf(),
         );
         register_codemode_tool(&mut registry);
+        let mcp_servers = crate::mcp_store::load_discovered_mcp_servers(config_path);
+        invoice_agent::mcp::register_discovered_mcp_tools(&mcp_servers, &mut registry);
         let telemetry = Arc::new(TelemetrySink::new(
             "data/logs/invoice-agent.jsonl",
             "data/traces",

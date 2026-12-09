@@ -2,6 +2,7 @@ pub mod agui;
 pub mod compaction;
 pub mod error;
 pub mod llm;
+pub mod mcp;
 pub mod openai;
 pub mod runtime;
 pub mod session;

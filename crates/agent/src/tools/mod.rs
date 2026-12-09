@@ -14,6 +14,7 @@ pub mod ingest_tools;
 pub mod ledger_tools;
 pub mod mail_tools;
 pub mod ocr_tools;
+pub mod rail_tools;
 pub mod search_tools;
 pub mod skill_tools;
 pub mod substitute_tools;
@@ -39,6 +40,7 @@ use ingest_tools::{FetchUrlTool, LedgerUpsertTool};
 use ledger_tools::{DedupCheckTool, LedgerQueryTool, MemorySaveTool};
 use mail_tools::{MailListAccountsTool, MailReadTool, MailSearchTool};
 use ocr_tools::OcrImageTool;
+use rail_tools::RailRouteLookupTool;
 use search_tools::WebSearchTool;
 use skill_tools::{LoadSkillTool, RunSkillScriptTool};
 use substitute_tools::SubstitutePairTool;
@@ -80,6 +82,7 @@ pub fn register_builtin_tools(
     registry.register(Arc::new(LoadSkillTool::new(PathBuf::from("skills"))));
     registry.register(Arc::new(RunSkillScriptTool::new(PathBuf::from("skills"))));
     registry.register(Arc::new(WebSearchTool::new()));
+    registry.register(Arc::new(RailRouteLookupTool::new()));
     registry.register(Arc::new(ReadArtifactTool::new(Arc::new(
         ArtifactStore::new("data/artifacts"),
     ))));

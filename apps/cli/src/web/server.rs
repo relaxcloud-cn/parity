@@ -464,6 +464,7 @@ fn build_router(state: ServerState) -> Router {
         .route("/api/feishu/import-local", post(post_import_local_lark_cli))
         .merge(crate::web::feishu_approvals::approval_router())
         .merge(crate::web::inbox::inbox_router())
+        .merge(crate::web::mcp_api::mcp_router())
         .merge(crate::web::storage_stats::storage_router())
         .with_state(state)
 }

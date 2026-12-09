@@ -16,6 +16,7 @@ pub(crate) mod kickoff;
 pub(crate) mod ledger_stats;
 pub(crate) mod ledger_stats_dto;
 pub(crate) mod llm_discover;
+pub(crate) mod mcp_api;
 pub(crate) mod print;
 pub(crate) mod print_booklet;
 pub(crate) mod rules;

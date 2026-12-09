@@ -13,6 +13,7 @@ use invoice_agent::tools::file_tools::InspectFileTool;
 use invoice_agent::tools::fx_tools::FxConvertTool;
 use invoice_agent::tools::ingest_tools::{FetchUrlTool, LedgerUpsertTool};
 use invoice_agent::tools::ledger_tools::{DedupCheckTool, LedgerQueryTool};
+use invoice_agent::tools::rail_tools::RailRouteLookupTool;
 use invoice_agent::tools::search_tools::WebSearchTool;
 use invoice_agent::tools::{register_mail_sources, register_ocr_fallback_tools};
 use invoice_core::db::INBOX_BATCH_ID;
@@ -85,6 +86,7 @@ fn build_inbox_tools(state: &ServerState) -> ToolRegistry {
     registry.register(Arc::new(InspectFileTool::new(cfg.clone())));
     registry.register(Arc::new(FxConvertTool::new(Arc::clone(&state.ledger))));
     registry.register(Arc::new(WebSearchTool::new()));
+    registry.register(Arc::new(RailRouteLookupTool::new()));
     if !cfg.allowed_download_domains.is_empty() {
         registry.register(Arc::new(FetchUrlTool::new(
             cfg.allowed_download_domains.clone(),
@@ -98,6 +100,8 @@ fn build_inbox_tools(state: &ServerState) -> ToolRegistry {
         let ocr: Arc<dyn invoice_ingest::ocr::OcrEngine> = state.ocr_engine.clone();
         register_ocr_fallback_tools(&mut registry, &cfg, ocr);
     }
+    let mcp_servers = crate::mcp_store::load_discovered_mcp_servers(&state.config_path);
+    invoice_agent::mcp::register_discovered_mcp_tools(&mcp_servers, &mut registry);
     registry
 }
 
