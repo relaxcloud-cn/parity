@@ -137,13 +137,6 @@ Yes. Every deterministic capability is exposed as an atomic CLI tool (`invoice-c
 | Windows (x64) | `.msi` / `.exe` |
 | Linux (x64) | `.deb` / `.rpm` / `.AppImage` |
 
-> **macOS says "Parity.app is damaged and can't be opened"?**
-> Official release builds are signed with a Developer ID certificate and notarized by Apple — drag them into `/Applications` and open. Older, un-notarized builds are quarantined by Gatekeeper; for those, run:
-> ```bash
-> xattr -dr com.apple.quarantine /Applications/Parity.app
-> ```
-> (Or cancel and use **System Settings → Privacy & Security → Open Anyway**.)
-
 **② Point it at a model (~30 seconds)**
 Settings → Model configuration → pick a provider → paste an API key → save. Keys stay on this machine; Ollama or LM Studio gives you a fully offline setup.
 

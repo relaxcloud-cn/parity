@@ -208,14 +208,6 @@ jobs:
 
             跨平台桌面端安装包（macOS Apple Silicon / Linux x86_64 / Windows x86_64）。
             下载对应平台安装包后直接安装即可使用，已安装旧版本将在启动时自动检测更新。
-
-            ### macOS 首次安装说明
-            macOS 安装包使用 Developer ID 签名并已通过 Apple 公证，直接打开即可安装。
-            若浏览器下载后仍提示「“Parity.app”已损坏，无法打开」（仅早期未公证版本会出现），请将 `Parity.app` 拖入「应用程序」后在终端执行（如提示权限不足请加 `sudo`）：
-            ```bash
-            xattr -dr com.apple.quarantine /Applications/Parity.app
-            ```
-            或前往 **系统设置 → 隐私与安全性** 底部点击 **「仍要打开」**。
           releaseDraft: true
           prerelease: false
           includeUpdaterJson: true

@@ -135,13 +135,6 @@
 | Windows (x64) | `.msi` / `.exe` |
 | Linux (x64) | `.deb` / `.rpm` / `.AppImage` |
 
-> **macOS 首次打开提示「已损坏，无法打开」？**
-> 官方 Release 的 macOS 安装包已用 Developer ID 签名并通过 Apple 公证，拖入「应用程序」直接打开即可。若你拿到的是早期未公证版本（浏览器下载会被附加隔离属性 `com.apple.quarantine`），把 `Parity.app` 拖入「应用程序」后执行：
-> ```bash
-> xattr -dr com.apple.quarantine /Applications/Parity.app
-> ```
-> 或先点「取消」，再到 **系统设置 → 隐私与安全性** 底部点击 `Parity.app` 旁的 **「仍要打开」**。
-
 **② 配一个大模型（约 30 秒）**
 设置 → 大模型配置 → 选厂商 → 填 API Key → 保存。Key 只保存在本机，不进任何账号体系；用 Ollama / LM Studio 可完全离线运行。
 
