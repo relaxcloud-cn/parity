@@ -1,5 +1,7 @@
 import { Badge } from "@astryxdesign/core/Badge";
 import { Button } from "@astryxdesign/core/Button";
+import { EmptyState } from "@astryxdesign/core/EmptyState";
+import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import { HStack } from "@astryxdesign/core/Stack";
 import { Text } from "@astryxdesign/core/Text";
 import {
@@ -16,7 +18,56 @@ import {
 } from "lucide-react";
 import type { RefObject } from "react";
 import { UPLOAD_ACCEPT } from "../../lib/uploadApi";
-import type { UploadedAttachment } from "../../types/agui";
+import type { InvoiceRole, UploadedAttachment } from "../../types/agui";
+
+function tabLabel(base: string, count: number): string {
+  return count > 0 ? `${base} ${count}` : base;
+}
+
+export function InboxRoleFilterBar({
+  value,
+  counts,
+  onChange,
+}: {
+  value: InvoiceRole;
+  counts: Record<InvoiceRole, number>;
+  onChange: (role: InvoiceRole) => void;
+}) {
+  return (
+    <div className="px-4 py-2">
+      <SegmentedControl
+        label="票据类型"
+        size="sm"
+        layout="fill"
+        value={value}
+        onChange={(val) => onChange(val as InvoiceRole)}
+      >
+        <SegmentedControlItem value="normal" label={tabLabel("正常发票", counts.normal)} />
+        <SegmentedControlItem value="substitute" label={tabLabel("替票", counts.substitute)} />
+        <SegmentedControlItem
+          value="uninvoiced_expense"
+          label={tabLabel("待补票", counts.uninvoiced_expense)}
+        />
+      </SegmentedControl>
+    </div>
+  );
+}
+
+const ROLE_EMPTY_TITLE: Record<InvoiceRole, string> = {
+  normal: "暂无正常发票",
+  substitute: "暂无替票",
+  uninvoiced_expense: "暂无待补票",
+};
+
+export function InboxRoleEmptyState({ role }: { role: InvoiceRole }) {
+  return (
+    <EmptyState
+      isCompact
+      title={ROLE_EMPTY_TITLE[role]}
+      description="右键任意票据可快速切换票据类型，或直接拖入新票。"
+    />
+  );
+}
 
 export function InboxTopHeader({
   activeCount,

@@ -47,6 +47,7 @@ export function InboxFooterBar({
   selectedCount,
   chosenCount,
   chosenCents,
+  unitLabel,
   activeBatchTitle,
   promoting,
   onImportCurrent,
@@ -55,6 +56,7 @@ export function InboxFooterBar({
   selectedCount: number;
   chosenCount: number;
   chosenCents: number;
+  unitLabel: string;
   activeBatchTitle: string | null;
   promoting: boolean;
   onImportCurrent: () => void;
@@ -64,7 +66,9 @@ export function InboxFooterBar({
     <div className="flex flex-wrap items-center justify-between gap-2 bg-muted/40 px-4 py-3">
       <div>
         <div className="text-[11px] text-secondary">
-          {selectedCount > 0 ? `已选 ${chosenCount} 份` : `共 ${chosenCount} 份待报销`}
+          {selectedCount > 0
+            ? `已选 ${chosenCount} ${unitLabel}`
+            : `共 ${chosenCount} ${unitLabel}`}
         </div>
         <div className="tabular-nums text-[15px] font-bold text-primary">
           ¥{fmtCents(chosenCents)}

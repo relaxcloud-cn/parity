@@ -4,18 +4,19 @@ import { ContextMenu, type ContextMenuOption } from "@astryxdesign/core/ContextM
 import {
   ArrowRightCircle,
   Ban,
-  Check,
-  Clock3,
   ExternalLink,
   Eye,
+  FileText,
   Pencil,
   PlusCircle,
+  Receipt,
+  Repeat2,
   RotateCcw,
   Trash2,
 } from "lucide-react";
 import { useState } from "react";
 import { openCloudInvoiceDownload } from "../../lib/cloudDownload";
-import type { InvoiceCategory, InvoiceRow, InvoiceStatus } from "../../types/agui";
+import type { InvoiceCategory, InvoiceRole, InvoiceRow, InvoiceStatus } from "../../types/agui";
 import { type InboxRowEditPatch, InboxRowInlineEditor } from "./InboxRowInlineEditor";
 
 export type { InboxRowEditPatch };
@@ -36,6 +37,7 @@ interface Props {
   onPreview: (id: string) => void;
   onImportToBatch: (id: string) => void;
   onCreateBatchWithSingle: (id: string) => void;
+  onChangeRole: (id: string, role: InvoiceRole) => void;
   onChangeStatus: (id: string, status: InvoiceStatus) => void;
   onSaveEdit: (patch: InboxRowEditPatch) => Promise<void>;
   onDelete: (id: string) => void;
@@ -58,6 +60,7 @@ function buildInboxRowMenuItems(params: {
   onPreview: (id: string) => void;
   onImportToBatch: (id: string) => void;
   onCreateBatchWithSingle: (id: string) => void;
+  onChangeRole: (id: string, role: InvoiceRole) => void;
   onChangeStatus: (id: string, status: InvoiceStatus) => void;
   onDelete: (id: string) => void;
 }): ContextMenuOption[] {
@@ -97,6 +100,7 @@ function buildInboxRowMenuItems(params: {
   });
 
   items.push({ type: "divider" });
+  const role: InvoiceRole = row.role ?? "normal";
   if (isDup) {
     items.push({
       id: "restore-dup",
@@ -105,20 +109,28 @@ function buildInboxRowMenuItems(params: {
       onClick: () => params.onChangeStatus(row.id, "confirmed"),
     });
   } else {
-    if (row.status !== "confirmed") {
+    if (role !== "normal") {
       items.push({
-        id: "mark-ready",
-        label: "标记为已就绪",
-        icon: <Check size={14} />,
-        onClick: () => params.onChangeStatus(row.id, "confirmed"),
+        id: "role-normal",
+        label: "归为正常发票",
+        icon: <FileText size={14} />,
+        onClick: () => params.onChangeRole(row.id, "normal"),
       });
     }
-    if (row.status !== "pending") {
+    if (role !== "substitute") {
       items.push({
-        id: "mark-pending",
-        label: "标记为待完善",
-        icon: <Clock3 size={14} />,
-        onClick: () => params.onChangeStatus(row.id, "pending"),
+        id: "role-substitute",
+        label: "归为替票",
+        icon: <Repeat2 size={14} />,
+        onClick: () => params.onChangeRole(row.id, "substitute"),
+      });
+    }
+    if (role !== "uninvoiced_expense") {
+      items.push({
+        id: "role-uninvoiced",
+        label: "归为待补票",
+        icon: <Receipt size={14} />,
+        onClick: () => params.onChangeRole(row.id, "uninvoiced_expense"),
       });
     }
     items.push({
@@ -165,6 +177,7 @@ export function InboxInvoiceRow({
   onPreview,
   onImportToBatch,
   onCreateBatchWithSingle,
+  onChangeRole,
   onChangeStatus,
   onSaveEdit,
   onDelete,
@@ -182,6 +195,7 @@ export function InboxInvoiceRow({
     onPreview,
     onImportToBatch,
     onCreateBatchWithSingle,
+    onChangeRole,
     onChangeStatus,
     onDelete,
   });

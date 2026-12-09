@@ -1,7 +1,5 @@
 import { Card } from "@astryxdesign/core/Card";
 import { Divider } from "@astryxdesign/core/Divider";
-import { EmptyState } from "@astryxdesign/core/EmptyState";
-import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import { VStack } from "@astryxdesign/core/Stack";
 import { UploadCloud } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -11,15 +9,25 @@ import { deleteInboxInvoices, fetchInbox, promoteInboxInvoices } from "../../lib
 import { uploadLocalFiles } from "../../lib/uploadApi";
 import { useInboxIngestStore } from "../../lib/useInboxIngestStore";
 import { useWorkbenchStore } from "../../lib/useWorkbenchStore";
-import type { InvoiceRow, InvoiceStatus, UploadedAttachment } from "../../types/agui";
+import type { InvoiceRole, InvoiceRow, InvoiceStatus, UploadedAttachment } from "../../types/agui";
 import { parseCents } from "../sheets/sheetFormat";
 import { InboxActivityCard } from "./InboxActivityCard";
 import { PendingCloudDownloadsBar } from "./InboxChatParts";
 import { InboxDuplicatesSection, InboxFooterBar } from "./InboxFooterSection";
-import { InboxEmptyDropZone, InboxNoteBar, InboxTopHeader } from "./InboxHeaderBars";
+import {
+  InboxEmptyDropZone,
+  InboxNoteBar,
+  InboxRoleEmptyState,
+  InboxRoleFilterBar,
+  InboxTopHeader,
+} from "./InboxHeaderBars";
 import { InboxInvoiceRow, type InboxRowEditPatch, isInboxDuplicate } from "./InboxInvoiceRow";
 
-type InboxFilter = "all" | "pending" | "confirmed";
+const ROLE_UNIT_LABEL: Record<InvoiceRole, string> = {
+  normal: "份正常发票",
+  substitute: "份替票",
+  uninvoiced_expense: "笔待补票",
+};
 
 export function InboxView() {
   const {
@@ -57,7 +65,7 @@ export function InboxView() {
     );
 
   const [invoices, setInvoices] = useState<InvoiceRow[]>(() => latestInvoices ?? []);
-  const [filter, setFilter] = useState<InboxFilter>("all");
+  const [roleFilter, setRoleFilter] = useState<InvoiceRole>("normal");
   const [showDuplicates, setShowDuplicates] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [dragging, setDragging] = useState(false);
@@ -149,14 +157,18 @@ export function InboxView() {
   const activeInvoices = useMemo(() => invoices.filter((r) => !isInboxDuplicate(r)), [invoices]);
   const duplicateInvoices = useMemo(() => invoices.filter(isInboxDuplicate), [invoices]);
 
+  const roleCounts = useMemo(
+    () => ({
+      normal: activeInvoices.filter((r) => (r.role ?? "normal") === "normal").length,
+      substitute: activeInvoices.filter((r) => r.role === "substitute").length,
+      uninvoiced_expense: activeInvoices.filter((r) => r.role === "uninvoiced_expense").length,
+    }),
+    [activeInvoices],
+  );
+
   const visible = useMemo(
-    () =>
-      activeInvoices.filter((r) => {
-        if (filter === "all") return true;
-        if (filter === "confirmed") return r.status === "confirmed";
-        return r.status === "pending" || r.status === "needs_input";
-      }),
-    [activeInvoices, filter],
+    () => activeInvoices.filter((r) => (r.role ?? "normal") === roleFilter),
+    [activeInvoices, roleFilter],
   );
 
   const pendingCloudRows = useMemo(
@@ -215,6 +227,12 @@ export function InboxView() {
     }
   };
 
+  const handleChangeRole = (id: string, role: InvoiceRole) => {
+    void updateInvoice({ id, role }).then(() =>
+      fetchInbox().then((res) => syncInbox(res.invoices)),
+    );
+  };
+
   const handleChangeStatus = (id: string, status: InvoiceStatus) => {
     void updateInvoice({ id, status }).then(() =>
       fetchInbox().then((res) => syncInbox(res.invoices)),
@@ -246,6 +264,24 @@ export function InboxView() {
       setPromoting(false);
     }
   };
+
+  const renderRow = (row: InvoiceRow, isDuplicateRow: boolean) => (
+    <InboxInvoiceRow
+      key={row.id}
+      row={row}
+      checked={!isDuplicateRow && selectedIds.has(row.id)}
+      isNew={!isDuplicateRow && recentIds.includes(row.id)}
+      activeBatchTitle={activeBatchTitle}
+      onToggleSelect={toggleSelect}
+      onPreview={openOriginalPreview}
+      onImportToBatch={(id) => void promoteSingle(id, true)}
+      onCreateBatchWithSingle={(id) => void promoteSingle(id, false)}
+      onChangeRole={handleChangeRole}
+      onChangeStatus={handleChangeStatus}
+      onSaveEdit={handleSaveRowEdit}
+      onDelete={(id) => void handleDeleteIds([id])}
+    />
+  );
 
   return (
     <div
@@ -285,19 +321,14 @@ export function InboxView() {
 
           <Divider />
 
-          <div className="px-4 py-2">
-            <SegmentedControl
-              label="票夹筛选"
-              size="sm"
-              layout="fill"
-              value={filter}
-              onChange={(val) => setFilter(val as InboxFilter)}
-            >
-              <SegmentedControlItem value="all" label="全部" />
-              <SegmentedControlItem value="pending" label="待完善" />
-              <SegmentedControlItem value="confirmed" label="已就绪" />
-            </SegmentedControl>
-          </div>
+          <InboxRoleFilterBar
+            value={roleFilter}
+            counts={roleCounts}
+            onChange={(next) => {
+              setRoleFilter(next);
+              setSelectedIds(new Set());
+            }}
+          />
 
           <InboxNoteBar
             value={noteInput}
@@ -321,7 +352,7 @@ export function InboxView() {
                 {notice}
               </div>
             )}
-            {visible.length === 0 && (filter !== "all" || duplicateInvoices.length === 0) ? (
+            {visible.length === 0 && (roleFilter !== "normal" || duplicateInvoices.length === 0) ? (
               invoices.length === 0 ? (
                 <InboxEmptyDropZone
                   hasMail={hasMail}
@@ -330,51 +361,18 @@ export function InboxView() {
                   onSyncMail={() => void syncMail()}
                 />
               ) : (
-                <EmptyState
-                  isCompact
-                  title="该筛选下暂无票据"
-                  description="切换上方筛选查看全部。"
-                />
+                <InboxRoleEmptyState role={roleFilter} />
               )
             ) : (
-              visible.map((row) => (
-                <InboxInvoiceRow
-                  key={row.id}
-                  row={row}
-                  checked={selectedIds.has(row.id)}
-                  isNew={recentIds.includes(row.id)}
-                  activeBatchTitle={activeBatchTitle}
-                  onToggleSelect={toggleSelect}
-                  onPreview={openOriginalPreview}
-                  onImportToBatch={(id) => void promoteSingle(id, true)}
-                  onCreateBatchWithSingle={(id) => void promoteSingle(id, false)}
-                  onChangeStatus={handleChangeStatus}
-                  onSaveEdit={handleSaveRowEdit}
-                  onDelete={(id) => void handleDeleteIds([id])}
-                />
-              ))
+              visible.map((row) => renderRow(row, false))
             )}
 
-            {filter === "all" && (
+            {roleFilter === "normal" && (
               <InboxDuplicatesSection
                 rows={duplicateInvoices}
                 expanded={showDuplicates}
                 onToggle={() => setShowDuplicates((v) => !v)}
-                renderRow={(row) => (
-                  <InboxInvoiceRow
-                    key={row.id}
-                    row={row}
-                    checked={false}
-                    activeBatchTitle={activeBatchTitle}
-                    onToggleSelect={toggleSelect}
-                    onPreview={openOriginalPreview}
-                    onImportToBatch={(id) => void promoteSingle(id, true)}
-                    onCreateBatchWithSingle={(id) => void promoteSingle(id, false)}
-                    onChangeStatus={handleChangeStatus}
-                    onSaveEdit={handleSaveRowEdit}
-                    onDelete={(id) => void handleDeleteIds([id])}
-                  />
-                )}
+                renderRow={(row) => renderRow(row, true)}
               />
             )}
           </div>
@@ -385,6 +383,7 @@ export function InboxView() {
             selectedCount={selectedIds.size}
             chosenCount={chosenIds.length}
             chosenCents={chosenCents}
+            unitLabel={ROLE_UNIT_LABEL[roleFilter]}
             activeBatchTitle={activeThreadId ? activeBatchTitle : null}
             promoting={promoting}
             onImportCurrent={() => void handlePromote(true)}

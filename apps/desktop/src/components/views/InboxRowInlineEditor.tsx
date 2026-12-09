@@ -1,10 +1,11 @@
 import { Save, X } from "lucide-react";
 import { useState } from "react";
 import { COMMON_EXPENSE_TYPES } from "../../lib/expenseTypeUtils";
-import type { InvoiceCategory, InvoiceRow } from "../../types/agui";
+import type { InvoiceCategory, InvoiceRole, InvoiceRow } from "../../types/agui";
 
 export interface InboxRowEditPatch {
   id: string;
+  role: InvoiceRole;
   category: InvoiceCategory;
   expenseType: string;
   projectName: string;
@@ -20,6 +21,7 @@ export function InboxRowInlineEditor({
   onSave: (patch: InboxRowEditPatch) => Promise<void>;
   onCancel: () => void;
 }) {
+  const [role, setRole] = useState<InvoiceRole>(row.role ?? "normal");
   const [category, setCategory] = useState<InvoiceCategory>(row.category);
   const [expenseType, setExpenseType] = useState(row.expenseType ?? "");
   const [projectName, setProjectName] = useState(row.projectName ?? "");
@@ -31,6 +33,7 @@ export function InboxRowInlineEditor({
     try {
       await onSave({
         id: row.id,
+        role,
         category,
         expenseType: expenseType.trim(),
         projectName: projectName.trim(),
@@ -44,7 +47,19 @@ export function InboxRowInlineEditor({
 
   return (
     <div className="mt-2.5 space-y-2 border-t border-border pt-2.5 text-[12px]">
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <label className="block">
+          <span className="text-[11px] text-secondary">票据类型</span>
+          <select
+            value={role}
+            onChange={(e) => setRole(e.target.value as InvoiceRole)}
+            className="mt-1 w-full rounded-lg border border-border bg-muted px-2.5 py-1.5 text-[12px] text-primary outline-none focus:border-accent"
+          >
+            <option value="normal">正常发票</option>
+            <option value="substitute">替票</option>
+            <option value="uninvoiced_expense">待补票</option>
+          </select>
+        </label>
         <label className="block">
           <span className="text-[11px] text-secondary">报销分类</span>
           <select
