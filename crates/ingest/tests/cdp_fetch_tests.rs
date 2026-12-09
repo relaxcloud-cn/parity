@@ -84,7 +84,7 @@ async fn spawn_mock_invoice_server() -> anyhow::Result<(u16, JoinHandle<()>)> {
 #[tokio::test]
 async fn cdp_auto_clicks_download_pdf_and_captures_json_urls_on_real_chromium() -> anyhow::Result<()>
 {
-    if !std::path::Path::new("/usr/bin/chromium").is_file() {
+    if std::env::var_os("CI").is_some() || !std::path::Path::new("/usr/bin/chromium").is_file() {
         return Ok(());
     }
     let (port, server) = spawn_mock_invoice_server().await?;

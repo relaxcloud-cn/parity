@@ -229,7 +229,7 @@ async fn spawn_cdp_chromium(user_dir: &Path) -> Option<(Child, u16, String)> {
     let mut child = cmd.spawn().ok()?;
     let stderr = child.stderr.take()?;
     let mut lines = BufReader::new(stderr).lines();
-    let deadline = tokio::time::Instant::now() + Duration::from_secs(6);
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(15);
     while let Some(rem) = deadline.checked_duration_since(tokio::time::Instant::now()) {
         let line = tokio::time::timeout(rem, lines.next_line())
             .await
