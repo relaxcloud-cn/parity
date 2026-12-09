@@ -124,6 +124,11 @@ macOS 分发到 App Store 之外时，必须同时完成 **Developer ID 签名**
 
 #### 6.2.2 GitHub Actions Secrets
 
+> **前置条件（团队账号极易卡在这里）**：
+> 1. **只有 Account Holder 能创建 Developer ID 证书**。若证书由同事申请，私钥在对方机器上，需让对方导出 `.p12`，或由 Account Holder 重新申请一张。
+> 2. **团队账号默认没有 App Store Connect API 访问权**：首次进入 *Users and Access → Integrations* 可能只看到一个 **“Request Access”** 按钮，需由 Account Holder 提交申请并**等待 Apple 人工审核**（非实时）。审核通过后才出现创建密钥的界面。不想等审核就直接用下面的 **Apple ID 路线**。
+> 3. 团队成员默认都有 App Store Connect 访问权，但密钥创建仍需 **Admin 及以上**。
+
 在仓库 Settings → Secrets and variables → Actions 中配置：
 
 | Secret | 说明 |
@@ -135,7 +140,7 @@ macOS 分发到 App Store 之外时，必须同时完成 **Developer ID 签名**
 | `APPLE_API_ISSUER` | API Key 的 Issuer UUID |
 | `APPLE_API_KEY_P8` | 下载到的 `.p8` 内容（纯文本） |
 
-**或者**用 Apple ID 路线（三个必须**同时**存在，缺一会被 bundler 报错）：
+**或者**用 Apple ID 路线（三个必须**同时**存在，缺一会被 bundler 报错；**无需申请 API 访问、无需等待 Apple 审核，普通 Apple ID 即可**）：
 
 | Secret | 说明 |
 |---|---|
