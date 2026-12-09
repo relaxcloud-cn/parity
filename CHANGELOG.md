@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Product-grade README suite: value-first hero with logo, live Release / CI / License / Stars / Downloads badges and download CTAs, a screenshot gallery (Inbox, habit memory, MCP marketplace, theme matrix), a "how it compares" table, and an FAQ that answers the privacy, non-Feishu and foreign-currency questions directly.
 - `README_EN.md` rewritten as a global-facing narrative (local-first deterministic expense & invoice agent workbench), with China e-invoice support repositioned as an optional ready-to-use connector and skill pack.
 - `docs/assets/parity-logo.svg` extracted from the desktop brand mark for documentation use.
+- **New automated gate `scripts/check-readme-assets.sh`**: verifies that every local asset path referenced by `README.md` / `README_EN.md` really exists, and that no file under `docs/assets/` is left unreferenced (orphan media = stale media). Wired into `just lint`, the Git `pre-commit` hook and the CI / Release workflows, and recorded as `L-007` in `docs/LESSONS.md`.
 
 ### Changed
 - `docs/video-script.md` rewritten to describe the media that actually ships (the real P5R workbench recording plus the new static screenshots) and to drop the retired synthetic 1080p promo video; the README documentation index now points at the media script instead of a stale video storyboard.

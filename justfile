@@ -25,6 +25,10 @@ check-privacy:
 check-no-custom-css:
     ./scripts/check-no-custom-css.sh
 
+# 校验 README 引用的媒体/文档链接真实存在，且不存在无人引用的陈旧素材
+check-readme-assets:
+    ./scripts/check-readme-assets.sh
+
 # 运行 Rust 静态检查（fmt + clippy -D warnings）
 lint-rust:
     cargo fmt --all -- --check
@@ -39,7 +43,7 @@ lint-web:
     fi
 
 # 全量 Lint 门禁
-lint: check-size check-privacy check-no-custom-css lint-rust lint-web
+lint: check-size check-privacy check-no-custom-css check-readme-assets lint-rust lint-web
 
 # 运行全部测试
 test:

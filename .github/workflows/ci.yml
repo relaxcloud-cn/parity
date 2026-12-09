@@ -21,6 +21,7 @@ jobs:
           ./scripts/check-size.sh
           ./scripts/check-privacy.sh
           ./scripts/check-no-custom-css.sh
+          ./scripts/check-readme-assets.sh
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@1.94.0

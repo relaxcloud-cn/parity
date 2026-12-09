@@ -99,3 +99,12 @@
 - **根因**: 一是 `apps/desktop/src/lib/updaterApi.ts` 硬编码了 `APP_VERSION = "0.1.0"`，发版同步 `package.json` / `tauri.conf.json` / `Cargo.toml` 时漏改；二是 Astryx `<Text maxLines={2}>` 截断超长文本时会自动把原始字符串塞入原生悬浮 Tooltip，未对 Release `body` 做清洗过滤；三是未限制自动更新浮层仅在支持一键安装的 Tauri 桌面端自动弹出。
 - **正确做法**: 前端版本号直接从 `package.json` 单一事实源导入（`pkg.version`），杜绝多处硬编码失步；展示给用户的更新摘要必须过滤首次安装排障段落与 Markdown 标记，并用普通 `line-clamp-2` 渲染；右下角自动更新浮层仅在 `isTauriRuntime()` 下自动触发。
 - **自动化防线**: [L1] `updaterApi.ts` 编译期绑定 `package.json` 版本号（TypeScript `resolveJsonModule` 强类型校验）+ `formatUpdateSummary()` 统一清洗 Release 摘要。
+
+### L-007: README 引用的媒体与文档链接必须真实存在，禁止在导航里挂已停产的演示素材
+
+- **日期 / 领域**: 2026-12-09 | repo / docs
+- **关联 Commit**: `baseline`（本提交）
+- **症状**: 文档导航里长期挂着 `docs/video-script.md`，而该文档描述的是一份早已停产、且与仓库中真实 P5R 录屏完全对不上的 1080p 合成宣传片；README 里的图片与链接也缺少任何存在性校验，素材被改名或删除后只能靠人肉发现。
+- **根因**: 文档与媒体没有进入任何自动化门禁，媒体资产与 README 之间缺少双向引用约束。
+- **正确做法**: ① 演示媒体文档必须描述 **当前真实存在** 的产物（录屏 / 截图 / 数据集三者一一对应）；② README 中引用的每一个本地资源路径都必须真实存在；③ `docs/assets/` 下的每个素材都必须被至少一个 README 引用，否则视为陈旧产物。
+- **自动化防线**: [L2] `scripts/check-readme-assets.sh`（校验本地引用存在性 + 反向孤儿素材检测），已接入 `just lint`、`.githooks/pre-commit` 与 `.github/workflows/{ci,release}.yml`。

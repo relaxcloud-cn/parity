@@ -5,6 +5,7 @@ echo "[pre-commit] Running size & privacy guardrails..."
 ./scripts/check-size.sh
 ./scripts/check-privacy.sh
 ./scripts/check-no-custom-css.sh
+./scripts/check-readme-assets.sh
 
 if git diff --cached --name-only | grep -q '\.rs$'; then
   echo "[pre-commit] Checking Rust format & clippy..."
