@@ -8,11 +8,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- Open-source documentation suite: bilingual `README.md` / `README_EN.md`, `LICENSE` (MIT), `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md`, and GitHub Actions CI & Issue/PR templates.
-- Strengthened `scripts/check-privacy.sh` to guard against `pipefail` false negatives and local personal path leaks.
-- 1080p product walkthrough video script and sanitized demo storyboard (`docs/video-script.md`).
+- Product-grade README suite: value-first hero with logo, live Release / CI / License / Stars / Downloads badges and download CTAs, a screenshot gallery (Inbox, habit memory, MCP marketplace, theme matrix), a "how it compares" table, and an FAQ that answers the privacy, non-Feishu and foreign-currency questions directly.
+- `README_EN.md` rewritten as a global-facing narrative (local-first deterministic expense & invoice agent workbench), with China e-invoice support repositioned as an optional ready-to-use connector and skill pack.
+- `docs/assets/parity-logo.svg` extracted from the desktop brand mark for documentation use.
 
-## [0.1.0] - 2026-12-07
+### Changed
+- `docs/video-script.md` rewritten to describe the media that actually ships (the real P5R workbench recording plus the new static screenshots) and to drop the retired synthetic 1080p promo video; the README documentation index now points at the media script instead of a stale video storyboard.
+
+## [0.2.1] - 2026-12-09
+
+### Added
+- **Inbox role filtering**: the desktop Inbox can now be filtered by invoice role — normal invoice / substitute / pending-receipt — making triage explicit instead of implicit.
+- **`rail_route_lookup` native tool**: deterministic rail route lookup without leaving the agent loop.
+
+### Fixed
+- **Auto-updater**: read `APP_VERSION` from `package.json` and sanitize release notes before rendering the update banner (recorded as `L-006` in `docs/LESSONS.md`).
+- **Chromium CDP ingestion**: extended the headless-browser startup timeout and kept the CI test hermetic.
+
+## [0.2.0] - 2026-12-09
+
+### Added
+- **Streamable HTTP MCP client**: remote MCP endpoints, `tools/list` discovery, cached tool registration and a built-in MCP marketplace in settings (Amap / Baidu Maps / calendar & knowledge base presets) plus custom server support.
+- **Invoice Inbox**: a dedicated triage queue for incoming invoices with drag & drop, cloud-link assist, QR placeholder merging, quick actions, an invoice context menu and per-role separation of normal / substitute / pending-receipt tickets.
+- **Habit memory coaching**: background distillation of reusable expense rules into reviewable memory suggestions, surfaced in a dedicated memory view.
+- **Chromium CDP auto-download**: headless-browser fallback for SPA-only cloud invoice issuers, reusing the workbench chat UI for the download flow.
+- **Redesigned LLM settings**: a unified provider combobox with vendor logos covering 27 providers, model discovery and endpoint probing.
+- **Built-in invoice download window**: billing details are auto-filled from the company profile instead of being copied by hand.
+
+### Changed
+- **Expense type vs. description** are now first-class fields, and the print export aligns to the 1/2 A4 imposition layout.
+- **Feishu decoupled** from the UI, approval routes and connector registry, so it is now strictly an optional connector.
+- **Unified SSE readers, timeline reducer and mail source builder**, plus removal of dead code and decorative effects.
+
+## [0.1.0] - 2026-12-08
 
 ### Added
 - **Core Ledger (`crates/core`)**: SQLite-backed local ledger with integer-cent (`i64`) accounting, dual-layer deduplication (invoice number + business fingerprint), and rule/habit memory engine.
