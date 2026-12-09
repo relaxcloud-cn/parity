@@ -1,5 +1,6 @@
 pub mod agui;
 pub mod compaction;
+pub mod embedded_assets;
 pub mod error;
 pub mod llm;
 pub mod mcp;

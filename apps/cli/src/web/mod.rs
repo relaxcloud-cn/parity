@@ -31,5 +31,8 @@ pub(crate) mod stream;
 pub(crate) mod uploads;
 pub(crate) mod usage;
 
-pub use embedded::{run_web_server, start_embedded_server, start_embedded_server_in_dir};
+pub use embedded::{
+    ensure_runtime_assets, ensure_skill_dir_populated, run_web_server, start_embedded_server,
+    start_embedded_server_in_dir,
+};
 pub use state::WebServerConfig;

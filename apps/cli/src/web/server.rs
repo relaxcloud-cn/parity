@@ -24,6 +24,7 @@ use crate::web::batch::{
     post_rename_session, post_settle_session, snapshot_batch_invoices, snapshot_reimbursed_ledger,
     snapshot_sessions,
 };
+use crate::web::embedded::ensure_skill_dir_populated;
 use crate::web::feishu_onboarding::{
     get_feishu_register_poll, post_feishu_register_start, post_import_local_lark_cli,
 };
@@ -357,6 +358,9 @@ pub(crate) fn build_server_router(
     }
     let ledger = Arc::new(Mutex::new(Ledger::open(&wcfg.db_path)?));
     let memories = snapshot_memories(&ledger);
+    // 打包版或全新目录下 `skills/` 可能不存在：此时用编译进二进制的内置副本补齐，
+    // 保证 Agent 始终拥有完整的领域技能目录（已有文件不覆盖）。
+    ensure_skill_dir_populated(&wcfg.skills_dir);
     let skill_catalog = discover_skill_catalog(&wcfg.skills_dir);
     let db_path_str = wcfg.db_path.display().to_string();
 

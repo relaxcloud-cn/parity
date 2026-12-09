@@ -45,19 +45,27 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             let root = bootstrap::resolve_runtime_root(app.handle());
-            let _ = std::env::set_current_dir(&root);
+            // Packaged installs ship the domain skills and system prompt inside the binary;
+            // refresh them on every start so app upgrades pick up new skill revisions.
+            // In a repository checkout (dev mode) only missing files are filled in.
+            if let Err(err) =
+                invoice_cli::web::ensure_runtime_assets(&root.path, !root.is_workspace)
+            {
+                eprintln!("[parity] failed to prepare embedded runtime assets: {err}");
+            }
+            let _ = std::env::set_current_dir(&root.path);
             let port = tauri::async_runtime::block_on(
-                invoice_cli::web::start_embedded_server_in_dir(&root),
+                invoice_cli::web::start_embedded_server_in_dir(&root.path),
             )
             .map_err(|e| std::io::Error::other(e.to_string()))?;
             let base_url = format!("http://127.0.0.1:{port}");
             println!(
                 "Parity embedded backend listening on {base_url} (root: {})",
-                root.display()
+                root.path.display()
             );
             app.manage(EmbeddedBackendState {
                 base_url,
-                data_root: root,
+                data_root: root.path,
             });
             #[cfg(not(target_os = "macos"))]
             if let Some(win) = app.get_webview_window("main") {

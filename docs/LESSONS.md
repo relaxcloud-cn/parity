@@ -108,3 +108,12 @@
 - **根因**: 文档与媒体没有进入任何自动化门禁，媒体资产与 README 之间缺少双向引用约束。
 - **正确做法**: ① 演示媒体文档必须描述 **当前真实存在** 的产物（录屏 / 截图 / 数据集三者一一对应）；② README 中引用的每一个本地资源路径都必须真实存在；③ `docs/assets/` 下的每个素材都必须被至少一个 README 引用，否则视为陈旧产物。
 - **自动化防线**: [L2] `scripts/check-readme-assets.sh`（校验本地引用存在性 + 反向孤儿素材检测），已接入 `just lint`、`.githooks/pre-commit` 与 `.github/workflows/{ci,release}.yml`。
+
+### L-008: 打包版不得依赖仓库文件系统中的运行时资产
+
+- **日期 / 领域**: 2026-12-09 | repo / packaging
+- **关联 Commit**: `baseline`（本提交）
+- **症状**: 打包版桌面端（`tauri build` 产物）没有仓库目录，运行时根目录落在系统应用数据目录；`skills/` 与 `prompts/system.md` 根本不存在，导致 Agent **静默丢失全部 10 个领域技能**（12306 解析、网约车配对、替票、防重、贴票剧本等），且系统提示词退化到另一套兜底规则文本。源码版完全正常，因此问题只在真实用户手里暴露。
+- **根因**: 运行时资产与二进制之间没有分发契约；`tauri.conf.json` 也未声明 `bundle.resources`，仓库目录里的文件默认不会跟着安装包走。
+- **正确做法**: ① 所有运行时资产要么随二进制嵌入，要么在打包流程中显式声明并验证存在，不得“仓库里本来就有”；② 嵌入副本与仓库源文件必须逐字节一致，不一致由测试阻断；③ 落盘策略区分环境：打包版每次启动覆盖刷新（升级生效），源码开发目录只补齐缺失文件（不覆盖本地改动）。
+- **自动化防线**: [L3] `crates/agent/tests/embedded_assets_tests.rs`（内置清单与 `skills/`、`prompts/` 文件树逐项比对 + 落盘行为测试）+ [L2] `apps/cli/src/web/server.rs::ensure_skill_dir_populated` 与 `apps/desktop/src-tauri/src/bootstrap.rs` 的启动补齐逻辑；规则写入 [开发规范](development-guidelines.md) 第 6.1 节。

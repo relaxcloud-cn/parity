@@ -27,10 +27,51 @@ pub async fn run_web_server(
     Ok(())
 }
 
+/// 若 `skills_dir` 缺失或为空目录，则用编译进二进制的内置技能副本补齐（不覆盖已有文件）。
+///
+/// 打包版桌面端与全新工作目录都可能出现空的 `skills/`，此时 Agent 会丢失全部领域技能。
+pub fn ensure_skill_dir_populated(skills_dir: &Path) {
+    let missing = invoice_agent::embedded_assets::embedded_skill_names()
+        .iter()
+        .any(|name| !skills_dir.join(name).join("SKILL.md").is_file());
+    if !missing {
+        return;
+    }
+    let report =
+        invoice_agent::embedded_assets::materialize_embedded_skills(skills_dir, false).ok();
+    if let Some(report) = report {
+        println!(
+            "Embedded skills materialized into {} ({} file(s))",
+            skills_dir.display(),
+            report.written
+        );
+    }
+}
+
+/// Ensures the runtime root contains the built-in domain skills and system prompt.
+///
+/// Packaged desktop installs have no repository checkout, so the embedded copies shipped
+/// inside the binary are materialized into `root`. `overwrite = false` only fills in
+/// missing files (never clobbers local edits); `overwrite = true` refreshes them so an
+/// app upgrade picks up new skill revisions.
+pub fn ensure_runtime_assets(root: &Path, overwrite: bool) -> anyhow::Result<()> {
+    let report = invoice_agent::embedded_assets::materialize_runtime_assets(root, overwrite)?;
+    if report.written > 0 {
+        println!(
+            "Embedded runtime assets ready: {} file(s) written, {} skipped (root: {})",
+            report.written,
+            report.skipped,
+            root.display()
+        );
+    }
+    Ok(())
+}
+
 /// Starts the full `invoice-cli` HTTP/SSE backend on `127.0.0.1:0` (ephemeral free port)
 /// using `root` as the base directory for `.env`, `config/rules.yaml`, `data/`, `skills/`,
 /// and `output/`. Returns the bound local TCP port.
 pub async fn start_embedded_server_in_dir(root: &Path) -> anyhow::Result<u16> {
+    ensure_runtime_assets(root, false)?;
     let wcfg = WebServerConfig {
         addr: "127.0.0.1:0".to_string(),
         db_path: root.join("data/ledger.db"),

@@ -12,9 +12,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `README_EN.md` rewritten as a global-facing narrative (local-first deterministic expense & invoice agent workbench), with China e-invoice support repositioned as an optional ready-to-use connector and skill pack.
 - `docs/assets/parity-logo.svg` extracted from the desktop brand mark for documentation use.
 - **New automated gate `scripts/check-readme-assets.sh`**: verifies that every local asset path referenced by `README.md` / `README_EN.md` really exists, and that no file under `docs/assets/` is left unreferenced (orphan media = stale media). Wired into `just lint`, the Git `pre-commit` hook and the CI / Release workflows, and recorded as `L-007` in `docs/LESSONS.md`.
+- **Runtime assets now ship inside the binary**: the 10 domain skills (`skills/`, 15 files) and the agent system prompt (`prompts/system.md`) are embedded with `include_str!` and materialized into the runtime root at startup, so packaged desktop installs no longer lose the whole skill catalogue (previously `skills/` was absent in packaged builds and the prompt silently fell back to a reduced rule set). Recorded as `L-008` in `docs/LESSONS.md`.
 
 ### Changed
 - `docs/video-script.md` rewritten to describe the media that actually ships (the real P5R workbench recording plus the new static screenshots) and to drop the retired synthetic 1080p promo video; the README documentation index now points at the media script instead of a stale video storyboard.
+
+### Fixed
+- **Packaged desktop installs now ship the domain skills**: `crates/agent::embedded_assets` embeds `skills/` + `prompts/system.md` into the binary; `bootstrap.rs` refreshes them on every packaged start (so app upgrades pick up new skill revisions) while a repository checkout only gets missing files filled in, never overwriting local edits.
 
 ## [0.2.1] - 2026-12-09
 

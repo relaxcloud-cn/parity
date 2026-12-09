@@ -46,7 +46,7 @@
    - **生产代码禁止裸用 `.unwrap()` / `.expect()`**（单元测试除外）。
 3. **格式与静态检查**：提交前必须通过统一门禁（`just setup-hooks` 可自动挂载到 `pre-commit`）：
    ```bash
-   just lint   # 等价于 check-size + check-privacy + check-no-custom-css + rustfmt + clippy -D warnings + web lint
+   just lint   # 等价于 check-size + check-privacy + check-no-custom-css + check-readme-assets + rustfmt + clippy -D warnings + web lint
    just test   # cargo test --workspace
    ```
 4. **并发与阻塞隔离**：PDF 渲染、OFD 解压、Excel/ZIP 生成等 CPU/IO 密集操作放在 `tokio::task::spawn_blocking`，避免阻塞 Tauri IPC 与 AG-UI 事件流。
@@ -90,6 +90,22 @@
 | **Windows (x64)** | MSVC Build Tools + WebView2（Win10/11 内置） | `cargo tauri build`（产物：`.msi` / `.exe`） |
 
 - **CI 策略**：日常 PR 在 Linux 无头环境运行 `cargo test --workspace` 与前端 `tsc --noEmit`；打 Tag 发布时通过 GitHub Actions 矩阵（`ubuntu-latest` / `macos-latest` / `windows-latest`）自动产出三端安装包。
+
+### 6.1 运行时资产随二进制分发（打包版红线）
+
+打包版没有仓库目录，任何 **只存在于仓库文件系统中** 的运行时资产都会在安装后丢失。仓库当前有两类运行时资产：
+
+| 资产 | 仓库位置 | 分发方式 |
+|---|---|---|
+| 领域技能（10 个 / 15 个文件） | `skills/**` | `include_str!` 嵌入 `crates/agent/src/embedded_assets.rs`，运行时落盘到 `<runtime_root>/skills/` |
+| Agent 系统提示词 | `prompts/system.md` | 同上嵌入，运行时落盘到 `<runtime_root>/prompts/system.md` |
+
+规则：
+
+1. **新增或修改 `skills/` / `prompts/` 下的文件时，必须同步更新 `crates/agent/src/embedded_assets.rs` 的内置清单**，否则打包版与源码版行为不一致；
+2. 一致性由 `crates/agent/tests/embedded_assets_tests.rs` 强制校验（内置清单与仓库文件树逐一比对），CI 不通过即阻断合并；
+3. 落盘策略：打包版每次启动 **覆盖刷新**（升级后拿到新技能），源码开发目录 **只补齐缺失文件**（不覆盖开发者本地改动）；
+4. 新增其他运行时资产（OCR 模型、模板、字体等）时，要么同样嵌入二进制，要么在打包流程中显式声明并验证其存在，不得依赖“仓库里本来就有”。
 
 ---
 
