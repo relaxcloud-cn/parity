@@ -1,7 +1,6 @@
 import { AlertCircle, ArrowRight, CheckCircle2, Sparkles } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { SettingsApiError, fetchSettings } from "../../lib/settingsApi";
-import { getThemePreset, useThemeStore } from "../../lib/theme";
 import { useWorkbenchStore } from "../../lib/useWorkbenchStore";
 import { DEFAULT_WORKFLOW_PREFERENCES, type DesktopStatus } from "../../types/agui";
 import type { SettingsPayload } from "../../types/settings";
@@ -9,6 +8,7 @@ import { AppUpdateSettingsCard } from "../settings/AppUpdateSettingsCard";
 import { FeishuSettingsCard } from "../settings/FeishuSettingsCard";
 import { LlmSettingsCard } from "../settings/LlmSettingsCard";
 import { MailAccountsSettingsCard } from "../settings/MailAccountsSettingsCard";
+import { McpSettingsCard } from "../settings/McpSettingsCard";
 import { ProfileSettingsCard } from "../settings/ProfileSettingsCard";
 import { ThemeSettingsCard } from "../settings/ThemeSettingsCard";
 import { WorkflowPreferencesCard } from "../settings/WorkflowPreferencesCard";
@@ -88,7 +88,6 @@ export function SettingsView() {
   const [settings, setSettings] = useState<SettingsPayload>(cachedSettings ?? EMPTY_SETTINGS);
   const [ready, setReady] = useState(cachedSettings !== null);
   const [activeTab, setActiveTab] = useState<SettingsTab>("connections");
-  const themeId = useThemeStore((s) => s.themeId);
   const [issue, setIssue] = useState<ConnectionIssue>("none");
   const [notice, setNotice] = useState<{ kind: "success" | "error"; text: string } | null>(null);
 
@@ -167,11 +166,11 @@ export function SettingsView() {
 
   const disabled = issue !== "none";
   const activeStatus = disabled ? desktopStatus : settings.status;
-  const navItems = buildSettingsNavItems(activeStatus, settings, getThemePreset(themeId).name);
+  const navItems = buildSettingsNavItems(activeStatus, settings);
 
   return (
     <div className="mx-auto flex h-full w-full max-w-5xl gap-4 overflow-hidden px-1 pb-2">
-      <aside className="border border-border bg-card shadow-xs flex w-[224px] shrink-0 flex-col gap-1 self-start rounded-[20px] p-2.5">
+      <aside className="border border-border bg-card shadow-xs flex w-[200px] shrink-0 flex-col gap-1 self-start rounded-[20px] p-2.5">
         <div className="px-2.5 py-1.5 text-[11px] font-semibold tracking-[0.02em] text-secondary">
           系统设置
         </div>
@@ -186,28 +185,21 @@ export function SettingsView() {
                 setActiveTab(item.key);
                 setNotice(null);
               }}
-              className={`transition-colors flex items-center gap-2.5 rounded-[14px] px-3 py-2.5 text-left ${
+              className={`transition-colors flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-left ${
                 active ? "bg-accent-muted text-accent" : "text-primary hover:bg-muted"
               }`}
             >
               <span
-                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${
+                className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${
                   active ? "bg-accent-bg text-white" : "bg-muted text-secondary"
                 }`}
               >
-                <Icon className="h-4 w-4" />
+                <Icon className="h-3.5 w-3.5" />
               </span>
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center justify-between gap-1">
-                  <span className="truncate text-[12.5px] font-semibold">{item.label}</span>
-                  <span
-                    className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-                      item.ready ? "bg-[#16a34a]" : "bg-[#d97706]"
-                    }`}
-                  />
-                </div>
-                <div className="truncate text-[11px] text-secondary">{item.sub}</div>
-              </div>
+              <span className="min-w-0 flex-1 truncate text-[12.5px] font-medium">
+                {item.label}
+              </span>
+              {!item.ready && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#d97706]" />}
             </button>
           );
         })}
@@ -254,6 +246,7 @@ export function SettingsView() {
               onStatusChanged={handleStatusChanged}
               onNotice={showNotice}
             />
+            <McpSettingsCard disabled={disabled} onNotice={showNotice} />
           </>
         )}
 
